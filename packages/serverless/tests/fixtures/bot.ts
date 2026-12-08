@@ -3,8 +3,8 @@ import { callbackData, defineCallbackData } from '@puregram/callback-data'
 import { bold, markup } from '@puregram/markup'
 import { rateLimit } from '@puregram/rate-limit'
 import { scenes, StepScene } from '@puregram/scenes'
-import { createBot, EndpointError } from '@puregram/serverless'
-import { TelegramStorage } from '@puregram/serverless/storage'
+import { createBot, EndpointError, tasks } from '@puregram/serverless'
+import { TelegramKvStorage, TelegramStorage } from '@puregram/serverless/storage'
 import { session } from '@puregram/session'
 import { parseDeepLink, WebApp } from '@puregram/utils'
 import { InlineKeyboard } from 'puregram/keyboards'
@@ -23,6 +23,7 @@ const signup = new StepScene<Record<string, unknown>, MessageUpdate>('cold-scene
     await message.scene.step.next()
   }
 ])
+const notes = new TelegramKvStorage<string>({ prefix: 'notes', ttlMs: 60_000 })
 const tg = createBot({ debug: true })
   .extend(markup())
   .extend(session({ storage: new TelegramStorage({ table: 'sessions' }) }))
@@ -132,6 +133,24 @@ tg.onMessage(async (message) => {
     return
   }
 
+  if (message.text === 'later') {
+    await tasks.enqueue('remind', { chatId: message.chat.id }, { delay: 60 })
+
+    return
+  }
+
+  if (message.text?.startsWith('note:')) {
+    await notes.set(String(message.chat.id), message.text.slice(5))
+
+    return
+  }
+
+  if (message.text === 'note?') {
+    await message.send(await notes.get(String(message.chat.id)) ?? 'none')
+
+    return
+  }
+
   if (message.text === 'keyboard') {
     const base = InlineKeyboard.from({ inline_keyboard: [[{ text: 'a', callback_data: 'a' }], [{ text: 'b', callback_data: 'b' }]] })
 
@@ -159,6 +178,10 @@ tg.onMessage(async (message) => {
 
 tg.onCallbackQuery(Ack.filter, async (query) => {
   await query.answer({ text: `acknowledged:${query.payload.value}` })
+})
+
+tg.task<{ chatId: number }>('remind', async ({ chatId }, ctx) => {
+  await tg.api.sendMessage({ chat_id: chatId, text: `task:${ctx.task.name}:${ctx.task.schedule?.name ?? 'queue'}` })
 })
 
 tg.endpoint('echo', (input, ctx) => ({ ...input, user: ctx.initData.user?.id }))

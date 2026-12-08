@@ -82,7 +82,7 @@ export async function publishOutput (outDir: string, files: Map<string, Uint8Arr
     }
 
     for (const [path, hash] of Object.entries(parsed.files)) {
-      if (!/^(?:lib\/bot\.js|schema\.js|handlers\/[a-z][a-z0-9_]*\.js|endpoints\/[A-Za-z_][A-Za-z0-9_]*\.js)$/.test(path) || typeof hash !== 'string' || !/^[a-f0-9]{64}$/.test(hash)) {
+      if (!/^(?:lib\/bot\.js|schema\.js|handlers\/[a-z][a-z0-9_]*\.js|(?:endpoints|tasks)\/[A-Za-z_][A-Za-z0-9_]*\.js)$/.test(path) || typeof hash !== 'string' || !/^[a-f0-9]{64}$/.test(hash)) {
         throw new Error(`Invalid generated file entry in ${manifestPath}: ${path}`)
       }
     }

@@ -135,16 +135,58 @@ describe('serverless update discovery', () => {
     }
   }, 60_000)
 
+  it('discovers background tasks and links the task, cache, and kv sdk surfaces', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'puregram-discovery-'))
+
+    try {
+      const entry = join(root, 'bot.ts')
+
+      await writeFile(entry, `
+        import { createBot } from ${botImport}
+        import { cache, kv, KvError, tasks, TaskError } from 'sdk'
+        import { tasks as queue } from 'sdk/tasks'
+        import { kv as store } from 'sdk/kv'
+        import { cache as volatile, CacheError } from 'sdk/cache'
+        class Refused extends TaskError {}
+        const tg = createBot()
+        tg.task('remind', () => { if (!cache || !kv || !tasks || !queue || !store || !volatile || !KvError || !CacheError) throw new Refused('unreachable') })
+        tg.task('nightly', () => {})
+        export default tg
+      `)
+      const result = await build({ entry, root })
+
+      expect(result.updates).toEqual([])
+      expect(result.tasks).toEqual(['remind', 'nightly'])
+      expect((await readdir(join(root, 'tgcloud/tasks'))).sort()).toEqual(['nightly.js', 'remind.js'])
+      expect(await readFile(join(root, 'tgcloud/tasks/remind.js'), 'utf8')).toContain('bot.handleTask("remind", input, ctx)')
+
+      await build({ entry, root, updates: ['message'], tasks: ['nightly'] })
+      expect(await readdir(join(root, 'tgcloud/tasks'))).toEqual(['nightly.js'])
+      await expect(build({ entry, root, updates: ['message'], tasks: ['bad-name'] })).rejects.toThrow(/Invalid task/)
+
+      await writeFile(entry, `
+        import { createBot } from ${botImport}
+        const tg = createBot()
+        tg.task('twice', () => {})
+        tg.task('twice', () => {})
+        export default tg
+      `)
+      await expect(build({ entry, root })).rejects.toThrow(/already registered/)
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
+  }, 60_000)
+
   it('blocks runtime API, database, and HTTP discovery calls even when the application catches errors', async () => {
     const root = await mkdtemp(join(tmpdir(), 'puregram-discovery-'))
 
     try {
       const entry = join(root, 'bot.ts')
 
-      for (const operation of ['await tg.api.getMe()', 'await db.get("SELECT 1")', 'await fetch("https://example.com")']) {
+      for (const operation of ['await tg.api.getMe()', 'await db.get("SELECT 1")', 'await fetch("https://example.com")', 'await tasks.enqueue("x")', 'await kv.get("x")', 'await cache.set("x", 1)']) {
         await writeFile(entry, `
           import { createBot } from ${botImport}
-          import { db, fetch } from 'sdk'
+          import { cache, db, fetch, kv, tasks } from 'sdk'
           const tg = createBot()
           try { ${operation} } catch {}
           tg.onMessage(() => {})

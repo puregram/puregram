@@ -33,7 +33,7 @@ it('keeps SQL storage expiry, sliding touch, and bounded sweeping consistent', a
       };
       let now = 1000;
       const context = createContext({ Date: class extends Date { static now() { return now; } } });
-      const sdk = new SyntheticModule(['db'], function () { this.setExport('db', db); }, { context });
+      const sdk = new SyntheticModule(['db', 'kv'], function () { this.setExport('db', db); this.setExport('kv', {}); }, { context });
       const schema = new SyntheticModule(['index', 'integer', 'table', 'text'], function () {
         for (const name of ['index', 'integer', 'table', 'text']) this.setExport(name, () => { throw new Error('unexpected schema execution'); });
       }, { context });
@@ -82,6 +82,100 @@ it('keeps SQL storage expiry, sliding touch, and bounded sweeping consistent', a
       assert.equal(await sweeping.get('fresh'), 2);
       assert.equal((await sweeping.get('legacy')).count, 7);
       database.close();
+    `, outfile], { timeout: 30_000 })
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+it('keeps kv storage entries under a prefix with second-granularity ttl and sliding touch', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'puregram-storage-'))
+
+  try {
+    const outfile = join(root, 'kv-storage.js')
+
+    await build({
+      entryPoints: [resolve('src/kv-storage.ts')],
+      outfile,
+      bundle: true,
+      format: 'esm',
+      platform: 'neutral',
+      external: ['sdk']
+    })
+    execFileSync(process.execPath, ['--experimental-vm-modules', '--input-type=module', '-e', `
+      import assert from 'node:assert/strict';
+      import { readFile } from 'node:fs/promises';
+      import { createContext, SourceTextModule, SyntheticModule } from 'node:vm';
+      let now = 0;
+      const entries = new Map();
+      const writes = [];
+      const live = key => {
+        const entry = entries.get(key);
+        if (entry === undefined) return undefined;
+        if (entry.expiresAt !== undefined && entry.expiresAt <= now) { entries.delete(key); return undefined; }
+        return entry;
+      };
+      const checkOptions = options => {
+        for (const name of Object.keys(options ?? {})) if (name !== 'ttl') throw new TypeError('unknown option ' + name);
+        if (options?.ttl !== undefined && (!Number.isInteger(options.ttl) || options.ttl < 1 || options.ttl > 2592000)) throw new TypeError('bad ttl');
+      };
+      const write = (key, value, options) => {
+        checkOptions(options);
+        if (!/^[A-Za-z0-9_\\-.:/]{1,128}$/.test(key)) throw new Error('INVALID_REQUEST');
+        writes.push({ key, value, ttl: options?.ttl });
+        entries.set(key, { json: JSON.stringify(value), expiresAt: options?.ttl === undefined ? undefined : now + options.ttl * 1000 });
+      };
+      const kv = {
+        async get (key) { const entry = live(key); return entry === undefined ? null : JSON.parse(entry.json); },
+        async set (key, value, options) { write(key, value, options); return true; },
+        async delete (key) { return entries.delete(key); },
+        async compareAndSwap (key, expected, value, options) {
+          const entry = live(key);
+          if ((entry?.json ?? 'null') !== JSON.stringify(expected)) return { ok: false, value: entry === undefined ? null : JSON.parse(entry.json) };
+          write(key, value, options);
+          return { ok: true, value };
+        }
+      };
+      const context = createContext({ Date: class extends Date { static now() { return now; } } });
+      const sdk = new SyntheticModule(['kv'], function () { this.setExport('kv', kv); }, { context });
+      const module = new SourceTextModule(await readFile(process.argv[1], 'utf8'), { context });
+      await module.link(name => name === 'sdk' ? sdk : Promise.reject(new Error(name)));
+      await module.evaluate();
+      const { TelegramKvStorage } = module.namespace;
+      const same = (actual, expected) => assert.equal(JSON.stringify(actual), JSON.stringify(expected));
+
+      assert.throws(() => new TelegramKvStorage({ prefix: 'bad prefix' }), { name: 'TypeError' });
+      assert.throws(() => new TelegramKvStorage({ prefix: 'ok', ttlMs: 2592000001 }), { name: 'TypeError' });
+
+      const forever = new TelegramKvStorage({ prefix: 'sessions' });
+      await forever.set('user:1:chat:-100', { count: 1, at: new Date(0), skip: undefined });
+      same(await forever.get('user:1:chat:-100'), { count: 1, at: '1970-01-01T00:00:00.000Z' });
+      same(writes.at(-1), { key: 'sessions:user:1:chat:-100', value: { value: { count: 1, at: '1970-01-01T00:00:00.000Z' } } });
+      await forever.set('blank', undefined);
+      assert.equal(await forever.has('blank'), true);
+      assert.equal(await forever.get('blank'), undefined);
+      assert.equal(await forever.has('missing'), false);
+      await forever.touch('blank');
+      assert.equal(writes.at(-1).key, 'sessions:blank');
+      await forever.delete('blank');
+      assert.equal(await forever.has('blank'), false);
+
+      const expiring = new TelegramKvStorage({ prefix: 'flow', ttlMs: 1500 });
+      await expiring.set('live', 1);
+      assert.equal(writes.at(-1).ttl, 2);
+      now += 1500;
+      await expiring.touch('live');
+      assert.equal(writes.at(-1).ttl, 2);
+      now += 1500;
+      assert.equal(await expiring.get('live'), 1);
+      now += 500;
+      assert.equal(await expiring.has('live'), false);
+      const count = writes.length;
+      await expiring.touch('live');
+      assert.equal(writes.length, count);
+
+      await kv.set('flow:foreign', 'raw');
+      await assert.rejects(expiring.get('foreign'), { name: 'TypeError' });
     `, outfile], { timeout: 30_000 })
   } finally {
     await rm(root, { recursive: true, force: true })

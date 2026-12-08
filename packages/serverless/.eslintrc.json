@@ -1,5 +1,5 @@
 {
   "settings": {
-    "import/core-modules": ["sdk", "sdk/api", "sdk/db", "sdk/fetch"]
+    "import/core-modules": ["sdk", "sdk/api", "sdk/cache", "sdk/db", "sdk/fetch", "sdk/kv", "sdk/tasks"]
   }
 }

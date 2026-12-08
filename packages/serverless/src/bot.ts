@@ -1,4 +1,5 @@
 import { api } from 'sdk'
+import type { TaskInfo } from 'sdk'
 
 import { TelegramCore, resolveDownloadTarget } from 'puregram/runtime'
 import type { CoreOptions, DownloadTarget } from 'puregram/runtime'
@@ -71,9 +72,18 @@ export interface EndpointContext {
 
 export type EndpointHandler = (input: Record<string, unknown>, ctx: EndpointContext) => unknown
 
+export interface TaskContext {
+  task: TaskInfo
+}
+
+export type TaskHandler<I extends object = Record<string, unknown>> = (input: I, ctx: TaskContext) => unknown
+
+const moduleName = /^[A-Za-z_][A-Za-z0-9_]*$/
+
 export class ServerlessBot<Ext = unknown> extends TelegramCore<Ext> {
   private readonly debug: ((template: string, ...args: unknown[]) => void) | undefined
   private readonly endpoints = new Map<string, EndpointHandler>()
+  private readonly tasks = new Map<string, TaskHandler>()
 
   constructor (options: ServerlessBotOptions = {}) {
     const debug = options.debug === true
@@ -87,19 +97,32 @@ export class ServerlessBot<Ext = unknown> extends TelegramCore<Ext> {
   describeSubscriptions () {
     const { kinds, opaque } = this.dispatcher.collectAllowedKinds()
 
-    return { updates: [...kinds], opaque, endpoints: [...this.endpoints.keys()] }
+    return { updates: [...kinds], opaque, endpoints: [...this.endpoints.keys()], tasks: [...this.tasks.keys()] }
   }
 
   endpoint (name: string, handler: EndpointHandler) {
-    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) {
-      throw new TypeError(`Endpoint name '${name}' must contain only letters, digits, and _, and must not start with a digit`)
-    }
+    register(this.endpoints, 'Endpoint', name, handler)
 
-    if (this.endpoints.has(name)) {
-      throw new TypeError(`Endpoint '${name}' is already registered`)
-    }
+    return this
+  }
 
-    this.endpoints.set(name, handler)
+  /**
+   * register a background task built into `tgcloud/tasks/<name>.js`. it runs when code
+   * calls `tasks.enqueue(name, input)` or when a `tgcloud.jsonc` schedule fires
+   *
+   * @example
+   * ```ts
+   * tg.task<{ chatId: number }>('remind', async ({ chatId }) => {
+   *   await tg.api.sendMessage({ chat_id: chatId, text: 'time to stretch!' })
+   * })
+   *
+   * tg.onMessage(async (message) => {
+   *   await tasks.enqueue('remind', { chatId: message.chat.id }, { delay: 3600 })
+   * })
+   * ```
+   */
+  task<I extends object = Record<string, unknown>> (name: string, handler: TaskHandler<I>) {
+    register(this.tasks, 'Task', name, handler as TaskHandler)
 
     return this
   }
@@ -109,6 +132,18 @@ export class ServerlessBot<Ext = unknown> extends TelegramCore<Ext> {
 
     if (handler === undefined) {
       throw new TypeError(`Endpoint '${name}' is not registered on this bot; rebuild after changing endpoints`)
+    }
+
+    await this.start()
+
+    return await handler(input, ctx)
+  }
+
+  async handleTask (name: string, input: Record<string, unknown>, ctx: TaskContext) {
+    const handler = this.tasks.get(name)
+
+    if (handler === undefined) {
+      throw new TypeError(`Task '${name}' is not registered on this bot; rebuild after changing tasks`)
     }
 
     await this.start()
@@ -180,6 +215,18 @@ export class ServerlessBot<Ext = unknown> extends TelegramCore<Ext> {
       throw error
     }
   }
+}
+
+function register<H> (registry: Map<string, H>, kind: string, name: string, handler: H) {
+  if (!moduleName.test(name)) {
+    throw new TypeError(`${kind} name '${name}' must contain only letters, digits, and _, and must not start with a digit`)
+  }
+
+  if (registry.has(name)) {
+    throw new TypeError(`${kind} '${name}' is already registered`)
+  }
+
+  registry.set(name, handler)
 }
 
 export function createBot (options: ServerlessBotOptions = {}) {

@@ -12,6 +12,7 @@ export interface BuildOptions {
   entry: string
   updates?: readonly string[] | 'auto'
   endpoints?: readonly string[] | 'auto'
+  tasks?: readonly string[] | 'auto'
   root?: string
   schema?: string
   minify?: boolean
@@ -23,6 +24,7 @@ export interface BuildResultInfo {
   files: string[]
   updates: string[]
   endpoints: string[]
+  tasks: string[]
   manifest: string
   minify: boolean
 }
@@ -167,7 +169,20 @@ export default async function (input, ctx) {
 `
 }
 
-const endpointName = /^[A-Za-z_][A-Za-z0-9_]*$/
+function task (name: string) {
+  return `import bot from '../lib/bot.js'
+
+export default async function (input, ctx) {
+  if (bot == null || typeof bot.handleTask !== 'function') {
+    throw new TypeError('The bot entry must default-export a bot returned by createBot() from @puregram/serverless.')
+  }
+
+  return await bot.handleTask(${JSON.stringify(name)}, input, ctx)
+}
+`
+}
+
+const moduleName = /^[A-Za-z_][A-Za-z0-9_]*$/
 
 const discoveryScript = String.raw`
 import { readFileSync } from 'node:fs'
@@ -187,13 +202,20 @@ try {
   const api = runtime('sdk.api')
   const db = runtime('sdk.db')
   const fetch = Object.assign(block('sdk.fetch'), { body: runtime('sdk.fetch.body') })
+  const cache = runtime('sdk.cache')
+  const kv = runtime('sdk.kv')
+  const tasks = runtime('sdk.tasks')
   class InputFile {
     constructor(source, filename, options) { Object.assign(this, { source, filename, type: options?.type }) }
   }
   class BotApiError extends Error {}
-  class EndpointError extends Error {
-    constructor(description, parameters) { super(description); Object.assign(this, { name: 'EndpointError', description, parameters }) }
+  const failure = name => class extends Error {
+    constructor(description, parameters) { super(description); Object.assign(this, { name, description, parameters }) }
   }
+  const EndpointError = failure('EndpointError')
+  const TaskError = failure('TaskError')
+  const CacheError = failure('CacheError')
+  const KvError = failure('KvError')
   const FormData = block('sdk.FormData')
   const declaration = (...args) => {
     const value = { args }
@@ -215,10 +237,13 @@ try {
   database.isTable = value => typeof value === 'object' && value !== null && Array.isArray(value.args)
   database.default = database
   const surface = {
-    sdk: { api, db, fetch, InputFile, BotApiError, EndpointError, FormData },
+    sdk: { api, db, fetch, cache, kv, tasks, InputFile, BotApiError, EndpointError, TaskError, CacheError, KvError, FormData },
     'sdk/api': { api, InputFile, BotApiError },
     'sdk/db': database,
-    'sdk/fetch': { fetch, default: fetch, InputFile, FormData }
+    'sdk/fetch': { fetch, default: fetch, InputFile, FormData },
+    'sdk/cache': { cache, CacheError },
+    'sdk/kv': { kv, KvError },
+    'sdk/tasks': { tasks, TaskError }
   }
   for (const text of [source, schema ?? '']) {
     for (const [, clause, specifier] of text.matchAll(/^import\s+([^;]+?)\s+from\s*["'](sdk(?:\/[\w-]+)?)["']/gm)) {
@@ -266,15 +291,15 @@ try {
   if (bot == null || typeof bot.handleUpdate !== 'function' || typeof bot.describeSubscriptions !== 'function') {
     throw new TypeError('Automatic discovery requires a default-exported createBot() instance')
   }
-  const { updates, opaque, endpoints } = bot.describeSubscriptions()
+  const { updates, opaque, endpoints, tasks: background } = bot.describeSubscriptions()
   if (forbidden !== undefined) throw new Error(forbidden + ' was called during update discovery')
   if (opaque) {
     throw new Error('Update subscriptions cannot be inferred from opaque predicates or custom update kinds')
   }
-  if (updates.length === 0 && endpoints.length === 0) {
-    throw new Error('The bot registers no update handlers or endpoints')
+  if (updates.length === 0 && endpoints.length === 0 && background.length === 0) {
+    throw new Error('The bot registers no update handlers, endpoints, or tasks')
   }
-  process.stdout.write(JSON.stringify({ updates, endpoints }))
+  process.stdout.write(JSON.stringify({ updates, endpoints, tasks: background }))
 } catch (error) {
   process.stderr.write((error instanceof Error ? error.message : String(error)) + '\n')
   process.exitCode = 1
@@ -298,9 +323,9 @@ async function discover (bot: string, schema: string | undefined) {
       child.stdin!.end(JSON.stringify({ bot, schema }))
     })
 
-    return JSON.parse(output) as { updates: string[], endpoints: string[] }
+    return JSON.parse(output) as { updates: string[], endpoints: string[], tasks: string[] }
   } catch (error) {
-    throw new Error(`Automatic discovery failed: ${error instanceof Error ? error.message : String(error)}. Register handlers and endpoints at module top level without starting the bot or calling runtime API/database/HTTP methods, or list them explicitly (--updates message,callback_query --endpoints getProfile).`, { cause: error })
+    throw new Error(`Automatic discovery failed: ${error instanceof Error ? error.message : String(error)}. Register handlers, endpoints, and tasks at module top level without starting the bot or calling runtime SDK methods, or list them explicitly (--updates message,callback_query --endpoints getProfile --tasks remind).`, { cause: error })
   }
 }
 
@@ -356,8 +381,9 @@ export async function build (options: BuildOptions) {
 
   const selectedUpdates = options.updates ?? 'auto'
   const selectedEndpoints = options.endpoints ?? (selectedUpdates === 'auto' ? 'auto' : [])
+  const selectedTasks = options.tasks ?? (selectedUpdates === 'auto' ? 'auto' : [])
 
-  for (const [option, selected] of [['updates', selectedUpdates], ['endpoints', selectedEndpoints]] as const) {
+  for (const [option, selected] of [['updates', selectedUpdates], ['endpoints', selectedEndpoints], ['tasks', selectedTasks]] as const) {
     if (selected !== 'auto' && (!Array.isArray(selected) || !selected.every((value: unknown) => typeof value === 'string'))) {
       throw new Error(`The ${option} option must be 'auto' or a list of names.`)
     }
@@ -391,13 +417,15 @@ export async function build (options: BuildOptions) {
     throw new Error('The bot entry must default-export a bot returned by createBot() from @puregram/serverless.')
   }
 
-  const discovered = selectedUpdates === 'auto' || selectedEndpoints === 'auto'
+  const discovered = selectedUpdates === 'auto' || selectedEndpoints === 'auto' || selectedTasks === 'auto'
     ? await discover(botBundle.outputFiles[0]!.text, schemaBundle?.outputFiles[0]!.text)
     : undefined
   const updates = [...new Set(selectedUpdates === 'auto' ? discovered!.updates : selectedUpdates)]
   const endpoints = [...new Set(selectedEndpoints === 'auto' ? discovered!.endpoints : selectedEndpoints)]
+  const tasks = [...new Set(selectedTasks === 'auto' ? discovered!.tasks : selectedTasks)]
   const unknown = updates.filter(kind => !SERVERLESS_UPDATE_KINDS.includes(kind))
-  const invalidEndpoints = endpoints.filter(name => !endpointName.test(name))
+  const invalidEndpoints = endpoints.filter(name => !moduleName.test(name))
+  const invalidTasks = tasks.filter(name => !moduleName.test(name))
 
   if (unknown.length > 0) {
     throw new Error(`Unknown update kind(s): ${unknown.join(', ')}. Allowed kinds: ${SERVERLESS_UPDATE_KINDS.join(', ')}. Subscribe to message for message service events.`)
@@ -407,8 +435,12 @@ export async function build (options: BuildOptions) {
     throw new Error(`Invalid endpoint name(s): ${invalidEndpoints.join(', ')}. Use letters, digits, and _, not starting with a digit.`)
   }
 
-  if (updates.length === 0 && endpoints.length === 0) {
-    throw new Error('Select at least one update kind or endpoint (--updates message,callback_query or --endpoints getProfile).')
+  if (invalidTasks.length > 0) {
+    throw new Error(`Invalid task name(s): ${invalidTasks.join(', ')}. Use letters, digits, and _, not starting with a digit.`)
+  }
+
+  if (updates.length === 0 && endpoints.length === 0 && tasks.length === 0) {
+    throw new Error('Select at least one update kind, endpoint, or task (--updates message,callback_query, --endpoints getProfile, or --tasks remind).')
   }
 
   const files = new Map<string, Uint8Array>([['lib/bot.js', botBundle.outputFiles[0]!.contents]])
@@ -419,6 +451,10 @@ export async function build (options: BuildOptions) {
 
   for (const name of endpoints) {
     files.set(`endpoints/${name}.js`, new TextEncoder().encode(endpoint(name)))
+  }
+
+  for (const name of tasks) {
+    files.set(`tasks/${name}.js`, new TextEncoder().encode(task(name)))
   }
 
   if (schemaBundle !== undefined) {
@@ -447,5 +483,5 @@ export async function build (options: BuildOptions) {
 
   const manifest = await publishOutput(outDir, files, inputs)
 
-  return { root, outDir, files: [...files.keys()], updates, endpoints, manifest, minify }
+  return { root, outDir, files: [...files.keys()], updates, endpoints, tasks, manifest, minify }
 }

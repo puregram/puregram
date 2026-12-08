@@ -23,6 +23,84 @@ declare module 'sdk' {
     readonly parameters: Record<string, unknown> | undefined
   }
 
+  export class TaskError extends Error {
+    readonly type: string
+    readonly description: string
+    readonly parameters?: Record<string, unknown>
+  }
+
+  export class CacheError extends Error {
+    readonly type: string
+    readonly description: string
+    readonly parameters?: Record<string, unknown>
+  }
+
+  export class KvError extends Error {
+    readonly type: string
+    readonly description: string
+    readonly parameters?: Record<string, unknown>
+  }
+
+  export interface TaskSchedule {
+    name: string
+    time: number
+  }
+
+  export interface TaskInfo {
+    name: string
+    enqueued_at: number
+    run_at: number
+    schedule?: TaskSchedule
+  }
+
+  export type EnqueueOptions = { delay: number, at?: never } | { at: number | Date, delay?: never }
+
+  export const tasks: {
+    enqueue: (name: string, input?: Record<string, unknown>, options?: EnqueueOptions) => Promise<void>
+  }
+
+  export interface StoreWriteOptions {
+    ttl?: number
+  }
+
+  export interface StoreReadOptions {
+    bigint?: boolean
+  }
+
+  export interface CompareAndSwapResult<T = unknown> {
+    ok: boolean
+    value: T | null
+  }
+
+  export interface KeyValueStore<R extends StoreReadOptions = StoreReadOptions> {
+    get<T = unknown> (key: string, options?: R): Promise<T | null>
+    getMany<T = unknown> (keys: string[], options?: R): Promise<(T | null)[]>
+    set (key: string, value: unknown, options?: StoreWriteOptions): Promise<true>
+    add (key: string, value: unknown, options?: StoreWriteOptions): Promise<boolean>
+    replace (key: string, value: unknown, options?: StoreWriteOptions): Promise<boolean>
+    delete (key: string): Promise<boolean>
+    incr (key: string, delta?: number, options?: { ttl?: number, create?: true, bigint?: false }): Promise<number>
+    incr (key: string, delta: number, options: { create: false, bigint?: false }): Promise<number | null>
+    incr (key: string, delta: number, options: { ttl?: number, create?: boolean, bigint: true }): Promise<number | bigint | null>
+    decr (key: string, delta?: number, options?: { bigint?: false }): Promise<number | null>
+    decr (key: string, delta: number, options: { bigint: true }): Promise<number | bigint | null>
+    compareAndSwap<T = unknown> (key: string, expected: unknown, value: T, options?: StoreWriteOptions & StoreReadOptions): Promise<CompareAndSwapResult<T>>
+  }
+
+  export interface KvListOptions {
+    prefix?: string
+    limit?: number
+    cursor?: string | null
+  }
+
+  export interface KvStore extends KeyValueStore<StoreReadOptions & { consistent?: boolean }> {
+    list (options?: KvListOptions): Promise<{ keys: string[], cursor: string | null }>
+    entries<T = unknown> (options?: KvListOptions & StoreReadOptions): Promise<{ entries: [string, T][], cursor: string | null }>
+  }
+
+  export const cache: KeyValueStore
+  export const kv: KvStore
+
   export class FormData {
     append (name: string, value: string | InputFile): void
     set (name: string, value: string | InputFile): void
@@ -143,4 +221,16 @@ declare module 'sdk/db' {
   ): C & Table
 
   export { db } from 'sdk'
+}
+
+declare module 'sdk/cache' {
+  export { cache, CacheError } from 'sdk'
+}
+
+declare module 'sdk/kv' {
+  export { kv, KvError } from 'sdk'
+}
+
+declare module 'sdk/tasks' {
+  export { tasks, TaskError } from 'sdk'
 }

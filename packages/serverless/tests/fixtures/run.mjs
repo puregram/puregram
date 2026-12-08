@@ -41,6 +41,33 @@ class EndpointError extends Error {
 
 class FormData {}
 
+class TaskError extends Error {}
+class CacheError extends Error {}
+class KvError extends Error {}
+
+const enqueued = []
+const tasks = {
+  async enqueue (name, input, options) {
+    enqueued.push({ name, input, options })
+  }
+}
+
+const kvEntries = new Map()
+const kvWrites = []
+const kv = {
+  async get (key) {
+    return kvEntries.has(key) ? JSON.parse(kvEntries.get(key)) : null
+  },
+  async set (key, value, options) {
+    kvWrites.push({ key, ttl: options?.ttl })
+    kvEntries.set(key, JSON.stringify(value))
+    return true
+  },
+  async delete (key) {
+    return kvEntries.delete(key)
+  }
+}
+
 async function fetch (url) {
   if (url !== 'https://example.com/cat.png') {
     return { ok: false, status: 404, headers: { get: () => null }, body: (async function * () {})() }
@@ -87,7 +114,7 @@ async function load () {
     crypto: globalThis.crypto
   })
   const modules = new Map()
-  const sdk = new SyntheticModule(['api', 'db', 'fetch', 'InputFile', 'BotApiError', 'EndpointError', 'FormData'], function () {
+  const sdk = new SyntheticModule(['api', 'db', 'fetch', 'cache', 'kv', 'tasks', 'InputFile', 'BotApiError', 'EndpointError', 'TaskError', 'CacheError', 'KvError', 'FormData'], function () {
     this.setExport('api', api)
     this.setExport('db', db)
     this.setExport('fetch', fetch)
@@ -95,6 +122,12 @@ async function load () {
     this.setExport('BotApiError', BotApiError)
     this.setExport('EndpointError', EndpointError)
     this.setExport('FormData', FormData)
+    this.setExport('cache', {})
+    this.setExport('kv', kv)
+    this.setExport('tasks', tasks)
+    this.setExport('TaskError', TaskError)
+    this.setExport('CacheError', CacheError)
+    this.setExport('KvError', KvError)
   }, { context })
   modules.set('sdk', sdk)
 
@@ -103,7 +136,7 @@ async function load () {
       ? posix.join(posix.dirname(referencing.identifier), specifier).replace(/\.js$/, '')
       : specifier
     if (modules.has(name)) return modules.get(name)
-    assert.match(name, /^(lib\/bot|handlers\/(message|callback_query)|endpoints\/(echo|refuse))$/)
+    assert.match(name, /^(lib\/bot|handlers\/(message|callback_query)|endpoints\/(echo|refuse)|tasks\/remind)$/)
     const module = new SourceTextModule(await readFile(join(root, `${name}.js`), 'utf8'), { context, identifier: name })
     modules.set(name, module)
     await module.link(resolve)
@@ -112,7 +145,7 @@ async function load () {
 
   const loaded = {}
 
-  for (const [key, name] of Object.entries({ message: 'handlers/message', callback: 'handlers/callback_query', echo: 'endpoints/echo', refuse: 'endpoints/refuse' })) {
+  for (const [key, name] of Object.entries({ message: 'handlers/message', callback: 'handlers/callback_query', echo: 'endpoints/echo', refuse: 'endpoints/refuse', remind: 'tasks/remind' })) {
     const module = await resolve(name)
     await module.evaluate()
     loaded[key] = module.namespace.default
@@ -209,6 +242,23 @@ try {
   await assert.rejects(handlers.refuse({}, { initData: { auth_date: 1, hash: 'h' } }), error =>
     error instanceof EndpointError && error.description === 'refused' && error.parameters.code === 'NOPE')
 
+  raw = update(104, 'later')
+  await handlers.message(raw.message, { update: raw })
+  assert.deepEqual(JSON.parse(JSON.stringify(enqueued)), [{ name: 'remind', input: { chatId: 7 }, options: { delay: 60 } }])
+  handlers = await load()
+  await handlers.remind({ chatId: 7 }, { task: { name: 'remind', enqueued_at: 1, run_at: 61 } })
+  assert.equal(calls.at(-1).params.text, 'task:remind:queue')
+  await handlers.remind({ chatId: 7 }, { task: { name: 'remind', enqueued_at: 1, run_at: 61, schedule: { name: 'nightly', time: 60 } } })
+  assert.equal(calls.at(-1).params.text, 'task:remind:nightly')
+
+  raw = update(105, 'note:kept')
+  await handlers.message(raw.message, { update: raw })
+  assert.deepEqual(kvWrites, [{ key: 'notes:7', ttl: 60 }])
+  handlers = await load()
+  raw = update(106, 'note?')
+  await handlers.message(raw.message, { update: raw })
+  assert.equal(calls.at(-1).params.text, 'kept')
+
   raw = update(94, '/scene')
   await handlers.message(raw.message, { update: raw })
   assert.equal(calls.at(-1).params.text, 'scene:question')
@@ -237,7 +287,7 @@ try {
   assert.ok(logs.some(args => args[0] === '-> sendMessage'))
   assert.ok(logs.some(args => args[0] === '<- sendMessage ok=false error_code=429 description=flood wait'))
 
-  console.log('sandbox integration passed: dispatch, formatting, keyboard, cold-start sessions, callbacks, raw IDs, errors, uploads')
+  console.log('sandbox integration passed: dispatch, formatting, keyboard, cold-start sessions, callbacks, raw IDs, errors, uploads, tasks, kv')
 } finally {
   database.close()
 }

@@ -14,7 +14,7 @@ describe('telegram serverless builds', () => {
     try {
       const outDir = join(root, 'tgcloud')
 
-      await build({ entry: resolve('tests/fixtures/bot.ts'), updates: ['message', 'callback_query'], endpoints: ['echo', 'refuse'], root })
+      await build({ entry: resolve('tests/fixtures/bot.ts'), updates: ['message', 'callback_query'], endpoints: ['echo', 'refuse'], tasks: ['remind'], root })
       execFileSync(process.execPath, [
         '--experimental-vm-modules', resolve('tests/fixtures/run.mjs'), outDir
       ], { encoding: 'utf8', timeout: 30_000 })

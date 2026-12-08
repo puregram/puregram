@@ -4,6 +4,9 @@ import type { TtlStorage } from '@puregram/storage'
 
 import { storageColumns, validateTableName } from './storage-columns'
 
+export { TelegramKvStorage } from './kv-storage'
+export type { TelegramKeyValueStore, TelegramKvStorageOptions } from './kv-storage'
+
 export interface TelegramDatabase {
   get: (query: string, params?: Record<string, unknown>) => Promise<unknown>
   run: (query: string, params?: Record<string, unknown>) => Promise<unknown>
