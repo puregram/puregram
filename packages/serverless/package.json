@@ -1,6 +1,6 @@
 {
   "name": "@puregram/serverless",
-  "version": "3.0.2",
+  "version": "3.1.0",
   "description": "telegram serverless runtime and module builder for puregram",
   "type": "module",
   "sideEffects": [
