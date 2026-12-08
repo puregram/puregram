@@ -1726,9 +1726,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@tgcloud/cli@npm:^0.2.0":
-  version: 0.2.0
-  resolution: "@tgcloud/cli@npm:0.2.0"
+"@tgcloud/cli@npm:^0.3.0":
+  version: 0.3.0
+  resolution: "@tgcloud/cli@npm:0.3.0"
   dependencies:
     chalk: "npm:^5.3.0"
     commander: "npm:^12.0.0"
@@ -1737,7 +1737,7 @@ __metadata:
     ora: "npm:^8.0.0"
   bin:
     tgcloud: bin/tgcloud.js
-  checksum: 10c0/5b5d5cfdbfb686b1f0d928cfec15fe97c6ecd70680f3d74d2493cf79b657402d67c8d276f79b39caa5fc9d94119a1d7d151dbff3ae8b2a2cbec821333ab06069
+  checksum: 10c0/482f7de32fda1c41b45dccd442b00bfd3285e35679e74671ad6cd8602b7768afd6fc9c8ef573a8d26fcfd025296640b3f319c2019cf07eaaac176c42b97228dd
   languageName: node
   linkType: hard
 
@@ -6799,7 +6799,7 @@ __metadata:
     "@puregram/markup": "workspace:^"
     "@puregram/serverless": "workspace:^"
     "@puregram/session": "workspace:^"
-    "@tgcloud/cli": "npm:^0.2.0"
+    "@tgcloud/cli": "npm:^0.3.0"
     puregram: "workspace:^"
     typescript: "npm:^5.4.0"
   languageName: unknown

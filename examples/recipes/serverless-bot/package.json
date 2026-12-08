@@ -15,7 +15,7 @@
     "puregram": "workspace:^"
   },
   "devDependencies": {
-    "@tgcloud/cli": "^0.2.0",
+    "@tgcloud/cli": "^0.3.0",
     "typescript": "^5.4.0"
   }
 }
