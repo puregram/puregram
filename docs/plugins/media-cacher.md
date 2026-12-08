@@ -161,21 +161,22 @@ const fileId = await telegram.mediaCacher.get('sendPhoto', String(chatId), hash)
 
 ### telegram serverless
 
-each [serverless](/guide/deployment/serverless) invocation starts empty, so pair the cache with a persistent table and the platform's `fetch`:
+each [serverless](/guide/deployment/serverless) invocation starts empty, so pair the cache with the platform's key-value store and its `fetch`:
 
 ```ts
 import { mediaCacher } from '@puregram/media-cacher'
-import { TelegramStorage } from '@puregram/serverless/storage'
+import { cache, createBot } from '@puregram/serverless'
+import { TelegramKvStorage } from '@puregram/serverless/storage'
 import { fetch } from 'sdk'
 
 const tg = createBot().extend(mediaCacher({
-  storage: new TelegramStorage({ table: 'media' }),
+  storage: new TelegramKvStorage({ prefix: 'media', store: cache }),
   keyStrategy: 'hash',
   fetch
 }))
 ```
 
-repeat uploads of identical bytes then reuse one `file_id` across invocations. `MediaSource.path` is unavailable there
+repeat uploads of identical bytes then reuse one `file_id` across invocations. `cache` may drop an entry at any moment, which only costs one re-upload; use the default `kv` store or a `TelegramStorage` table to keep entries until they are deleted. `MediaSource.path` is unavailable there
 
 ### auto-evict + retry on stale `file_id`
 

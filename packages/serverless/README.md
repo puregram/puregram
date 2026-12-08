@@ -1,8 +1,8 @@
 # @puregram/serverless
 
-puregram on [telegram's hosted serverless runtime](https://core.telegram.org/bots/serverless). write a bot with the usual handlers, plugins, and shortcuts; build it into the platform's `tgcloud/handlers/`, `tgcloud/endpoints/`, `tgcloud/lib/`, and optional `tgcloud/schema.js` modules
+puregram on [telegram's hosted serverless runtime](https://core.telegram.org/bots/serverless). write a bot with the usual handlers, plugins, and shortcuts; build it into the platform's `tgcloud/handlers/`, `tgcloud/endpoints/`, `tgcloud/tasks/`, `tgcloud/lib/`, and optional `tgcloud/schema.js` modules
 
-**experimental.** verified on the hosted runtime (`tgcloud` 0.2.0): dispatch, markup, keyboards, sessions, scenes, rate limits, callback data, uploads (including files inside rich-message `blocks[]`), downloads, and endpoints. BotFather serverless access is required for deployment and `tgcloud run`. no bot API token, HTTP listener, or polling loop is needed in the deployed code
+**experimental.** verified on the hosted runtime (`tgcloud` 0.2.0 and 0.3.0): dispatch, markup, keyboards, sessions, scenes, rate limits, callback data, uploads (including files inside rich-message `blocks[]`), downloads, endpoints, background tasks, and kv storage. BotFather serverless access is required for deployment and `tgcloud run`. no bot API token, HTTP listener, or polling loop is needed in the deployed code
 
 ## usage
 
@@ -41,6 +41,7 @@ npx tgcloud run handlers/message '{ chat: { id: 1 }, text: "hello" }'
 | `--updates auto` | default; evaluate the bundled bot and infer registered subscriptions |
 | `--updates message,callback_query` | explicit top-level Bot API kinds; use when subscriptions cannot be inferred. `none` emits no handlers |
 | `--endpoints auto` | Mini App endpoints from `tg.endpoint()`; the default with `--updates auto`, otherwise `none`. also accepts a comma-separated list |
+| `--tasks auto` | background tasks from `tg.task()`; the default with `--updates auto`, otherwise `none`. also accepts a comma-separated list |
 | `--root <directory>` | project root; output always goes to `<root>/tgcloud/`. defaults to the nearest ancestor with `.tgcloud/`, else the current directory. roots nested in another `tgcloud` project are refused |
 | `--schema src/schema.js` | bundle a database schema as `schema.js` |
 | `--minify` | smaller bundles; the default keeps readable stacks and file/line logs. the platform rejects modules over 1 MiB, and readable bundles that cross it fail the build |
@@ -71,9 +72,45 @@ export default tg
 
 the Mini App calls it with `Telegram.WebApp.Serverless.call('getProfile', input, callback)`. `ctx.initData` arrives verified by the platform. the return value goes back as one JSON response. `EndpointError` is the platform's class; other errors reach the client as a generic internal error
 
+## background tasks
+
+```ts
+import { createBot, tasks } from '@puregram/serverless'
+
+const tg = createBot()
+
+tg.command('remind', async (message) => {
+  await tasks.enqueue('remind', { chatId: message.chat.id }, { delay: 3600 })
+})
+
+tg.task<{ chatId: number }>('remind', async ({ chatId }) => {
+  await tg.api.sendMessage({ chat_id: chatId, text: 'time to stretch!' })
+})
+
+export default tg
+```
+
+`tasks.enqueue(name, input?, { delay } | { at })` is the platform's queue: `delay` in seconds, `at` as a `Date` or unix seconds, at most 24 hours ahead and 10 enqueues per run. the task must already be deployed, otherwise it throws `TaskError` (`TASK_NOT_FOUND`). the handler gets `input` and `ctx.task` (`name`, `enqueued_at`, `run_at`, and `schedule` for a cron run). a task runs at most once and is never retried
+
+cron schedules live in the `"schedules"` block of `tgcloud.jsonc`, which the builder does not touch: `{ "schedules": { "nightly": { "task": "cleanup", "cron": "0 3 * * *" } } }`. a full `tgcloud push` deploys them with the code
+
 ## storage
 
-`schema.js`:
+the platform's `kv` needs no schema:
+
+```ts
+import { createBot } from '@puregram/serverless'
+import { TelegramKvStorage } from '@puregram/serverless/storage'
+import { session } from '@puregram/session'
+
+const tg = createBot().extend(session({
+  storage: new TelegramKvStorage({ prefix: 'sessions', ttlMs: 86_400_000 })
+}))
+```
+
+`TelegramKvStorage` implements `TtlStorage` over `kv`, or over `cache` with `store: cache`. entries live under `<prefix>:<key>`. `ttlMs` becomes the store's ttl in whole seconds, at most 30 days; `touch` renews it atomically. keys are limited to 128 characters from `A–Z a–z 0–9 _ - . : /` and values to 64 KB of JSON. `cache`, `kv`, `CacheError`, and `KvError` are re-exported from the package for direct atomic counters and locks
+
+for a SQL table instead, `schema.js`:
 
 ```js
 import { kvTable } from '@puregram/serverless/schema'
@@ -103,7 +140,7 @@ values follow JSON serialization rules, including support for top-level `undefin
 
 ## portable surface
 
-import factories/media from `puregram/runtime`, keyboards from `puregram/keyboards`. `markup`, `rich`, `session`, `scenes`, `rate-limit`, and `callback-data` support the portable core; use persistent storage for cross-invocation state. `utils` provides portable synchronous WebApp cryptography. `stream` throttles drafts by incoming pieces when timers are absent and `fromSSE` parses LLM event streams from `sdk.fetch`. `media-cacher` caches across invocations with `TelegramStorage`, `keyStrategy: 'hash'`, and `sdk`'s `fetch`. `flow` waiters and `throttler` remain Node-only: their timers and process-local state do not survive isolates
+import factories/media from `puregram/runtime`, keyboards from `puregram/keyboards`. `markup`, `rich`, `session`, `scenes`, `rate-limit`, and `callback-data` support the portable core; use persistent storage for cross-invocation state. `utils` provides portable synchronous WebApp cryptography. `stream` throttles drafts by incoming pieces when timers are absent and `fromSSE` parses LLM event streams from `sdk.fetch`. `media-cacher` caches across invocations with `TelegramKvStorage` or `TelegramStorage`, `keyStrategy: 'hash'`, and `sdk`'s `fetch`. `flow` waiters and `throttler` remain Node-only: their timers and process-local state do not survive isolates
 
 static Node imports fail the build; lazy `await import('node:…')` paths build into a stub that throws only when reached
 
@@ -113,7 +150,7 @@ static Node imports fail the build; lazy `await import('node:…')` paths build 
 
 `download` and generated update download helpers return `Uint8Array` on serverless; `downloadIterable` resolves to an async byte iterable. `MediaSource.url(url, { forceUpload: true })` downloads through `sdk.fetch`. filesystem/Node-stream downloads, recurring chat actions, and automatic flood-wait retries are unavailable. HTTP-only request-context fields are absent rather than throwing when inspected
 
-await all invocation work: promises still running after the handler returns never complete. the runtime has no timers, `queueMicrotask`, `URL`, `structuredClone`, or `AbortController`. a busy invocation was terminated after about 3 seconds of CPU (`CPU timer exceeded`); time awaiting `sdk` calls does not count toward it. `sdk.d.ts`, shipped with the package, types the `sdk` module for code that imports it directly
+await all invocation work: promises still running after the handler returns never complete; enqueue a task for work that should run later. the runtime has no timers, `queueMicrotask`, `URL`, `structuredClone`, or `AbortController`. a busy invocation was terminated after about 3 seconds of CPU (`CPU timer exceeded`); time awaiting `sdk` calls does not count toward it. `sdk.d.ts`, shipped with the package, types the `sdk` module for code that imports it directly
 
 ## delivery guarantees
 
