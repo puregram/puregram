@@ -77,11 +77,27 @@ describe('md() function form', () => {
   })
 
   it('parses a long document in linear time', () => {
-    const source = Array.from({ length: 32000 }, (_, i) => `line ${i}`).join('\n')
-    const startedAt = performance.now()
+    const time = (lines: number) => {
+      const source = Array.from({ length: lines }, (_, i) => `line ${i}`).join('\n')
+      const startedAt = performance.now()
 
-    expect(md(source).text.split('\n')).toHaveLength(32000)
-    expect(performance.now() - startedAt).toBeLessThan(1000)
+      expect(md(source).text.split('\n')).toHaveLength(lines)
+
+      return performance.now() - startedAt
+    }
+
+    time(2000)
+
+    const small = Math.max(time(8000), 1)
+    const large = time(32000)
+
+    expect(large / small).toBeLessThan(12)
+  })
+
+  it('keeps carriage returns normalised to a newline inside code and pre', () => {
+    expect(md('```\n_\r_\n```').text).toBe('_\n_')
+    expect(md('`__\r_`').text).toBe('__\n_')
+    expect(md('_a_\r_b_').text).toBe('ab')
   })
 
   it('honors every markdownv2 escape', () => {

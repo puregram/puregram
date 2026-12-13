@@ -194,7 +194,7 @@ function parseInlineCode (s: State) {
       }
     }
 
-    s.text += peek(s)
+    s.text += peek(s) === '\r' ? '\n' : peek(s)
     s.pos += 1
   }
 
@@ -405,7 +405,7 @@ export function parseMarkdown (source: string) {
 
       i += 1
 
-      const preText = buf.join('\n').replace(/\\([`\\])/g, '$1')
+      const preText = buf.join('\n').replace(/\r/g, '\n').replace(/\\([`\\])/g, '$1')
 
       if (s.text.length > 0 && !s.text.endsWith('\n')) {
         s.text += '\n'
