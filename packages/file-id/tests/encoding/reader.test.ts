@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { BinaryReader, BinaryWriter } from '../../src/encoding/reader'
+import { FileIdParseError } from '../../src/errors'
 
 describe('BinaryWriter + BinaryReader', () => {
   it('round-trips i32 LE', () => {
@@ -55,5 +56,18 @@ describe('BinaryWriter + BinaryReader', () => {
     reader.readBytes(1)
 
     expect(reader.remaining).toBe(2)
+  })
+})
+
+describe('BinaryReader bounds', () => {
+  it('throws FileIdParseError instead of over-reading', () => {
+    const reader = new BinaryReader(new Uint8Array(3), 'abc')
+
+    expect(() => reader.readI32()).toThrow(FileIdParseError)
+    expect(() => reader.readBytes(4)).toThrow(FileIdParseError)
+    expect(() => reader.skip(4)).toThrow(FileIdParseError)
+    expect(() => reader.readBytes(-1)).toThrow(FileIdParseError)
+    expect(reader.readBytes(3).byteLength).toBe(3)
+    expect(() => reader.readU8()).toThrow(FileIdParseError)
   })
 })

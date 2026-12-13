@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
+import { FileIdParseError } from '../../src/errors'
 import { parseFileUniqueId } from '../../src/file-unique-id/parse'
 
 describe('parseFileUniqueId', () => {
@@ -25,5 +26,13 @@ describe('parseFileUniqueId', () => {
     }
 
     expect(u.id).toBe(46033261910035204n)
+  })
+})
+
+describe('parseFileUniqueId malformed input', () => {
+  it('throws FileIdParseError instead of a RangeError', () => {
+    for (const input of ['', 'a', 'AAAA', '!!!!']) {
+      expect(() => parseFileUniqueId(input)).toThrow(FileIdParseError)
+    }
   })
 })

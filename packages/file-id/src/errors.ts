@@ -9,12 +9,12 @@ export class FileIdParseError extends Error {
   }
 }
 
-export class UnsupportedFileIdVersionError extends Error {
+export class UnsupportedFileIdVersionError extends FileIdParseError {
   readonly version: number
   readonly subVersion: number
 
-  constructor (version: number, subVersion: number) {
-    super(`unsupported file_id version ${version}.${subVersion}`)
+  constructor (version: number, subVersion: number, input?: string) {
+    super(`unsupported file_id version ${version}.${subVersion}`, input)
 
     this.name = 'UnsupportedFileIdVersionError'
     this.version = version

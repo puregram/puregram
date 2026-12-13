@@ -1,9 +1,13 @@
+import { FileIdParseError } from '../errors'
+
 export class BinaryReader {
   private readonly buffer: Uint8Array
   private readonly view: DataView
+  private readonly input: string | undefined
   private offset = 0
 
-  constructor (buffer: Uint8Array) {
+  constructor (buffer: Uint8Array, input?: string) {
+    this.input = input
     this.buffer = buffer
     this.view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength)
   }
@@ -17,6 +21,8 @@ export class BinaryReader {
   }
 
   readI32 () {
+    this.ensure(4)
+
     const value = this.view.getInt32(this.offset, true)
 
     this.offset += 4
@@ -25,6 +31,8 @@ export class BinaryReader {
   }
 
   readU32 () {
+    this.ensure(4)
+
     const value = this.view.getUint32(this.offset, true)
 
     this.offset += 4
@@ -33,6 +41,8 @@ export class BinaryReader {
   }
 
   readI64 () {
+    this.ensure(8)
+
     const value = this.view.getBigInt64(this.offset, true)
 
     this.offset += 8
@@ -41,6 +51,8 @@ export class BinaryReader {
   }
 
   readU8 () {
+    this.ensure(1)
+
     const value = this.view.getUint8(this.offset)
 
     this.offset += 1
@@ -49,6 +61,8 @@ export class BinaryReader {
   }
 
   readBytes (count: number) {
+    this.ensure(count)
+
     const slice = this.buffer.slice(this.offset, this.offset + count)
 
     this.offset += count
@@ -57,7 +71,15 @@ export class BinaryReader {
   }
 
   skip (count: number) {
+    this.ensure(count)
+
     this.offset += count
+  }
+
+  private ensure (count: number) {
+    if (!Number.isSafeInteger(count) || count < 0 || count > this.remaining) {
+      throw new FileIdParseError('unexpected end of data', this.input)
+    }
   }
 }
 

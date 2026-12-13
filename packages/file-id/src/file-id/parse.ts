@@ -5,7 +5,7 @@ import {
   rleDecode,
   unpackTlString
 } from '../encoding'
-import { FileIdParseError } from '../errors'
+import { FileIdParseError, UnsupportedFileIdVersionError } from '../errors'
 import { parsePhotoSizeSource } from '../photo-size-source/parse'
 
 import type { ParsedFileId } from './types'
@@ -23,7 +23,12 @@ export function parseFileId (input: string): ParsedFileId {
   const hasSubVersion = version === 4
   const subVersion = hasSubVersion ? (decoded[decoded.byteLength - 2] ?? 0) : 0
   const payloadEnd = decoded.byteLength - (hasSubVersion ? 2 : 1)
-  const reader = new BinaryReader(decoded.subarray(0, payloadEnd))
+
+  if (version !== 2 && version !== 4) {
+    throw new UnsupportedFileIdVersionError(version, subVersion, input)
+  }
+
+  const reader = new BinaryReader(decoded.subarray(0, payloadEnd), input)
 
   const rawTypeId = reader.readU32()
   const hasWebLocation = (rawTypeId & WEB_LOCATION_FLAG) !== 0
@@ -58,7 +63,15 @@ export function parseFileId (input: string): ParsedFileId {
   const accessHash = reader.readI64()
 
   if (isPhotoFileType(fileType)) {
-    const photoSize = parsePhotoSizeSource(reader, version, subVersion)
+    let photoSize: ReturnType<typeof parsePhotoSizeSource>
+
+    try {
+      photoSize = parsePhotoSizeSource(reader, version, subVersion)
+    } catch (error) {
+      throw error instanceof FileIdParseError && error.input === undefined
+        ? new FileIdParseError(error.message, input)
+        : error
+    }
 
     return {
       kind: 'photo',

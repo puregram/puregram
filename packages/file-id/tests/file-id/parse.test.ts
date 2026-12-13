@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
+import { FileIdParseError, UnsupportedFileIdVersionError } from '../../src/errors'
 import { parseFileId } from '../../src/file-id/parse'
 import { FIXTURES } from '../fixtures/file-ids'
 
@@ -133,5 +134,30 @@ describe('parseFileId', () => {
 
     expect(file.photoSize.localId).toBe(265446)
     expect(file.photoSize.thumbnailType).toBe('x')
+  })
+})
+
+describe('parseFileId malformed input', () => {
+  it('throws FileIdParseError carrying the input for truncated or garbage ids', () => {
+    for (const input of ['AgAD', 'BQACAgIAAxkBAAI', FIXTURES.STICKER_V4_27.slice(0, 20) + 'BA', '!!!!', '']) {
+      const error = (() => {
+        try {
+          parseFileId(input)
+        } catch (e) {
+          return e
+        }
+      })()
+
+      expect(error).toBeInstanceOf(FileIdParseError)
+      expect((error as FileIdParseError).input).toBe(input)
+    }
+  })
+
+  it('throws UnsupportedFileIdVersionError for major versions other than 2 and 4', () => {
+    const decoded = new Uint8Array([8, 1, 1, 1, 4, 1, 1, 1, 9])
+    const input = Buffer.from(decoded).toString('base64url')
+
+    expect(() => parseFileId(input)).toThrow(UnsupportedFileIdVersionError)
+    expect(() => parseFileId(input)).toThrow(FileIdParseError)
   })
 })

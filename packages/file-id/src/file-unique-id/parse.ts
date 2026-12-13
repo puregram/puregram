@@ -16,8 +16,9 @@ function padTrailingZeros (decoded: Uint8Array) {
     return decoded
   }
 
-  const view = new DataView(decoded.buffer, decoded.byteOffset, decoded.byteLength)
-  const typeId = view.getInt32(0, true) as FileUniqueType
+  const typeId = (
+    (decoded[0] ?? 0) | ((decoded[1] ?? 0) << 8) | ((decoded[2] ?? 0) << 16) | ((decoded[3] ?? 0) << 24)
+  ) as FileUniqueType
   const expected =
     typeId === FileUniqueType.Photo
       ? 16
@@ -39,7 +40,7 @@ function padTrailingZeros (decoded: Uint8Array) {
 // eslint-disable-next-line local-rules/no-redundant-return-type -- discriminant unions need explicit kind to narrow
 export function parseFileUniqueId (input: string): ParsedFileUniqueId {
   const decoded = padTrailingZeros(rleDecode(base64urlDecode(input)))
-  const reader = new BinaryReader(decoded)
+  const reader = new BinaryReader(decoded, input)
   const typeId = reader.readI32() as FileUniqueType
 
   switch (typeId) {
