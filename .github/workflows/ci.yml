@@ -14,7 +14,7 @@ jobs:
   ci:
     name: build + lint + test
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
 
     steps:
       - name: checkout
@@ -37,6 +37,17 @@ jobs:
 
       - name: typecheck
         run: yarn typecheck
+
+      - name: typecheck tests
+        run: yarn typecheck:tests
+
+      - name: typecheck examples
+        run: yarn typecheck:examples
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
+
+      - name: verify generated code
+        run: yarn workspace @puregram/api verify
 
       - name: lint
         run: yarn lint
