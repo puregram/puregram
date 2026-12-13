@@ -112,3 +112,31 @@ describe('tg.catch + swallowDispatchErrors', () => {
     expect(seen[0]?.message).toBe('observed')
   })
 })
+
+describe('lazy predicate errors', () => {
+  it('a throwing predicate reaches tg.catch when no handler swallows it', async () => {
+    const tg = new Telegram({ token: 'X', swallowDispatchErrors: true })
+    const seen: Error[] = []
+    const ran: string[] = []
+
+    tg.catch((err) => {
+      seen.push(err)
+    })
+
+    tg.defineUpdate('ping')
+    tg.onUpdate(() => true, async (_u, next) => {
+      ran.push('first')
+      await next()
+    })
+    tg.onUpdate(() => {
+      throw new Error('predicate boom')
+    }, () => {
+      ran.push('second')
+    })
+
+    await tg.emit('ping', {})
+
+    expect(ran).toEqual(['first'])
+    expect(seen.map(e => e.message)).toEqual(['predicate boom'])
+  })
+})
