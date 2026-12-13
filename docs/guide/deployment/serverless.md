@@ -234,6 +234,7 @@ by default, startup calls `getMe` once per bot instance. fresh isolates therefor
 - `MediaSource.url(url, { forceUpload: true })` downloads through `sdk.fetch` and uploads the bytes, within the platform's 30 MB response cap. a non-2xx response throws instead of uploading the error body
 - HTTP-only request-context fields (`url`, `init`, `response`) are absent. hooks can inspect them defensively. response interception honors replacement of `ctx.json` on both transports
 - await all work needed by an invocation: a promise left running after the handler returns does not complete. work that should outlive the invocation goes to `tasks.enqueue`. the hosted runtime has no `setTimeout`, `setInterval`, `queueMicrotask`, `URL`, `URLSearchParams`, `AbortController`, `structuredClone`, `atob`/`btoa`, or `performance` globals. it does provide `TextEncoder`/`TextDecoder`, `crypto` (`subtle`, `randomUUID`, `getRandomValues`), `WebAssembly`, and `Intl` (time zone `UTC`)
+- do not call `shutdown()` from a handler or an `onInit` hook. detecting that call needs `process.getBuiltinModule('node:async_hooks')`; on a runtime without it the call waits for the handler that made it. an invocation ends when its handler returns, so there is nothing to shut down
 - a busy loop was terminated after about 3 seconds with `CPU timer exceeded`. six seconds spent awaiting `sdk.api` calls completed normally, so waiting on I/O does not count toward that limit; the wall-clock ceiling is not established
 
 ## retries and delivery
