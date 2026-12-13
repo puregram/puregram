@@ -149,7 +149,7 @@ function decodeAttrEntities (value: string) {
   })
 }
 
-function findTagEnd (source: string, from: number) {
+export function findTagEnd (source: string, from: number) {
   let i = from + 1
 
   while (i < source.length) {

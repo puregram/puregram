@@ -2,7 +2,7 @@ import { MarkupParseError } from '../error'
 import { Formatted } from '../formatted'
 import type { Piece } from '../interpolate'
 
-import { parseAttrs, parseHtml } from './html'
+import { findTagEnd, parseAttrs, parseHtml } from './html'
 import { canonicalTag, BUILT_IN_TAG_NAMES } from './html-tags'
 import { SENTINEL_PREFIX, SENTINEL_SUFFIX, expandSentinels, guardSentinelSource, resolveSentinelString } from './sentinel'
 
@@ -134,7 +134,7 @@ export function scanCustomTags (
       continue
     }
 
-    const end = source.indexOf('>', i)
+    const end = findTagEnd(source, i)
 
     if (end === -1) {
       // unclosed angle — let parseHtml emit its own error later
@@ -184,7 +184,7 @@ export function scanCustomTags (
         continue
       }
 
-      const tagEnd = source.indexOf('>', j)
+      const tagEnd = findTagEnd(source, j)
 
       if (tagEnd === -1) {
         break
@@ -251,7 +251,7 @@ export function countTagSiblings (source: string, endOffset: number = source.len
       continue
     }
 
-    const end = source.indexOf('>', i)
+    const end = findTagEnd(source, i)
 
     if (end === -1 || end >= endOffset) {
       break

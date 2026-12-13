@@ -828,3 +828,21 @@ describe('reserved interpolation delimiter', () => {
     expect(() => html`x\u00010\u0001y ${'v'}`).toThrow(MarkupParseError)
   })
 })
+
+describe('custom tags with quoted angle brackets in attributes', () => {
+  it('keeps the whole attribute value when it contains >', () => {
+    const seen: Record<string, string>[] = []
+    const registry = new Map<string, TagHandler>()
+
+    registry.set('mytag', (content, info) => {
+      seen.push({ ...info.attrs })
+
+      return content
+    })
+
+    expect(parseHtmlInternal('<mytag label="a>b">x</mytag>', registry).text).toBe('x')
+    expect(parseHtmlInternal('<mytag label="a>b"/>', registry).text).toBe('')
+    expect(parseHtmlInternal('<mytag label="a>b">x <mytag label="c>d">y</mytag></mytag>', registry).text).toBe('x y')
+    expect(seen.map(a => a.label)).toEqual(['a>b', 'a>b', 'c>d', 'a>b'])
+  })
+})
