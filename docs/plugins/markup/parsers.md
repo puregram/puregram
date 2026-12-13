@@ -157,7 +157,7 @@ await message.send(md`
 `)
 ```
 
-`markdown` is an alias of `md`. the same literal-text rule applies to interpolations — user input in `tg://user?id=${userId}` and similar can't break the syntax, because the interpolated value is never re-parsed. a url that is interpolated whole (`[a](${url})`) always stays a `text_link`, even when it equals `tg://user?id=N`; only a template that spells the `tg://user?id=` / `tg://emoji?` / `tg://time?` prefix literally produces mentions, custom emoji and dates. `toMarkdown` may emit an invisible `\r` between `_` delimiters for italic plus underline (telegram's `___italic underline_\r__` rule), and `md` treats `__` inside an open italic as an underline delimiter, following telegram's greedy rule
+`markdown` is an alias of `md`. the same literal-text rule applies to interpolations — user input in `tg://user?id=${userId}` and similar can't break the syntax, because the interpolated value is never re-parsed. a url that is interpolated whole (`[a](${url})`) always stays a `text_link`, even when it equals `tg://user?id=N`; only a template that spells the `tg://user?id=` / `tg://emoji?` / `tg://time?` prefix literally produces mentions, custom emoji and dates. `toMarkdown` may emit a `\r` between `_` delimiters for italic plus underline (`___italic underline_\r__`; tdlib keeps `\r` as a separator while parsing and strips it, entity offsets included, before delivery, so it never reaches the message; telegram's docs spell the same separator as an empty bold entity, `_**__`), and `md` treats `__` inside an open italic as an underline delimiter, following telegram's greedy rule
 
 ## output
 
