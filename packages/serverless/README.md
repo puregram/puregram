@@ -108,7 +108,7 @@ const tg = createBot().extend(session({
 }))
 ```
 
-`TelegramKvStorage` implements `TtlStorage` over `kv`, or over `cache` with `store: cache`. entries live under `<prefix>:<key>`. `ttlMs` becomes the store's ttl in whole seconds, at most 30 days; reads from `kv` are consistent (`consistent` option, default true for `kv` only); `touch` renews it with a `compareAndSwap`, retrying up to 3 times on a conflict. keys are limited to 128 characters from `A–Z a–z 0–9 _ - . : /` and values to 64 KB of JSON. `cache`, `kv`, `CacheError`, and `KvError` are re-exported from the package for direct atomic counters and locks
+`TelegramKvStorage` implements `TtlStorage` over `kv`, or over `cache` with `store: cache`. entries live under `<prefix>:<key>`. `ttlMs` becomes the store's ttl in whole seconds, at most 30 days; reads from `kv` are consistent (`consistent` option, default true for `kv` only); `touch` renews it with a `compareAndSwap`, retrying up to 3 times on a conflict and otherwise leaving the previous ttl in place. keys are limited to 128 characters from `A–Z a–z 0–9 _ - . : /` and values to 64 KB of JSON. `cache`, `kv`, `CacheError`, and `KvError` are re-exported from the package for direct atomic counters and locks
 
 for a SQL table instead, `schema.js`:
 
