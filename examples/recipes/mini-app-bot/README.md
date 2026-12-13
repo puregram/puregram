@@ -44,7 +44,7 @@ then send `/start` to your bot in telegram. tap the persistent "settings" button
 
 ## how it works
 
-- **`src/server.ts`** runs fastify. `/` and static webapp assets are served from `webapp/`. three api endpoints: `GET /api/initial`, `POST /api/save`, `POST /api/share`
+- **`src/server.ts`** runs fastify. `/` and static webapp assets are served from `webapp/`. three api endpoints: `POST /api/initial`, `POST /api/save`, `POST /api/share`. all of them take `initData` in a json body, never in the url, and `/api/initial` replies with `Cache-Control: no-store`
 - **initData verification** — `WebApp.validate({ initData, token })` recomputes the HMAC against the bot token and matches it against the `hash` field. only validated requests proceed; everything else returns 401. **never trust `initDataUnsafe` for anything that touches state**
 - **session save** — uses `tg.session.set(key, value)` directly (not `update.session`, since the http handler isn't inside an update flow). the key matches what the bot-side handler uses for `update.session`, so reading from either path returns the same data
 - **menu button** — `setChatMenuButton({ chat_id, menu_button: { type: 'web_app', text: 'settings', web_app: { url } } })` on every `/start`. this puts a persistent button in the chat composer that launches the mini app

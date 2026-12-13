@@ -94,8 +94,11 @@
 
     async function loadCurrent () {
       try {
-        const params = new URLSearchParams({ initData: tg.initData })
-        const res = await fetch(`/api/initial?${params}`)
+        const res = await fetch('/api/initial', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ initData: tg.initData })
+        })
 
         if (!res.ok) {
           setStatus(`failed to load (${res.status})`, true)

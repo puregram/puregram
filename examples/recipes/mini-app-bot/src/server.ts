@@ -85,16 +85,16 @@ export function createServer ({ telegram, token, port }: ServerConfig) {
     return { ok: true, settings }
   })
 
-  // GET /api/initial?initData=... — webapp calls this on mount to prefill the form.
+  // POST /api/initial { initData } — webapp calls this on mount to prefill the form.
   // we re-validate here too; never trust a client to tell us who it is
-  app.get('/api/initial', async (request, reply) => {
-    const initData = (request.query as { initData?: string }).initData
+  app.post('/api/initial', async (request, reply) => {
+    const body = request.body as SharePayload | undefined
 
-    if (initData === undefined || !WebApp.validate({ initData, token })) {
+    if (body === undefined || typeof body.initData !== 'string' || !WebApp.validate({ initData: body.initData, token })) {
       return reply.status(401).send({ error: 'initData signature mismatch' })
     }
 
-    const { user } = readInitData(initData)
+    const { user } = readInitData(body.initData)
 
     if (user === undefined || typeof user.id !== 'number') {
       return reply.status(400).send({ error: 'user missing from initData' })
@@ -102,7 +102,7 @@ export function createServer ({ telegram, token, port }: ServerConfig) {
 
     const stored = (await telegram.session.get(sessionKey(user.id)) ?? {}) as { settings?: Settings }
 
-    return { settings: stored.settings ?? DEFAULT_SETTINGS }
+    return reply.header('Cache-Control', 'no-store').send({ settings: stored.settings ?? DEFAULT_SETTINGS })
   })
 
   // POST /api/share — posts a "settings card" message into the user's current
