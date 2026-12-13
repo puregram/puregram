@@ -180,7 +180,7 @@ setInterval(() => {
 }, 5_000)
 ```
 
-on `tg.shutdown()` every request still waiting for a slot is rejected with `ThrottlerShutdownError` (carrying `.method`) and its timer is cleared, so nothing sends after shutdown and no sleeping timer keeps the process alive. the plugin works again if the bot is restarted
+`tg.shutdown()` drains in-flight handlers first, so sends queued by a running handler still go out. once the drain ends, every request still waiting for a slot (queued by callers outside a tracked handler) is rejected with `ThrottlerShutdownError` (carrying `.method`) and its timer is cleared, so nothing sends after shutdown and no sleeping timer keeps the process alive. the plugin works again if the bot is restarted
 
 ## errors
 
