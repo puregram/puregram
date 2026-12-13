@@ -1,7 +1,19 @@
+import type { TestChat } from '../../actors/chat'
 import { TestMessage } from '../../actors/message'
 import type { FileHandle } from '../../world/files'
 import type { World } from '../../world/world'
-import { apiError } from '../api-error'
+import { apiError, isApiErrorSentinel } from '../api-error'
+
+const MAX_TEXT_LENGTH = 4096
+const MAX_CAPTION_LENGTH = 1024
+
+function wireJson (value: unknown) {
+  if (value === undefined || value === null) {
+    return undefined
+  }
+
+  return JSON.parse(JSON.stringify(value)) as unknown
+}
 
 function checkBlocked (world: World, params: Record<string, unknown>) {
   const chatId = params.chat_id
@@ -13,16 +25,73 @@ function checkBlocked (world: World, params: Record<string, unknown>) {
   return undefined
 }
 
-function buildAndAppend (world: World, chatId: number | string, mutate?: (msg: TestMessage) => void) {
-  const numericId = typeof chatId === 'string' ? Number(chatId) : chatId
-  const chat = world.findOrCreatePrivate(numericId)
+function resolveChat (world: World, chatId: unknown) {
+  if (chatId === undefined || chatId === null || chatId === '') {
+    return apiError(400, 'Bad Request: chat_id is empty')
+  }
+
+  if (typeof chatId === 'number') {
+    return world.findOrCreatePrivate(chatId)
+  }
+
+  if (typeof chatId !== 'string') {
+    return apiError(400, 'Bad Request: chat not found')
+  }
+
+  const numeric = Number(chatId)
+
+  if (!Number.isNaN(numeric)) {
+    return world.findOrCreatePrivate(numeric)
+  }
+
+  const username = chatId.replace(/^@/, '').toLowerCase()
+  const byUsername = world.chats.find(c => c.username?.toLowerCase() === username)
+
+  return byUsername ?? apiError(400, 'Bad Request: chat not found')
+}
+
+function checkText (text: unknown) {
+  if (typeof text !== 'string' || text.length === 0) {
+    return apiError(400, 'Bad Request: message text is empty')
+  }
+
+  if (text.length > MAX_TEXT_LENGTH) {
+    return apiError(400, 'Bad Request: message is too long')
+  }
+
+  return undefined
+}
+
+function checkCaption (caption: unknown) {
+  if (typeof caption === 'string' && caption.length > MAX_CAPTION_LENGTH) {
+    return apiError(400, 'Bad Request: message caption is too long')
+  }
+
+  return undefined
+}
+
+function buildAndAppend (world: World, params: Record<string, unknown>, mutate?: (msg: TestMessage) => void) {
+  const blocked = checkBlocked(world, params)
+
+  if (blocked !== undefined) {
+    return blocked
+  }
+
+  const chat = resolveChat(world, params.chat_id)
+
+  if (isApiErrorSentinel(chat)) {
+    return chat
+  }
+
   const msg = new TestMessage({
     chat,
     from: undefined,
+    botFrom: world.botSender(),
     message_id: chat.nextMessageId(),
     date: Math.floor(Date.now() / 1000)
   })
 
+  msg.replyMarkup = wireJson(params.reply_markup)
   mutate?.(msg)
   chat.appendMessage(msg)
 
@@ -39,6 +108,16 @@ function findMessage (world: World, chatId: number | string, messageId: number) 
   const msg = chat.messages.find(m => m.message_id === messageId)
 
   return msg !== undefined ? { chat, msg } : undefined
+}
+
+function locateForEdit (world: World, params: Record<string, unknown>) {
+  if (params.inline_message_id !== undefined) {
+    return true as const
+  }
+
+  const found = findMessage(world, params.chat_id as number | string, params.message_id as number)
+
+  return found ?? apiError(400, 'Bad Request: message to edit not found')
 }
 
 function resolveMediaParam (world: World, value: unknown) {
@@ -92,12 +171,23 @@ function attachMedia (raw: Record<string, unknown>, field: string, handle: FileH
 
 function makeMediaVerb (field: string) {
   return (world: World, params: Record<string, unknown>) => {
+    const invalid = checkCaption(params.caption)
+
+    if (invalid !== undefined) {
+      return invalid
+    }
+
     const handle = resolveMediaParam(world, params[field])
-    const msg = buildAndAppend(world, params.chat_id as number | string, (m) => {
+    const msg = buildAndAppend(world, params, (m) => {
       if (params.caption !== undefined) {
         m.caption = params.caption as string
       }
     })
+
+    if (isApiErrorSentinel(msg)) {
+      return msg
+    }
+
     const raw = msg.toRaw()
 
     attachMedia(raw, field, handle)
@@ -107,21 +197,17 @@ function makeMediaVerb (field: string) {
 }
 
 export function sendMessage (world: World, params: Record<string, unknown>) {
-  const blocked = checkBlocked(world, params)
+  const invalid = checkText(params.text)
 
-  if (blocked !== undefined) {
-    return blocked
+  if (invalid !== undefined) {
+    return invalid
   }
 
-  const msg = buildAndAppend(world, params.chat_id as number | string, (m) => {
-    m.text = (params.text as string) ?? ''
-
-    if (params.reply_markup !== undefined) {
-      m.replyMarkup = params.reply_markup
-    }
+  const msg = buildAndAppend(world, params, (m) => {
+    m.text = params.text as string
   })
 
-  return msg.toRaw()
+  return isApiErrorSentinel(msg) ? msg : msg.toRaw()
 }
 
 export const sendPhoto = makeMediaVerb('photo')
@@ -134,7 +220,12 @@ export const sendVideoNote = makeMediaVerb('video_note')
 export const sendSticker = makeMediaVerb('sticker')
 
 export function sendLocation (world: World, params: Record<string, unknown>) {
-  const msg = buildAndAppend(world, params.chat_id as number | string)
+  const msg = buildAndAppend(world, params)
+
+  if (isApiErrorSentinel(msg)) {
+    return msg
+  }
+
   const raw = msg.toRaw()
 
   raw.location = {
@@ -146,7 +237,12 @@ export function sendLocation (world: World, params: Record<string, unknown>) {
 }
 
 export function sendVenue (world: World, params: Record<string, unknown>) {
-  const msg = buildAndAppend(world, params.chat_id as number | string)
+  const msg = buildAndAppend(world, params)
+
+  if (isApiErrorSentinel(msg)) {
+    return msg
+  }
+
   const raw = msg.toRaw()
   const lat = params.latitude as number
   const lon = params.longitude as number
@@ -162,7 +258,12 @@ export function sendVenue (world: World, params: Record<string, unknown>) {
 }
 
 export function sendContact (world: World, params: Record<string, unknown>) {
-  const msg = buildAndAppend(world, params.chat_id as number | string)
+  const msg = buildAndAppend(world, params)
+
+  if (isApiErrorSentinel(msg)) {
+    return msg
+  }
+
   const raw = msg.toRaw()
   const payload: Record<string, unknown> = {
     phone_number: params.phone_number as string,
@@ -179,7 +280,12 @@ export function sendContact (world: World, params: Record<string, unknown>) {
 }
 
 export function sendPoll (world: World, params: Record<string, unknown>) {
-  const msg = buildAndAppend(world, params.chat_id as number | string)
+  const msg = buildAndAppend(world, params)
+
+  if (isApiErrorSentinel(msg)) {
+    return msg
+  }
+
   const raw = msg.toRaw()
   const options = ((params.options as unknown[]) ?? []).map((opt) => {
     const text = typeof opt === 'string' ? opt : (opt as { text: string }).text
@@ -202,7 +308,12 @@ export function sendPoll (world: World, params: Record<string, unknown>) {
 }
 
 export function sendDice (world: World, params: Record<string, unknown>) {
-  const msg = buildAndAppend(world, params.chat_id as number | string)
+  const msg = buildAndAppend(world, params)
+
+  if (isApiErrorSentinel(msg)) {
+    return msg
+  }
+
   const raw = msg.toRaw()
 
   raw.dice = {
@@ -219,11 +330,16 @@ export function sendMediaGroup (world: World, params: Record<string, unknown>) {
 
   for (const item of media) {
     const handle = resolveMediaParam(world, item.media)
-    const msg = buildAndAppend(world, params.chat_id as number | string, (m) => {
+    const msg = buildAndAppend(world, params, (m) => {
       if (item.caption !== undefined) {
         m.caption = item.caption
       }
     })
+
+    if (isApiErrorSentinel(msg)) {
+      return msg
+    }
+
     const raw = msg.toRaw()
 
     attachMedia(raw, item.type, handle)
@@ -234,80 +350,90 @@ export function sendMediaGroup (world: World, params: Record<string, unknown>) {
 }
 
 export function editMessageText (world: World, params: Record<string, unknown>) {
-  const found = findMessage(world, params.chat_id as number | string, params.message_id as number)
+  const invalid = checkText(params.text)
 
-  if (found === undefined) {
-    throw new Error('editMessageText: message not found')
+  if (invalid !== undefined) {
+    return invalid
+  }
+
+  const found = locateForEdit(world, params)
+
+  if (found === true || isApiErrorSentinel(found)) {
+    return found
   }
 
   found.msg.text = params.text as string
+  found.msg.replyMarkup = wireJson(params.reply_markup)
 
   return found.msg.toRaw()
 }
 
 export function editMessageCaption (world: World, params: Record<string, unknown>) {
-  const found = findMessage(world, params.chat_id as number | string, params.message_id as number)
+  const invalid = checkCaption(params.caption)
 
-  if (found === undefined) {
-    throw new Error('editMessageCaption: message not found')
+  if (invalid !== undefined) {
+    return invalid
   }
 
-  if (params.caption !== undefined) {
-    found.msg.caption = params.caption as string
-  } else {
-    found.msg.caption = undefined
+  const found = locateForEdit(world, params)
+
+  if (found === true || isApiErrorSentinel(found)) {
+    return found
   }
+
+  found.msg.caption = params.caption !== undefined ? params.caption as string : undefined
+  found.msg.replyMarkup = wireJson(params.reply_markup)
 
   return found.msg.toRaw()
 }
 
 export function editMessageReplyMarkup (world: World, params: Record<string, unknown>) {
-  const found = findMessage(world, params.chat_id as number | string, params.message_id as number)
+  const found = locateForEdit(world, params)
 
-  if (found === undefined) {
-    throw new Error('editMessageReplyMarkup: message not found')
+  if (found === true || isApiErrorSentinel(found)) {
+    return found
   }
 
-  found.msg.replyMarkup = params.reply_markup
+  found.msg.replyMarkup = wireJson(params.reply_markup)
 
   return found.msg.toRaw()
 }
 
-export function editMessageMedia (world: World, params: Record<string, unknown>) {
-  const found = findMessage(world, params.chat_id as number | string, params.message_id as number)
+function editInPlace (world: World, params: Record<string, unknown>) {
+  const found = locateForEdit(world, params)
 
-  return found?.msg.toRaw() ?? true
+  if (found === true || isApiErrorSentinel(found)) {
+    return found
+  }
+
+  found.msg.replyMarkup = wireJson(params.reply_markup)
+
+  return found.msg.toRaw()
 }
 
-export function editMessageLiveLocation (world: World, params: Record<string, unknown>) {
-  const found = findMessage(world, params.chat_id as number | string, params.message_id as number)
+export const editMessageMedia = editInPlace
+export const editMessageLiveLocation = editInPlace
+export const stopMessageLiveLocation = editInPlace
 
-  return found?.msg.toRaw() ?? true
-}
+function removeMessage (chat: TestChat, messageId: unknown) {
+  const idx = chat.messages.findIndex(m => m.message_id === messageId)
+  const msg = chat.messages[idx]
 
-export function stopMessageLiveLocation (world: World, params: Record<string, unknown>) {
-  const found = findMessage(world, params.chat_id as number | string, params.message_id as number)
+  if (msg === undefined) {
+    return false
+  }
 
-  return found?.msg.toRaw() ?? true
+  msg.isDeleted = true
+  chat.removeAt(idx)
+
+  return true
 }
 
 export function deleteMessage (world: World, params: Record<string, unknown>) {
   const chat = world.findChat(params.chat_id as number | string)
 
-  if (chat === undefined) {
-    return true
-  }
-
-  const idx = chat.messages.findIndex(m => m.message_id === params.message_id)
-
-  if (idx >= 0) {
-    const msg = chat.messages[idx]
-
-    if (msg !== undefined) {
-      msg.isDeleted = true
-    }
-
-    chat.removeAt(idx)
+  if (chat === undefined || !removeMessage(chat, params.message_id)) {
+    return apiError(400, 'Bad Request: message to delete not found')
   }
 
   return true
@@ -320,57 +446,50 @@ export function deleteMessages (world: World, params: Record<string, unknown>) {
     return true
   }
 
-  const ids = (params.message_ids as number[]) ?? []
-
-  for (const id of ids) {
-    const idx = chat.messages.findIndex(m => m.message_id === id)
-
-    if (idx >= 0) {
-      const msg = chat.messages[idx]
-
-      if (msg !== undefined) {
-        msg.isDeleted = true
-      }
-
-      chat.removeAt(idx)
-    }
+  for (const id of (params.message_ids as number[]) ?? []) {
+    removeMessage(chat, id)
   }
 
   return true
 }
 
-export function forwardMessage (world: World, params: Record<string, unknown>) {
-  const fromChatId = params.from_chat_id as number | string
-  const messageId = params.message_id as number
-  const fromChat = world.findChat(fromChatId)
-  const original = fromChat?.messages.find(m => m.message_id === messageId)
+function locateSource (world: World, params: Record<string, unknown>, verb: string) {
+  const original = world.findChat(params.from_chat_id as number | string)
+    ?.messages.find(m => m.message_id === params.message_id)
 
-  if (original === undefined) {
-    throw new Error('forwardMessage: source not found')
-  }
+  return original ?? apiError(400, `Bad Request: message to ${verb} not found`)
+}
 
-  const targetId = typeof params.chat_id === 'string' ? Number(params.chat_id) : params.chat_id as number
-  const target = world.findOrCreatePrivate(targetId)
-  const copy = new TestMessage({
-    chat: target,
-    from: undefined,
-    message_id: target.nextMessageId(),
-    date: Math.floor(Date.now() / 1000)
+function cloneInto (world: World, params: Record<string, unknown>, original: TestMessage) {
+  const copy = buildAndAppend(world, params, (m) => {
+    m.text = original.text
+
+    if (original.caption !== undefined) {
+      m.caption = original.caption
+    }
   })
 
-  copy.text = original.text
+  return copy
+}
 
-  if (original.caption !== undefined) {
-    copy.caption = original.caption
+export function forwardMessage (world: World, params: Record<string, unknown>) {
+  const original = locateSource(world, params, 'forward')
+
+  if (isApiErrorSentinel(original)) {
+    return original
   }
 
-  target.appendMessage(copy)
+  const copy = cloneInto(world, { ...params, reply_markup: undefined }, original)
+
+  if (isApiErrorSentinel(copy)) {
+    return copy
+  }
 
   const raw = copy.toRaw()
 
   raw.forward_origin = {
     type: 'user',
-    sender_user: original.from?.toRaw() ?? null,
+    sender_user: original.toRaw().from ?? null,
     date: original.date
   }
 
@@ -378,11 +497,14 @@ export function forwardMessage (world: World, params: Record<string, unknown>) {
 }
 
 export function forwardMessages (world: World, params: Record<string, unknown>) {
-  const ids = (params.message_ids as number[]) ?? []
   const out: { message_id: number }[] = []
 
-  for (const id of ids) {
+  for (const id of (params.message_ids as number[]) ?? []) {
     const single = forwardMessage(world, { ...params, message_id: id })
+
+    if (isApiErrorSentinel(single)) {
+      return single
+    }
 
     out.push({ message_id: single.message_id as number })
   }
@@ -391,41 +513,26 @@ export function forwardMessages (world: World, params: Record<string, unknown>) 
 }
 
 export function copyMessage (world: World, params: Record<string, unknown>) {
-  const fromChatId = params.from_chat_id as number | string
-  const messageId = params.message_id as number
-  const fromChat = world.findChat(fromChatId)
-  const original = fromChat?.messages.find(m => m.message_id === messageId)
+  const original = locateSource(world, params, 'copy')
 
-  if (original === undefined) {
-    throw new Error('copyMessage: source not found')
+  if (isApiErrorSentinel(original)) {
+    return original
   }
 
-  const targetId = typeof params.chat_id === 'string' ? Number(params.chat_id) : params.chat_id as number
-  const target = world.findOrCreatePrivate(targetId)
-  const copy = new TestMessage({
-    chat: target,
-    from: undefined,
-    message_id: target.nextMessageId(),
-    date: Math.floor(Date.now() / 1000)
-  })
+  const copy = cloneInto(world, params, original)
 
-  copy.text = original.text
-
-  if (original.caption !== undefined) {
-    copy.caption = original.caption
-  }
-
-  target.appendMessage(copy)
-
-  return { message_id: copy.message_id }
+  return isApiErrorSentinel(copy) ? copy : { message_id: copy.message_id }
 }
 
 export function copyMessages (world: World, params: Record<string, unknown>) {
-  const ids = (params.message_ids as number[]) ?? []
   const out: { message_id: number }[] = []
 
-  for (const id of ids) {
-    const single = copyMessage(world, { ...params, message_id: id }) as { message_id: number }
+  for (const id of (params.message_ids as number[]) ?? []) {
+    const single = copyMessage(world, { ...params, message_id: id })
+
+    if (isApiErrorSentinel(single)) {
+      return single
+    }
 
     out.push(single)
   }

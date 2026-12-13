@@ -4,6 +4,16 @@ import type { TestUser } from '../actors/user'
 
 import { FileStore } from './files'
 
+const SUPERGROUP_BOUNDARY = -1_000_000_000_000
+
+function inferChatType (id: number) {
+  if (id > 0) {
+    return 'private' as const
+  }
+
+  return id <= SUPERGROUP_BOUNDARY ? 'supergroup' as const : 'group' as const
+}
+
 export class World {
   readonly bot = defaultBotIdentity()
   updateIdCounter = 0
@@ -28,10 +38,19 @@ export class World {
     let chat = this.findChat(id)
 
     if (chat === undefined) {
-      chat = new TestChat({ id, type: 'private' })
+      chat = new TestChat({ id, type: inferChatType(id) })
       this.chats.push(chat)
     }
 
     return chat
+  }
+
+  botSender () {
+    return {
+      id: this.bot.id,
+      is_bot: true as const,
+      first_name: this.bot.first_name,
+      ...(this.bot.username !== undefined ? { username: this.bot.username } : {})
+    }
   }
 }

@@ -4,8 +4,9 @@ import type { TestUser } from './user'
 export class TestMessage {
   readonly chat: TestChat
   readonly from: TestUser | undefined
-  readonly message_id: number
-  readonly date: number
+  message_id: number
+  date: number
+  readonly botFrom: Record<string, unknown> | undefined
   readonly reactions = new Map<number, Set<string>>()
 
   text = ''
@@ -13,9 +14,16 @@ export class TestMessage {
   isDeleted = false
   replyMarkup: unknown
 
-  constructor (init: { chat: TestChat, from: TestUser | undefined, message_id: number, date: number }) {
+  constructor (init: {
+    chat: TestChat
+    from: TestUser | undefined
+    message_id: number
+    date: number
+    botFrom?: Record<string, unknown>
+  }) {
     this.chat = init.chat
     this.from = init.from
+    this.botFrom = init.botFrom
     this.message_id = init.message_id
     this.date = init.date
   }
@@ -29,6 +37,8 @@ export class TestMessage {
 
     if (this.from !== undefined) {
       base.from = this.from.toRaw()
+    } else if (this.botFrom !== undefined) {
+      base.from = { ...this.botFrom }
     }
 
     if (this.text !== '') {
