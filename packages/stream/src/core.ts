@@ -87,6 +87,37 @@ function normalizeDraftId (offset: number, counter: number) {
   return ((offset + counter) >>> 0) % (DRAFT_ID_MAX - 1) + 1
 }
 
+function splitPoint (text: string, room: number, maxChunk: number, parseMode: ParseMode | undefined) {
+  if (text.length <= room) {
+    return text.length
+  }
+
+  const floor = Math.max(room - Math.floor(maxChunk / 4), 1)
+  const window = text.slice(0, room)
+  const newline = window.lastIndexOf('\n')
+
+  if (newline + 1 >= floor) {
+    return newline + 1
+  }
+
+  if (parseMode === undefined) {
+    const space = Math.max(window.lastIndexOf(' '), window.lastIndexOf('\t'))
+
+    if (space + 1 >= floor) {
+      return space + 1
+    }
+  }
+
+  const high = room > 0 ? text.charCodeAt(room - 1) : 0
+  const low = text.charCodeAt(room)
+
+  if (high >= 0xD800 && high <= 0xDBFF && low >= 0xDC00 && low <= 0xDFFF) {
+    return room - 1
+  }
+
+  return room
+}
+
 interface SendPayload {
   text: string
   entities?: readonly { type: string, offset: number, length: number }[]
@@ -275,11 +306,13 @@ export async function runStream (api: StreamApi, opts: RunStreamOptions) {
           if (remaining.length <= room) {
             slot.text += remaining; remaining = ''
           } else {
-            slot.text += remaining.slice(0, room)
+            const cut = splitPoint(remaining, room, mode.maxChunk, opts.parseMode)
+
+            slot.text += remaining.slice(0, cut)
             slot.finalized = true
             completed.push(slot)
             slots.push({ id: normalizeDraftId(opts.draftIdOffset, slots.length), text: '', finalized: false })
-            remaining = remaining.slice(room)
+            remaining = remaining.slice(cut)
           }
         }
 
@@ -301,149 +334,11 @@ export async function runStream (api: StreamApi, opts: RunStreamOptions) {
 
   const pumpPromise = pumpSource()
 
-  if (wantThinking) {
-    try {
-      stop?.draftIds.add(currentSlot().id)
-
-      await api.sendMessageDraft({
-        chat_id: opts.chatId,
-        draft_id: currentSlot().id,
-        ...mode.body({ text: '' }),
-        ...draftFields,
-        ...(opts.message_thread_id !== undefined ? { message_thread_id: opts.message_thread_id } : {})
-      })
-
-      result.drafts += 1
-      lastDraftTs = Date.now()
-    } catch (err) {
-      // failed thinking placeholder shouldn't kill the stream — next draft tick retries
-      await opts.onError?.(err)
-    }
-  }
-
-  while (true) {
-    if (opts.signal?.aborted) {
-      result.aborted = true; break
-    }
-
-    if (stop?.stopped === true && opts.keepOnStop !== true) {
-      result.stopped = true; break
-    }
-
-    // ttl-protected forced finalize — gated on first draft going out so a delayed source
-    // paired with `thinkingPlaceholder: false` doesn't trip on the first tick
-    const now = Date.now()
-    const sinceDraft = lastDraftTs === 0 ? 0 : now - lastDraftTs
-    const ttlThreshold = DRAFT_TTL_MS - DRAFT_SAFETY_MS
-
-    if (lastDraftTs !== 0 && sinceDraft >= ttlThreshold && !currentSlot().finalized && currentSlot().text.length > 0) {
-      // promote current to completed so it goes out before the preview expires
-      currentSlot().finalized = true
-      completed.push(currentSlot())
-      slots.push({ id: normalizeDraftId(opts.draftIdOffset, slots.length), text: '', finalized: false })
-      dirty = false
-    }
-
-    while (completed.length > 0) {
-      // guarded by the loop condition
-      // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-      const slot = completed.shift()!
-
-      const payload = await parseStrict(slot.text, opts.parseMode).catch(async (err) => {
-        await opts.onError?.(err)
-
-        return { text: slot.text }
-      })
-
-      const sent = await api.sendMessage(buildSendParams(opts.chatId, payload, opts, mode, true))
-
-      result.messages.push(sent)
-      opts.onDraftFinalized?.(sent)
-    }
-
-    if (stop?.stopped === true) {
-      result.stopped = true; break
-    }
-
-    if (!pulling && !dirty && completed.length === 0) {
-      break
-    }
-
-    if (dirty) {
-      const delta = editInterval - (Date.now() - lastDraftTs)
-
-      if (delta > 0) {
-        if (!timers) {
-          if (pulling) {
-            await waitForWake(() => stop?.stopped === true || opts.signal?.aborted === true)
-          } else {
-            dirty = false
-          }
-
-          continue
-        }
-
-        driftSleep = Math.min(driftSleep + delta, maxBackoff)
-
-        if (driftSleep >= maxBackoff && lastDraftTs !== 0) {
-          // stalled — drop this tick, the next yield overwrites it
-          result.skipped += 1
-          dirty = false
-          driftSleep = 0
-
-          continue
-        }
-
-        await sleep(delta); continue
-      }
-
-      driftSleep = 0
-      dirty = false
-
-      const slot = currentSlot()
-      const text = slot.text
-
-      if (text.length === 0) {
-        continue
-      }
-
-      const payload = await parseLenient(text, opts.parseMode)
-      const draftParams: Record<string, unknown> = {
-        chat_id: opts.chatId,
-        draft_id: slot.id,
-        ...mode.body(payload),
-        ...draftFields
-      }
-
-      if (opts.message_thread_id !== undefined) {
-        draftParams.message_thread_id = opts.message_thread_id
-      }
-
-      try {
-        stop?.draftIds.add(slot.id)
-
-        await api.sendMessageDraft(draftParams)
-        result.drafts += 1
-        lastDraftTs = Date.now()
-      } catch (err) {
-        result.skipped += 1
-        await opts.onError?.(err)
-      }
-
-      continue
-    }
-
-    await waitForWake(() =>
-      !pulling || completed.length > 0 || dirty || stop?.stopped === true || opts.signal?.aborted === true)
-  }
-
-  const tail = currentSlot()
-
-  if (tail.text.length > 0 && (!result.stopped || opts.keepOnStop === true)) {
-    const payload = await parseStrict(tail.text, opts.parseMode).catch(async (err) => {
+  const sendSlot = async (slot: DraftSlot) => {
+    const payload = await parseStrict(slot.text, opts.parseMode).catch(async (err) => {
       await opts.onError?.(err)
 
-      return { text: tail.text }
+      return { text: slot.text }
     })
 
     try {
@@ -457,11 +352,159 @@ export async function runStream (api: StreamApi, opts: RunStreamOptions) {
     }
   }
 
-  await pumpPromise
+  try {
+    if (wantThinking) {
+      try {
+        stop?.draftIds.add(currentSlot().id)
 
-  if (pullErr !== undefined && !result.aborted) {
-    await opts.onError?.(pullErr); throw pullErr
+        await api.sendMessageDraft({
+          chat_id: opts.chatId,
+          draft_id: currentSlot().id,
+          ...mode.body({ text: '' }),
+          ...draftFields,
+          ...(opts.message_thread_id !== undefined ? { message_thread_id: opts.message_thread_id } : {})
+        })
+
+        result.drafts += 1
+        lastDraftTs = Date.now()
+      } catch (err) {
+        // failed thinking placeholder shouldn't kill the stream — next draft tick retries
+        await opts.onError?.(err)
+      }
+    }
+
+    while (true) {
+      if (opts.signal?.aborted) {
+        result.aborted = true; break
+      }
+
+      if (stop?.stopped === true && opts.keepOnStop !== true) {
+        result.stopped = true; break
+      }
+
+      // ttl-protected forced finalize — gated on first draft going out so a delayed source
+      // paired with `thinkingPlaceholder: false` doesn't trip on the first tick
+      const now = Date.now()
+      const sinceDraft = lastDraftTs === 0 ? 0 : now - lastDraftTs
+      const ttlThreshold = DRAFT_TTL_MS - DRAFT_SAFETY_MS
+
+      const expiring = lastDraftTs !== 0 && sinceDraft >= ttlThreshold
+
+      if (expiring && !currentSlot().finalized && currentSlot().text.length > 0) {
+        // promote current to completed so it goes out before the preview expires
+        currentSlot().finalized = true
+        completed.push(currentSlot())
+        slots.push({ id: normalizeDraftId(opts.draftIdOffset, slots.length), text: '', finalized: false })
+        dirty = false
+      }
+
+      while (completed.length > 0) {
+        // guarded by the loop condition
+        // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
+        const slot = completed.shift()!
+
+        await sendSlot(slot)
+      }
+
+      if (stop?.stopped === true) {
+        result.stopped = true; break
+      }
+
+      if (!pulling && !dirty && completed.length === 0) {
+        break
+      }
+
+      if (dirty) {
+        const delta = editInterval - (Date.now() - lastDraftTs)
+
+        if (delta > 0) {
+          if (!timers) {
+            if (pulling) {
+              await waitForWake(() => stop?.stopped === true || opts.signal?.aborted === true)
+            } else {
+              dirty = false
+            }
+
+            continue
+          }
+
+          driftSleep = Math.min(driftSleep + delta, maxBackoff)
+
+          if (driftSleep >= maxBackoff && lastDraftTs !== 0) {
+            // stalled — drop this tick, the next yield overwrites it
+            result.skipped += 1
+            dirty = false
+            driftSleep = 0
+
+            continue
+          }
+
+          await sleep(delta); continue
+        }
+
+        driftSleep = 0
+        dirty = false
+
+        const slot = currentSlot()
+        const text = slot.text
+
+        if (text.length === 0) {
+          continue
+        }
+
+        const payload = await parseLenient(text, opts.parseMode)
+        const draftParams: Record<string, unknown> = {
+          chat_id: opts.chatId,
+          draft_id: slot.id,
+          ...mode.body(payload),
+          ...draftFields
+        }
+
+        if (opts.message_thread_id !== undefined) {
+          draftParams.message_thread_id = opts.message_thread_id
+        }
+
+        try {
+          stop?.draftIds.add(slot.id)
+
+          await api.sendMessageDraft(draftParams)
+          result.drafts += 1
+          lastDraftTs = Date.now()
+        } catch (err) {
+          result.skipped += 1
+          await opts.onError?.(err)
+        }
+
+        continue
+      }
+
+      await waitForWake(() =>
+        !pulling || completed.length > 0 || dirty || stop?.stopped === true || opts.signal?.aborted === true)
+    }
+
+    if (!result.stopped || opts.keepOnStop === true) {
+      while (completed.length > 0) {
+        // guarded by the loop condition
+        // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
+        await sendSlot(completed.shift()!)
+      }
+
+      const tail = currentSlot()
+
+      if (tail.text.length > 0) {
+        await sendSlot(tail)
+      }
+    }
+
+    await pumpPromise
+
+    if (pullErr !== undefined && !result.aborted) {
+      await opts.onError?.(pullErr); throw pullErr
+    }
+
+    return result
+  } finally {
+    cancel()
+    await pumpPromise
   }
-
-  return result
 }
