@@ -15,6 +15,7 @@ if (process.env.MODE === 'polling') {
 if (process.env.MODE === 'webhook') {
   await telegram.startWebhook({
     url: process.env.WEBHOOK_URL!,
-    port: 3000
+    port: 3000,
+    secretToken: process.env.WEBHOOK_SECRET!
   })
 }
