@@ -247,7 +247,7 @@ telegram.onMessage(
 | option | type | description |
 |---|---|---|
 | `storage` | `KVStorage<RateLimitEntry>` | backing store. default: a fresh `MemoryStorage<RateLimitEntry>`. swap in `LruMemoryStorage` for bounded memory, redis/sqlite/etc for persistence across restarts |
-| `getStorageKey` | `(update) => string \| undefined` | how to derive the per-user key. default: `from.id ?? senderChat.id ?? chat.id`. return `undefined` to leave that update unkeyable (passes through filters/middleware untouched) |
+| `getStorageKey` | `(update) => string \| undefined` | how to derive the per-user key. default: `from.id ?? senderChat.id ?? chat.id` (`senderChat.id` first when `from` is the anonymous-admin or linked-channel service account). return `undefined` to leave that update unkeyable (passes through filters/middleware untouched) |
 | `onLimitExceeded` | `(update, retryAfter) => void \| Promise<void>` | plugin-level fallback callback. fires once per blocked update from filter/middleware paths |
 
 ### per-call — `RateLimitCheckOptions`
@@ -256,7 +256,7 @@ passed to `rateLimitFilter(tg, opts)`, `rateLimitMiddleware(tg, opts)`, and `tg.
 
 | field | type | description |
 |---|---|---|
-| `limit` | `number` | maximum hits permitted in the window |
+| `limit` | `number` | maximum hits permitted in the window; `0` blocks every hit |
 | `window` | `number` | window length in **seconds** |
 | `bucket` | `string` | sub-key. default `'default'`. one user, multiple buckets = multiple independent counters |
 | `onLimitExceeded` | `RateLimitCallback` | per-call override of the plugin-level callback. ignored by `tg.rateLimit.check` (imperative caller handles the block) |
@@ -286,6 +286,8 @@ rateLimit({
   storage: new LruMemoryStorage<RateLimitEntry>({ max: 50_000 })
 })
 ```
+
+the default memory storage keeps one entry per bucket and user until restart; cap it with `LruMemoryStorage`, and give a persistent backend a ttl (e.g. `ttlMs` on the redis storage) so expired windows are dropped
 
 ### persistent backend
 

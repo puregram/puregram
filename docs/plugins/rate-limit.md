@@ -190,14 +190,14 @@ if (key !== undefined) {
 | option | type | default | description |
 |---|---|---|---|
 | `storage` | `KVStorage<RateLimitEntry>` | fresh `MemoryStorage<RateLimitEntry>` | backing store |
-| `getStorageKey` | `(update) => string \| undefined` | `from.id ?? senderChat.id ?? chat.id` | derive the per-user key. return `undefined` to leave the update unkeyable (passes through filters/middleware untouched) |
+| `getStorageKey` | `(update) => string \| undefined` | `from.id ?? senderChat.id ?? chat.id` (`senderChat.id` first when `from` is the anonymous-admin or linked-channel service account) | derive the per-user key. return `undefined` to leave the update unkeyable (passes through filters/middleware untouched) |
 | `onLimitExceeded` | `(update, retryAfter) => void \| Promise<void>` | silent no-op | plugin-level fallback, fires once per blocked update from filter/middleware paths |
 
 ### per-call — `RateLimitCheckOptions`
 
 | field | type | default | description |
 |---|---|---|---|
-| `limit` | `number` | — | maximum hits permitted in the window |
+| `limit` | `number` | — | maximum hits permitted in the window; `0` blocks every hit |
 | `window` | `number` | — | window length in **seconds** |
 | `bucket` | `string` | `'default'` | sub-key — one user, multiple buckets = multiple independent counters |
 | `onLimitExceeded` | `RateLimitCallback` | plugin-level fallback | per-call override. ignored by `tg.rateLimit.check` |
@@ -227,6 +227,8 @@ rateLimit({
   storage: new LruMemoryStorage<RateLimitEntry>({ max: 50_000 })
 })
 ```
+
+the default memory storage keeps one entry per bucket and user until restart; cap it with `LruMemoryStorage`, and give a persistent backend a ttl (e.g. `ttlMs` on the redis storage) so expired windows are dropped
 
 hits are serialized per key within one process; enforcing a limit across processes sharing a backend needs an atomic backend operation, which `KVStorage` get/set cannot provide
 
