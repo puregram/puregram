@@ -123,7 +123,7 @@ export class RedisStorage<V = unknown> implements TtlStorage<V> {
     do {
       const [next, page] = await scan.call(this.client, cursor, 'MATCH', pattern, 'COUNT', 100)
 
-      cursor = next
+      cursor = String(next)
 
       for (const k of page) {
         if (k.startsWith(this.prefix) && !seen.has(k)) {
