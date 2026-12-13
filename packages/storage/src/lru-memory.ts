@@ -69,19 +69,25 @@ export class LruMemoryStorage<V = unknown> implements KVStorage<V> {
 
   async * keys () {
     for (const k of [...this.store.keys()]) {
-      yield k
+      if (this.store.has(k)) {
+        yield k
+      }
     }
   }
 
   async * values () {
-    for (const v of [...this.store.values()]) {
-      yield v
+    for (const k of [...this.store.keys()]) {
+      if (this.store.has(k)) {
+        yield this.store.get(k) as V
+      }
     }
   }
 
   async * entries (): AsyncIterable<readonly [string, V]> {
-    for (const e of [...this.store.entries()]) {
-      yield e
+    for (const k of [...this.store.keys()]) {
+      if (this.store.has(k)) {
+        yield [k, this.store.get(k) as V]
+      }
     }
   }
 

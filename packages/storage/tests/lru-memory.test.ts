@@ -140,4 +140,25 @@ describe('LruMemoryStorage', () => {
 
     expect(seen).toEqual(['a', 'b', 'c'])
   })
+
+  it('skips keys deleted mid-iteration and yields current values', async () => {
+    const s = new LruMemoryStorage<number>({ max: 5 })
+
+    await s.set('a', 1)
+    await s.set('b', 2)
+    await s.set('c', 3)
+
+    const seen: [string, number][] = []
+
+    for await (const [k, v] of s.entries()) {
+      seen.push([k, v])
+
+      if (k === 'a') {
+        await s.delete('b')
+        await s.set('c', 30)
+      }
+    }
+
+    expect(seen).toEqual([['a', 1], ['c', 30]])
+  })
 })
