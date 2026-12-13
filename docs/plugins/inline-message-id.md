@@ -112,14 +112,14 @@ parses an `inline_message_id` string and returns an `InlineMessageId` instance. 
 ```ts
 import { InlineMessageId } from '@puregram/inline-message-id'
 
-const id = InlineMessageId.from('AgAAAH4AAAAtAQAAAAAAAA')
+const id = InlineMessageId.from('AgAAAC0BAAB-AAAAAAAAAAAAAAA')
 
-id.kind        // 'legacy' | 'modern'
-id.dcId        // 1..5
-id.accessHash  // bigint
-id.messageId   // number — decoded from low 32 bits of `id` for legacy, direct field for modern
-id.chatId      // number | undefined — legacy only (mtproto 32-bit chat id)
-id.ownerId     // bigint | undefined — modern only
+id.kind        // 'legacy'  (20-byte form; 'modern' for 24 bytes)
+id.dcId        // 2
+id.accessHash  // 0n
+id.messageId   // 301
+id.chatId      // 126  (legacy only; undefined for modern)
+id.ownerId     // undefined  (modern only; bigint)
 id.raw         // the discriminated ParsedInlineMessageId union
 ```
 

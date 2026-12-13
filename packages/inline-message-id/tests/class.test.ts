@@ -48,3 +48,17 @@ describe('InlineMessageId class', () => {
     expect(inspect(id)).toMatch(/^InlineMessageId /)
   })
 })
+
+describe('documented quick-start literal', () => {
+  it('parses to the values shown in the readme', () => {
+    const literal = 'AgAAAC0BAAB-AAAAAAAAAAAAAAA'
+    const id = InlineMessageId.from(literal)
+
+    expect(id.kind).toBe('legacy')
+    expect(id.dcId).toBe(2)
+    expect(id.chatId).toBe(126)
+    expect(id.messageId).toBe(301)
+    expect(id.accessHash).toBe(0n)
+    expect(id.toString()).toBe(literal)
+  })
+})

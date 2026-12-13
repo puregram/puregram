@@ -90,14 +90,14 @@ requires node `>=22.0.0`
 ```ts
 import { InlineMessageId } from '@puregram/inline-message-id'
 
-const id = InlineMessageId.from('AgAAAH4AAAAtAQAAAAAAAA')
+const id = InlineMessageId.from('AgAAAC0BAAB-AAAAAAAAAAAAAAA')
 
-id.kind        // 'legacy' | 'modern'
+id.kind        // 'legacy'  (20-byte form; 'modern' for 24 bytes)
 id.dcId        // 2
 id.messageId   // 301
 id.chatId      // 126        (legacy form only — `undefined` for modern)
 id.ownerId     // undefined  (modern form only — `bigint`, `undefined` for legacy)
-id.accessHash  // bigint
+id.accessHash  // 0n
 id.raw         // the discriminated parsed shape
 ```
 
