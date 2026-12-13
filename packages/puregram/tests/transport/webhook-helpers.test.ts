@@ -143,4 +143,16 @@ describe('startWebhook listener', () => {
       await result.stop()
     }
   })
+
+  it('sends an empty allowed_updates list when nothing is configured, like polling', async () => {
+    const { result, calls } = await start({})
+
+    try {
+      const call = calls.find(c => c.url.includes('/setWebhook'))
+
+      expect(lastQuery(call?.url ?? '').allowed_updates).toBe('[]')
+    } finally {
+      await result.stop()
+    }
+  })
 })

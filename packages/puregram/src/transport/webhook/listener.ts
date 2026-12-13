@@ -28,8 +28,7 @@ export async function startWebhookListener (
   tg: Telegram,
   options: StartWebhookOptions
 ) {
-  const configured = tg.options.allowedUpdates
-  const allowedUpdates = options.allowedUpdates ?? (configured === 'auto' || configured.length > 0 ? configured : undefined)
+  const allowedUpdates = options.allowedUpdates ?? tg.options.allowedUpdates
 
   await setWebhook(tg, {
     url: options.url,
