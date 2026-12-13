@@ -60,6 +60,33 @@ jobs:
       - name: test
         run: yarn test
 
+  node-24:
+    name: build + test (node 24)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: checkout
+        uses: actions/checkout@v6
+
+      - name: enable corepack
+        run: corepack enable
+
+      - name: setup node
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: yarn
+
+      - name: install
+        run: yarn install --immutable
+
+      - name: build
+        run: yarn build
+
+      - name: test
+        run: yarn test
+
   docs:
     name: docs build
     runs-on: ubuntu-latest
