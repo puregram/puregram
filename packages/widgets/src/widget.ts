@@ -137,10 +137,10 @@ function resolveRef (target: WidgetMessageRef) {
 }
 
 function assertCacheTime (cacheTime: number) {
-  const { cacheTimeMin } = WIDGET_LIMITS
+  const { cacheTimeMin, cacheTimeMax } = WIDGET_LIMITS
 
-  if (!Number.isInteger(cacheTime) || cacheTime < cacheTimeMin) {
-    throw new RangeError(`cache_time must be an integer at least ${cacheTimeMin}, got ${cacheTime}`)
+  if (!Number.isInteger(cacheTime) || cacheTime < cacheTimeMin || cacheTime > cacheTimeMax) {
+    throw new RangeError(`cache_time must be an integer from ${cacheTimeMin} to ${cacheTimeMax}, got ${cacheTime}`)
   }
 }
 

@@ -156,19 +156,18 @@ describe('defineWidget.editShared', () => {
     expect(api.editSharedWidgetData).toHaveBeenCalledWith({ widget_id: 'w1', public_data: 'tally', cache_time: 30 })
   })
 
-  it('passes cacheTime through, including values the server clamps', async () => {
+  it('accepts the cacheTime bounds', async () => {
     const { api, holder } = fakeApi()
 
     await Counter.editShared(holder, 'w1', 'same', { cacheTime: 5 })
     await Counter.editShared(holder, 'w1', 'same', { cacheTime: 3600 })
-    await Counter.editShared(holder, 'w1', 'same', { cacheTime: 3601 })
 
     expect(api.editSharedWidgetData).toHaveBeenLastCalledWith({
-      widget_id: 'w1', public_data: 'same', cache_time: 3601
+      widget_id: 'w1', public_data: 'same', cache_time: 3600
     })
   })
 
-  it.each([4, 30.5, Number.NaN])('rejects cacheTime %s', (cacheTime) => {
+  it.each([4, 3601, 7200, 30.5, Number.NaN])('rejects cacheTime %s', (cacheTime) => {
     const { api, holder } = fakeApi()
 
     expect(() => Counter.editShared(holder, 'w1', 'x', { cacheTime })).toThrow(RangeError)
