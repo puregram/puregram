@@ -69,13 +69,14 @@ describe('toMarkdown', () => {
     expect(md(toMarkdown(f))).toEqual(f)
   })
 
-  it('separates adjacent underscore delimiters with an empty bold', () => {
+  it('separates an italic close from an underline close with a carriage return', () => {
     const f = new Formatted('x', [
       { type: 'underline', offset: 0, length: 1 },
       { type: 'italic', offset: 0, length: 1 }
     ])
 
-    expect(toMarkdown(f)).toBe('___x_**__')
+    expect(toMarkdown(f)).toBe('___x_\r__')
+    expect(md(toMarkdown(f)).entities).toHaveLength(2)
   })
 
   it('emits ![X](tg://emoji?id=…) for custom_emoji', () => {

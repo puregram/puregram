@@ -32,6 +32,7 @@ interface State {
   text: string
   entities: Entity[]
   depth: number
+  underlines: number
   origin?: { offset: number, source: string }
 }
 
@@ -92,11 +93,16 @@ function parseInline (s: State, stopAt: string | null) {
 
 function scanInline (s: State, stopAt: string | null) {
   while (s.pos < s.src.length) {
-    if (stopAt !== null && startsWith(s, stopAt)) {
+    if (stopAt !== null && startsWith(s, stopAt) && !(stopAt === '_' && startsWith(s, '__') && s.underlines === 0)) {
       return
     }
 
     const ch = peek(s)
+
+    if (ch === '\r') {
+      s.pos += 1
+      continue
+    }
 
     if (ch === '\n' && stopAt === null) {
       return
@@ -149,7 +155,18 @@ function parseFramed (s: State, delim: Delim) {
   const openPos = s.pos
 
   s.pos += delim.open.length
-  parseInline(s, delim.open)
+
+  if (delim.type === 'underline') {
+    s.underlines += 1
+  }
+
+  try {
+    parseInline(s, delim.open)
+  } finally {
+    if (delim.type === 'underline') {
+      s.underlines -= 1
+    }
+  }
 
   if (!startsWith(s, delim.open)) {
     fail(s, `unmatched ${delim.open}`, openPos)
@@ -327,7 +344,7 @@ function emitQuote (s: State, innerLines: readonly string[], type: 'blockquote' 
   }
 
   const start = s.text.length
-  const innerState: State = { src: innerLines.join('\n'), pos: 0, text: '', entities: [], depth: 0 }
+  const innerState: State = { src: innerLines.join('\n'), pos: 0, text: '', entities: [], depth: 0, underlines: 0 }
 
   parseBlockContent(innerState)
 
@@ -346,8 +363,8 @@ function isBlockStart (line: string) {
 
 /** parses our MarkdownV2-flavored dialect into a Formatted */
 export function parseMarkdown (source: string) {
-  const src = source.replace(/\r\n?/g, '\n')
-  const s: State = { src, pos: 0, text: '', entities: [], depth: 0 }
+  const src = source.replace(/\r\n?/g, (m, at: number, all: string) => m === '\r' && all[at - 1] === '_' && all[at + 1] === '_' ? m : '\n')
+  const s: State = { src, pos: 0, text: '', entities: [], depth: 0, underlines: 0 }
   const lines = src.split('\n')
   let i = 0
 
@@ -469,6 +486,7 @@ export function parseMarkdown (source: string) {
       text: s.text,
       entities: s.entities,
       depth: 0,
+      underlines: 0,
       origin: { offset: lineStart, source: src }
     }
 

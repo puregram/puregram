@@ -46,6 +46,38 @@ function wrap (entity: Entity) {
   }
 }
 
+function endsWithBareUnderscore (out: string) {
+  if (!out.endsWith('_')) {
+    return false
+  }
+
+  let slashes = 0
+
+  while (out.charAt(out.length - 2 - slashes) === '\\') {
+    slashes += 1
+  }
+
+  return slashes % 2 === 0
+}
+
+interface DelimiterState {
+  last: 'open' | 'close' | null
+}
+
+function delimiter (out: string, token: string, kind: 'open' | 'close', state: DelimiterState) {
+  const previous = state.last
+
+  state.last = kind
+
+  if (!token.startsWith('_') || !endsWithBareUnderscore(out)) {
+    return token
+  }
+
+  const nests = previous === kind && token === '_' && out.endsWith('__')
+
+  return nests ? token : `\r${token}`
+}
+
 function isRaw (entity: Entity) {
   return entity.type === 'code' || entity.type === 'pre'
 }
@@ -62,7 +94,15 @@ function renderQuoteBody (body: string, expandable: boolean) {
   return trailingNl ? `${closed}\n` : closed
 }
 
-function renderRange (text: string, start: number, end: number, nodes: TagNode[], rawMode: boolean) {
+function renderRange (
+  text: string,
+  start: number,
+  end: number,
+  nodes: TagNode[],
+  rawMode: boolean,
+  before: string,
+  state: DelimiterState
+) {
   let out = ''
   let cursor = start
   const esc = rawMode ? escapeMdCode : escapeMd
@@ -98,7 +138,7 @@ function renderRange (text: string, start: number, end: number, nodes: TagNode[]
     if (entity.type === 'blockquote' || entity.type === 'expandable_blockquote') {
       const inner = node.children.length === 0
         ? escapeMd(text.slice(node.start, node.end))
-        : renderRange(text, node.start, node.end, node.children, rawMode)
+        : renderRange(text, node.start, node.end, node.children, rawMode, '', state)
 
       out += renderQuoteBody(inner, entity.type === 'expandable_blockquote')
       cursor = node.end
@@ -112,7 +152,7 @@ function renderRange (text: string, start: number, end: number, nodes: TagNode[]
       if (node.children.length === 0) {
         out += esc(text.slice(node.start, node.end))
       } else {
-        out += renderRange(text, node.start, node.end, node.children, rawMode)
+        out += renderRange(text, node.start, node.end, node.children, rawMode, before + out, state)
       }
 
       cursor = node.end
@@ -121,21 +161,17 @@ function renderRange (text: string, start: number, end: number, nodes: TagNode[]
 
     const innerRaw = rawMode || isRaw(entity)
 
-    out += w.open
+    out += delimiter(before + out, w.open, 'open', state)
 
     if (node.children.length === 0) {
       const innerEsc = innerRaw ? escapeMdCode : escapeMd
 
       out += innerEsc(text.slice(node.start, node.end))
     } else {
-      out += renderRange(text, node.start, node.end, node.children, innerRaw)
+      out += renderRange(text, node.start, node.end, node.children, innerRaw, before + out, state)
     }
 
-    if (out.endsWith('_') && w.close.startsWith('_')) {
-      out += '**'
-    }
-
-    out += w.close
+    out += delimiter(before + out, w.close, 'close', state)
     cursor = node.end
   }
 
@@ -152,5 +188,5 @@ export function toMarkdown (source: Formatted | { text: string, entities?: reado
   const entities = source.entities ?? []
   const roots = layout(text, entities)
 
-  return renderRange(text, 0, text.length, roots, false)
+  return renderRange(text, 0, text.length, roots, false, '', { last: null })
 }

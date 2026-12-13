@@ -15,52 +15,28 @@ interface Piece {
 }
 
 /**
- * splits each entity into pieces that nest cleanly inside other entities.
- * for the easy case (nested entities like `<b><i>hi</i></b>`) the output preserves nesting.
- * for non-rectangular overlap (`A` starts inside `B` and extends past it), `A` is split at `B`'s end
- * so the resulting tree always nests; reverse parsing reproduces the original entity set
+ * builds a tag tree where an entity stays whole while it nests inside another one;
+ * an entity is split only where it partially overlaps its container (starts inside it and ends past it),
+ * so reverse parsing reproduces the original entity set
  */
 export function layout (text: string, entities: readonly Entity[]) {
   const roots: TagNode[] = []
+  const order = new Map<Entity, number>()
 
-  if (entities.length === 0) {
-    return roots
-  }
+  entities.forEach((e, i) => order.set(e, i))
 
-  const points = new Set<number>([0, text.length])
-
-  for (const e of entities) {
-    points.add(e.offset)
-    points.add(e.offset + e.length)
-  }
-
-  const sortedPoints = [...points].sort((a, b) => a - b)
-  const pieces: Piece[] = []
+  const queue: Piece[] = []
 
   for (const e of entities) {
-    const start = e.offset
-    const end = e.offset + e.length
+    const start = Math.max(0, e.offset)
+    const end = Math.min(text.length, e.offset + e.length)
 
-    for (let i = 0; i < sortedPoints.length - 1; i++) {
-      const a = sortedPoints[i]
-      const b = sortedPoints[i + 1]
-
-      if (a === undefined || b === undefined) {
-        continue
-      }
-
-      if (a >= start && b <= end && a < b) {
-        pieces.push({ start: a, end: b, entity: e })
-      }
+    if (start < end) {
+      queue.push({ start, end, entity: e })
     }
   }
 
-  // outer wrappers first at each position; ties broken by original entity order
-  const entityOrder = new Map<Entity, number>()
-
-  entities.forEach((e, i) => entityOrder.set(e, i))
-
-  pieces.sort((a, b) => {
+  const compare = (a: Piece, b: Piece) => {
     if (a.start !== b.start) {
       return a.start - b.start
     }
@@ -69,29 +45,32 @@ export function layout (text: string, entities: readonly Entity[]) {
       return b.end - a.end
     }
 
-    return (entityOrder.get(a.entity) ?? 0) - (entityOrder.get(b.entity) ?? 0)
-  })
+    return (order.get(a.entity) ?? 0) - (order.get(b.entity) ?? 0)
+  }
+
+  queue.sort(compare)
 
   const stack: TagNode[] = []
 
-  for (const piece of pieces) {
-    while (stack.length > 0) {
-      const top = stack[stack.length - 1]
+  while (queue.length > 0) {
+    const piece = queue.shift() as Piece
 
-      if (top === undefined) {
-        break
-      }
-
-      if (piece.start >= top.end) {
-        stack.pop()
-        continue
-      }
-
-      break
+    while (stack.length > 0 && piece.start >= (stack[stack.length - 1] as TagNode).end) {
+      stack.pop()
     }
 
-    const node: TagNode = { start: piece.start, end: piece.end, entity: piece.entity, children: [] }
     const parent = stack[stack.length - 1]
+    let { end } = piece
+
+    if (parent !== undefined && end > parent.end) {
+      const rest: Piece = { start: parent.end, end, entity: piece.entity }
+      const at = queue.findIndex(q => compare(rest, q) < 0)
+
+      queue.splice(at === -1 ? queue.length : at, 0, rest)
+      end = parent.end
+    }
+
+    const node: TagNode = { start: piece.start, end, entity: piece.entity, children: [] }
 
     if (parent === undefined) {
       roots.push(node)
