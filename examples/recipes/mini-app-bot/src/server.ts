@@ -32,6 +32,8 @@ function readInitData (initData: string) {
   return { user, queryId: parsed.query_id }
 }
 
+const INIT_DATA_TTL = 3600
+
 const here = dirname(fileURLToPath(import.meta.url))
 const webappRoot = resolve(here, '..', 'webapp')
 
@@ -51,7 +53,7 @@ export function createServer ({ telegram, token, port }: ServerConfig) {
       return reply.status(400).send({ error: 'initData missing' })
     }
 
-    if (!WebApp.validate({ initData: body.initData, token })) {
+    if (!WebApp.validate({ initData: body.initData, token, expiresIn: INIT_DATA_TTL })) {
       return reply.status(401).send({ error: 'initData signature mismatch' })
     }
 
@@ -90,7 +92,7 @@ export function createServer ({ telegram, token, port }: ServerConfig) {
   app.post('/api/initial', async (request, reply) => {
     const body = request.body as SharePayload | undefined
 
-    if (body === undefined || typeof body.initData !== 'string' || !WebApp.validate({ initData: body.initData, token })) {
+    if (body === undefined || typeof body.initData !== 'string' || !WebApp.validate({ initData: body.initData, token, expiresIn: INIT_DATA_TTL })) {
       return reply.status(401).send({ error: 'initData signature mismatch' })
     }
 
@@ -116,7 +118,7 @@ export function createServer ({ telegram, token, port }: ServerConfig) {
       return reply.status(400).send({ error: 'initData missing' })
     }
 
-    if (!WebApp.validate({ initData: body.initData, token })) {
+    if (!WebApp.validate({ initData: body.initData, token, expiresIn: INIT_DATA_TTL })) {
       return reply.status(401).send({ error: 'initData signature mismatch' })
     }
 
