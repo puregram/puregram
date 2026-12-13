@@ -1,5 +1,5 @@
 import type { CallbackQueryUpdate, MessageUpdate } from '@puregram/api'
-import { isTtlStorage, LruMemoryStorage, MemoryStorage, session, ttl, type KVStorage, type SessionContext, type SessionOptions, type StorageKeyDescriptor } from '@puregram/session'
+import { isTtlStorage, LruMemoryStorage, MemoryStorage, session, ttl, type AnyUpdate as SessionUpdate, type KVStorage, type SessionContext, type SessionData, type SessionOptions, type StorageKeyDescriptor } from '@puregram/session'
 import type { Telegram } from 'puregram'
 
 declare module '@puregram/session' {
@@ -16,9 +16,10 @@ declare const tg: Telegram
 const keyed: SessionOptions = {
   storage: new MemoryStorage() satisfies KVStorage<unknown>,
   getStorageKey: () => ({ chat: 1, user: 2 }) satisfies StorageKeyDescriptor,
-  initial: () => ({ compatCounter: 0, compatProfile: { name: '' } }),
   lazy: false
 }
+
+expectType<((update: SessionUpdate) => SessionData) | undefined>(keyed.initial)
 
 const withSession = tg.extend(session(keyed))
 
