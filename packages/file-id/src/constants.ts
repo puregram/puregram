@@ -103,3 +103,16 @@ export const FILE_TYPE_TO_UNIQUE: ReadonlyMap<FileType, FileUniqueType> = new Ma
 
   [FileType.Temp, FileUniqueType.Temp]
 ])
+
+export type PhotoFileType =
+  | FileType.Thumbnail
+  | FileType.ProfilePhoto
+  | FileType.Photo
+  | FileType.EncryptedThumbnail
+  | FileType.Wallpaper
+  | FileType.PhotoStory
+  | FileType.SelfDestructingPhoto
+
+export function isPhotoFileType (fileType: FileType): fileType is PhotoFileType {
+  return FILE_TYPE_TO_UNIQUE.get(fileType) === FileUniqueType.Photo
+}

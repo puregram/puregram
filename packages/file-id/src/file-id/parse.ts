@@ -1,4 +1,4 @@
-import { FILE_REFERENCE_FLAG, FileType, WEB_LOCATION_FLAG } from '../constants'
+import { FILE_REFERENCE_FLAG, isPhotoFileType, type FileType, WEB_LOCATION_FLAG } from '../constants'
 import {
   base64urlDecode,
   BinaryReader,
@@ -57,7 +57,7 @@ export function parseFileId (input: string): ParsedFileId {
   const id = reader.readI64()
   const accessHash = reader.readI64()
 
-  if (fileType === FileType.Thumbnail || fileType === FileType.ProfilePhoto || fileType === FileType.Photo) {
+  if (isPhotoFileType(fileType)) {
     const photoSize = parsePhotoSizeSource(reader, version, subVersion)
 
     return {
