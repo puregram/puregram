@@ -323,35 +323,43 @@ export function throttler (options: ThrottlerOptions = {}) {
     }
 
     for (const handle of handles) {
-      if (mode === 'drop' && (queueDepth.get(handle.key) ?? 0) >= maxQueueDepth) {
-        throw new ThrottlerDroppedError(method, handle.key)
-      }
-
       incQueue(handle.key)
-      pending++
+    }
 
-      try {
-        await withMutex(handle.key, async () => {
-          while (true) {
-            if (generation !== startedIn) {
-              throw new ThrottlerShutdownError(method)
+    let released = 0
+
+    try {
+      for (const handle of handles) {
+        pending++
+
+        try {
+          await withMutex(handle.key, async () => {
+            while (true) {
+              if (generation !== startedIn) {
+                throw new ThrottlerShutdownError(method)
+              }
+
+              const window = handle.window()
+              const wait = window.msUntilSlot(Date.now())
+
+              if (wait === 0) {
+                window.record(Date.now())
+
+                return
+              }
+
+              await sleep(wait, method)
             }
-
-            const window = handle.window()
-            const wait = window.msUntilSlot(Date.now())
-
-            if (wait === 0) {
-              window.record(Date.now())
-
-              return
-            }
-
-            await sleep(wait, method)
-          }
-        })
-      } finally {
+          })
+        } finally {
+          pending--
+          decQueue(handle.key)
+          released++
+        }
+      }
+    } finally {
+      for (const handle of handles.slice(released)) {
         decQueue(handle.key)
-        pending--
       }
     }
   }

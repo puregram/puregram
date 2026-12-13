@@ -578,6 +578,365 @@ describe('throttler — implicit sweep', () => {
     expect(env.ext.groupWindows).toBe(0)
   })
 
+  it('keeps pacing for a chat that is still queued when an implicit sweep runs', async () => {
+    const env = setup({ globalPerSec: 1000, perChatPerSec: 0.1 })
+    const sentAt: number[] = []
+    const start = Date.now()
+
+    await env.run(ctx('sendMessage', { chat_id: 1 }))
+
+    const queued = [0, 1].map(() => env.run(ctx('sendMessage', { chat_id: 1 })).then(() => sentAt.push(Date.now() - start)))
+
+    await vi.advanceTimersByTimeAsync(6_000)
+    await env.run(ctx('sendMessage', { chat_id: 2 }))
+
+    expect(env.ext.chatWindows).toBe(2)
+
+    await vi.advanceTimersByTimeAsync(30_000)
+    await Promise.all(queued)
+
+    expect(sentAt).toEqual([10_000, 20_000])
+  })
+})
+
+describe('throttler — drop mode', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.setSystemTime(0)
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('throws ThrottlerDroppedError when queue depth would exceed maxQueueDepth', async () => {
+    const env = setup({
+      globalPerSec: 1,
+      perChatPerSec: 100,
+      perGroupPerMin: 100,
+      mode: 'drop',
+      maxQueueDepth: 1
+    })
+
+    // first call takes the slot — never parked
+    await env.run(ctx('sendMessage', { chat_id: 1, text: 'a' }))
+
+    // second call is parked behind the global mutex (queue depth = 1)
+    const p2 = env.run(ctx('sendMessage', { chat_id: 2, text: 'b' }))
+
+    // give the second call a tick to enter the mutex queue
+    await vi.advanceTimersByTimeAsync(0)
+
+    // third call should be rejected synchronously — queue is full
+    await expect(env.run(ctx('sendMessage', { chat_id: 3, text: 'c' }))).rejects.toBeInstanceOf(
+      ThrottlerDroppedError
+    )
+
+    // drain the parked one
+    await vi.advanceTimersByTimeAsync(1_000)
+    await p2
+  })
+
+  it('queue mode (default) keeps queuing past nominal depth', async () => {
+    const env = setup({
+      globalPerSec: 1,
+      perChatPerSec: 100,
+      perGroupPerMin: 100,
+      maxQueueDepth: 1
+    })
+
+    await env.run(ctx('sendMessage', { chat_id: 1, text: 'a' }))
+
+    const p2 = env.run(ctx('sendMessage', { chat_id: 2, text: 'b' }))
+    const p3 = env.run(ctx('sendMessage', { chat_id: 3, text: 'c' }))
+
+    await vi.advanceTimersByTimeAsync(1_000)
+    await p2
+    await vi.advanceTimersByTimeAsync(1_000)
+    await p3
+  })
+})
+
+describe('throttler — custom extractors', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.setSystemTime(0)
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('uses custom extractChatId for non-standard params', async () => {
+    const seen: number[] = []
+
+    const env = setup({
+      globalPerSec: 100,
+      perChatPerSec: 1,
+      extractChatId: (_method, params) => {
+        const id = (params as { user_chat_id?: number } | undefined)?.user_chat_id
+
+        if (id !== undefined) {
+          seen.push(id)
+        }
+
+        return id
+      }
+    })
+
+    await env.run(ctx('myMethod', { user_chat_id: 7 }))
+    await env.run(ctx('myMethod', { user_chat_id: 8 }))
+
+    expect(seen).toEqual([7, 8])
+  })
+
+  it('extractChatId returning undefined → no per-chat / per-group bucketing', async () => {
+    const env = setup({
+      globalPerSec: 100,
+      perChatPerSec: 1,
+      extractChatId: () => undefined
+    })
+
+    // both target the same logical chat but the throttler can't see it — both fly
+    await env.run(ctx('sendMessage', { chat_id: 1, text: 'a' }))
+    await env.run(ctx('sendMessage', { chat_id: 1, text: 'b' }))
+
+    expect(Date.now()).toBe(0)
+  })
+
+  it('custom extractIsGroup overrides the negative-id heuristic', async () => {
+    const env = setup({
+      globalPerSec: 100,
+      perChatPerSec: 1_000,
+      perGroupPerMin: 1,
+      // treat every chat as a group
+      extractIsGroup: () => true
+    })
+
+    await env.run(ctx('sendMessage', { chat_id: 5, text: 'a' }))
+
+    let finished = false
+    const p = env.run(ctx('sendMessage', { chat_id: 5, text: 'b' })).then(() => {
+      finished = true
+    })
+
+    await vi.advanceTimersByTimeAsync(59_999)
+    expect(finished).toBe(false)
+
+    await vi.advanceTimersByTimeAsync(1)
+    await p
+    expect(finished).toBe(true)
+  })
+})
+
+describe('throttler — extension surface', () => {
+  it('exposes pending / chatWindows / groupWindows / sweep', () => {
+    const env = setup()
+
+    expect(env.ext.pending).toBe(0)
+    expect(env.ext.chatWindows).toBe(0)
+    expect(env.ext.groupWindows).toBe(0)
+    expect(typeof env.ext.sweep).toBe('function')
+  })
+
+  it('chatWindows / groupWindows grow as new chats/groups are observed', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(0)
+
+    try {
+      const env = setup({ globalPerSec: 100, perChatPerSec: 100, perGroupPerMin: 100 })
+
+      await env.run(ctx('sendMessage', { chat_id: 1, text: 'a' }))
+      await env.run(ctx('sendMessage', { chat_id: 2, text: 'b' }))
+      await env.run(ctx('sendMessage', { chat_id: -100, text: 'c' }))
+
+      expect(env.ext.chatWindows).toBe(2)
+      expect(env.ext.groupWindows).toBe(1)
+
+      vi.setSystemTime(120_000)
+      env.ext.sweep()
+
+      expect(env.ext.chatWindows).toBe(0)
+      expect(env.ext.groupWindows).toBe(0)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})
+
+describe('throttler — per-method overrides', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.setSystemTime(0)
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('methods listed in perMethod use isolated chat buckets', async () => {
+    const env = setup({
+      globalPerSec: 100,
+      perChatPerSec: 1,
+      perMethod: {
+        sendVideo: { perChatPerSec: 1 }
+      }
+    })
+
+    // sendMessage and sendVideo to the same chat run back-to-back without blocking
+    // each other — they live in separate per-(method, chat) windows
+    const t1 = env.run(ctx('sendMessage', { chat_id: 1, text: 'a' }))
+
+    await vi.advanceTimersByTimeAsync(0)
+    await t1
+
+    const t2 = env.run(ctx('sendVideo', { chat_id: 1, video: 'x' }))
+
+    await vi.advanceTimersByTimeAsync(0)
+    await t2
+
+    // both completed at t=0
+    expect(vi.getMockedSystemTime()?.getTime()).toBe(0)
+    expect(env.ext.chatWindows).toBe(2)
+  })
+
+  it('per-method limit is stricter than the default for that method', async () => {
+    const env = setup({
+      globalPerSec: 100,
+      perChatPerSec: 5,
+      perMethod: {
+        sendVideo: { perChatPerSec: 1 }
+      }
+    })
+
+    // first sendVideo records at t=0
+    await env.run(ctx('sendVideo', { chat_id: 1, video: 'a' }))
+
+    // second sendVideo to the same chat must wait ~1000ms (per-method limit = 1/sec)
+    const start = Date.now()
+    const pending = env.run(ctx('sendVideo', { chat_id: 1, video: 'b' }))
+
+    await vi.advanceTimersByTimeAsync(1_000)
+    await pending
+
+    expect(Date.now() - start).toBe(1_000)
+  })
+
+  it('sub-unit perChatPerSec holds the second send for 1 / rate seconds', async () => {
+    const env = setup({
+      globalPerSec: 100,
+      perMethod: { sendVideo: { perChatPerSec: 0.2 } }
+    })
+
+    await env.run(ctx('sendVideo', { chat_id: 1, video: 'a' }))
+
+    let released = false
+    const pending = env.run(ctx('sendVideo', { chat_id: 1, video: 'b' })).then(() => {
+      released = true
+    })
+
+    await vi.advanceTimersByTimeAsync(4_999)
+    expect(released).toBe(false)
+
+    await vi.advanceTimersByTimeAsync(1)
+    await pending
+    expect(released).toBe(true)
+  })
+
+  it('per-method group overrides are also honored', async () => {
+    const env = setup({
+      globalPerSec: 100,
+      perGroupPerMin: 20,
+      perMethod: {
+        forwardMessage: { perGroupPerMin: 5 }
+      }
+    })
+
+    // fill the per-method group window with 5 forwards at t=0
+    for (let i = 0; i < 5; i++) {
+      await env.run(ctx('forwardMessage', { chat_id: -100, message_id: i }))
+    }
+
+    // 6th forward should wait close to a minute (per-method limit = 5/min)
+    const start = Date.now()
+    const pending = env.run(ctx('forwardMessage', { chat_id: -100, message_id: 6 }))
+
+    await vi.advanceTimersByTimeAsync(60_000)
+    await pending
+
+    expect(Date.now() - start).toBe(60_000)
+  })
+
+  it('methods without an override still share the default bucket', async () => {
+    const env = setup({
+      globalPerSec: 100,
+      perChatPerSec: 1,
+      perMethod: {
+        sendVideo: { perChatPerSec: 5 }
+      }
+    })
+
+    // sendMessage and sendPhoto have no override → they share the default per-chat bucket
+    await env.run(ctx('sendMessage', { chat_id: 1, text: 'a' }))
+
+    const start = Date.now()
+    const pending = env.run(ctx('sendPhoto', { chat_id: 1, photo: 'x' }))
+
+    await vi.advanceTimersByTimeAsync(1_000)
+    await pending
+
+    // sendPhoto blocked for ~1s by the prior sendMessage in the shared default bucket
+    expect(Date.now() - start).toBe(1_000)
+  })
+
+  it('unspecified per-method fields fall back to top-level defaults', async () => {
+    const env = setup({
+      globalPerSec: 100,
+      perChatPerSec: 1,
+      perGroupPerMin: 20,
+      perMethod: {
+        // empty entry — still gets isolated buckets, but with the default limits
+        sendDocument: {}
+      }
+    })
+
+    // sendDocument and sendMessage to the same chat both complete at t=0 because
+    // their windows are isolated (different keys, even with same numeric limit)
+    await env.run(ctx('sendMessage', { chat_id: 1, text: 'a' }))
+    await env.run(ctx('sendDocument', { chat_id: 1, document: 'd' }))
+
+    expect(Date.now()).toBe(0)
+    expect(env.ext.chatWindows).toBe(2)
+  })
+})
+
+describe('throttler — implicit sweep', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('drops idle chat and group windows without a manual sweep', async () => {
+    const env = setup({ globalPerSec: 1000 })
+
+    for (let i = 1; i <= 200; i++) {
+      await env.run(ctx('sendMessage', { chat_id: i }))
+    }
+
+    await env.run(ctx('sendMessage', { chat_id: -1 }))
+
+    expect(env.ext.chatWindows).toBe(200)
+
+    await vi.advanceTimersByTimeAsync(120_000)
+    await env.run(ctx('sendMessage', { chat_id: 999 }))
+
+    expect(env.ext.chatWindows).toBe(1)
+    expect(env.ext.groupWindows).toBe(0)
+  })
+
   it('keeps the limit for a chat that is still queued while sweeping', async () => {
     const env = setup({ globalPerSec: 1000 })
     const order: number[] = []
@@ -586,6 +945,9 @@ describe('throttler — implicit sweep', () => {
 
     const queued = [2, 3].map(n => env.run(ctx('sendMessage', { chat_id: 1 })).then(() => order.push(n)))
 
+    await vi.advanceTimersByTimeAsync(100)
+    env.ext.sweep()
+    await env.run(ctx('sendMessage', { chat_id: 1 }).method === 'x' ? ctx('x') : ctx('sendMessage', { chat_id: 2 }))
     await vi.advanceTimersByTimeAsync(10_000)
     await Promise.all(queued)
 
@@ -619,6 +981,48 @@ describe('throttler — drop mode', () => {
 
       await vi.advanceTimersByTimeAsync(1_000)
       await Promise.all([waiting, sentOther])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})
+
+describe('throttler — concurrent drops', () => {
+  it('does not burn global slots when concurrent requests race for one chat bucket', async () => {
+    vi.useFakeTimers()
+
+    try {
+      const env = setup({ globalPerSec: 4, perChatPerSec: 1, maxQueueDepth: 2, mode: 'drop' })
+
+      await env.run(ctx('sendMessage', { chat_id: 1 }))
+
+      const first = env.run(ctx('sendMessage', { chat_id: 1 }))
+
+      await vi.advanceTimersByTimeAsync(0)
+
+      const racing = Promise.allSettled([
+        first,
+        env.run(ctx('sendMessage', { chat_id: 1 })),
+        env.run(ctx('sendMessage', { chat_id: 1 }))
+      ])
+
+      await vi.advanceTimersByTimeAsync(0)
+
+      let other = false
+      const sentOther = env.run(ctx('sendMessage', { chat_id: 2 })).then(() => {
+        other = true
+      })
+
+      await vi.advanceTimersByTimeAsync(0)
+
+      expect(other).toBe(true)
+
+      await vi.advanceTimersByTimeAsync(3_000)
+      await sentOther
+
+      const results = await racing
+
+      expect(results.filter(r => r.status === 'rejected')).toHaveLength(1)
     } finally {
       vi.useRealTimers()
     }
