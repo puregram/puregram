@@ -118,11 +118,20 @@ export const DEFAULT_OPTIONS: Omit<ResolvedTelegramOptions, 'token' | 'httpClien
 }
 
 export function resolveOptions (input: TelegramOptions) {
-  return {
+  const resolved = {
     ...DEFAULT_OPTIONS,
     ...input,
     apiHeaders: { ...DEFAULT_OPTIONS.apiHeaders, ...(input.apiHeaders ?? {}) },
     httpClient: input.httpClient,
     bot: input.bot
   } as ResolvedTelegramOptions
+
+  Object.defineProperty(resolved, 'token', {
+    value: input.token,
+    enumerable: false,
+    writable: true,
+    configurable: true
+  })
+
+  return resolved
 }

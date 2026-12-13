@@ -1,3 +1,5 @@
+import { inspect, type InspectOptions } from 'node:util'
+
 import type { ActionControllerParams, SendChatActionParams } from '@puregram/api'
 
 import { ChatActionController } from './api/chat-action'
@@ -49,6 +51,10 @@ export class Telegram<Ext = unknown> extends TelegramCore<Ext> {
 
   static fromToken (token: string, options: Partial<TelegramOptions> = {}) {
     return new Telegram({ token, ...options })
+  }
+
+  [Symbol.for('nodejs.util.inspect.custom')] (_depth: number, inspectOptions: InspectOptions) {
+    return `Telegram ${inspect({ bot: this.bot }, inspectOptions)}`
   }
 
   async shutdown () {

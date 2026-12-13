@@ -219,12 +219,30 @@ async function runOnce (
       return json.result
     })
   } catch (error) {
+    redactToken(error, deps.options.token)
+
     const wrapped = await deps.hooks.runError(error as Error, ctx)
 
     throw wrapped
   } finally {
     clearTimeout(timeout)
   }
+}
+
+function redactToken (error: unknown, token: string, depth = 0) {
+  if (!token || !(error instanceof Error) || depth > 5) {
+    return
+  }
+
+  for (const key of ['message', 'stack'] as const) {
+    const value = error[key]
+
+    if (typeof value === 'string' && value.includes(token)) {
+      error[key] = value.split(token).join('<token>')
+    }
+  }
+
+  redactToken(error.cause, token, depth + 1)
 }
 
 function buildUrl (
