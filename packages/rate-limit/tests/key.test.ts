@@ -14,6 +14,15 @@ describe('defaultGetStorageKey', () => {
     expect(defaultGetStorageKey(u({ senderChat: { id: 2 }, chat: { id: 3 } }))).toBe('2')
   })
 
+  it('keys anonymous admins and linked-channel posts by senderChat', () => {
+    expect(defaultGetStorageKey(u({ from: { id: 1087968824 }, senderChat: { id: -100 }, chat: { id: -100 } }))).toBe('-100')
+    expect(defaultGetStorageKey(u({ from: { id: 777000 }, senderChat: { id: -200 }, chat: { id: -300 } }))).toBe('-200')
+  })
+
+  it('keeps the shared account id when no senderChat is present', () => {
+    expect(defaultGetStorageKey(u({ from: { id: 777000 }, chat: { id: 3 } }))).toBe('777000')
+  })
+
   it('falls back to chat.id when from and senderChat are absent', () => {
     expect(defaultGetStorageKey(u({ chat: { id: 3 } }))).toBe('3')
   })

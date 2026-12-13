@@ -6,20 +6,22 @@ interface KeyResolvable {
   chat?: { id?: number | string }
 }
 
+const SHARED_SENDER_IDS = new Set<number | string>([1087968824, 777000])
+
 /**
  * default per-user key — prefer the authoring user, fall back to senderChat
- * (channel posts), then chat (anonymous service updates). undefined when nothing
- * matches; callers pass through unkeyable updates rather than blocking them
+ * (channel posts, anonymous admins and linked-channel posts, whose `from` is a shared account),
+ * then chat (anonymous service updates). undefined when nothing matches;
+ * callers pass through unkeyable updates rather than blocking them
  */
 export const defaultGetStorageKey = (update: AnyUpdate) => {
   const u = update as KeyResolvable
   const fromId = u.from?.id
+  const senderChatId = u.senderChat?.id
 
-  if (fromId !== undefined) {
+  if (fromId !== undefined && !(senderChatId !== undefined && SHARED_SENDER_IDS.has(fromId))) {
     return String(fromId)
   }
-
-  const senderChatId = u.senderChat?.id
 
   if (senderChatId !== undefined) {
     return String(senderChatId)
