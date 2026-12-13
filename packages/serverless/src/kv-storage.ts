@@ -76,19 +76,21 @@ export class TelegramKvStorage<V = unknown> implements TtlStorage<V> {
       return
     }
 
-    for (let attempt = 0; attempt < touchAttempts; attempt++) {
-      const current = await this.fetch(key)
+    let current = await this.fetch(key, false)
 
+    for (let attempt = 0; attempt < touchAttempts; attempt++) {
       if (current === null || current === undefined) {
         return
       }
 
       const swapped = await this.store.compareAndSwap(this.prefix + key, current, current, this.options())
-      const result = swapped as { ok?: boolean } | undefined
+      const result = swapped as { ok?: boolean, value?: unknown } | undefined
 
       if (result?.ok !== false) {
         return
       }
+
+      current = result.value
     }
   }
 
@@ -106,8 +108,8 @@ export class TelegramKvStorage<V = unknown> implements TtlStorage<V> {
     return stored as Envelope<V>
   }
 
-  private async fetch (key: string) {
-    return await this.store.get(this.prefix + key, this.consistent ? { consistent: true } : undefined)
+  private async fetch (key: string, consistent = this.consistent) {
+    return await this.store.get(this.prefix + key, consistent ? { consistent: true } : undefined)
   }
 
   private options () {

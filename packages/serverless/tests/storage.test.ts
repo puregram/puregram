@@ -203,6 +203,10 @@ it('keeps kv storage entries under a prefix with second-granularity ttl and slid
       assert.equal(conflicts, 0);
       now += 9000;
       assert.equal(await sliding.has('k'), true);
+      reads.length = 0;
+      conflicts = 2;
+      await sliding.touch('k');
+      assert.equal(reads.length === 1 && reads[0] === undefined, true);
       conflicts = 100;
       await sliding.touch('k');
       assert.equal(conflicts, 97);
