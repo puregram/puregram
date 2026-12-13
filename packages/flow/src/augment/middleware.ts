@@ -148,6 +148,10 @@ function defaultMatch (scope: ExtractedScope) {
   return 'chat+from' as const
 }
 
+function threadDiffers (a: ExtractedScope, b: ExtractedScope) {
+  return a.threadUnknown !== true && b.threadUnknown !== true && a.thread !== b.thread
+}
+
 function wrapFilter<K extends keyof UpdateKindMap> (
   match: AugmentedWaitForMatch,
   scope: ExtractedScope,
@@ -171,7 +175,7 @@ function wrapFilter<K extends keyof UpdateKindMap> (
       return false
     }
 
-    if (match !== 'from' && (candScope.thread !== scope.thread || candScope.businessConnectionId !== scope.businessConnectionId)) {
+    if (match !== 'from' && (threadDiffers(scope, candScope) || candScope.businessConnectionId !== scope.businessConnectionId)) {
       return false
     }
 

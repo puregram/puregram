@@ -4,6 +4,8 @@ export interface ExtractedScope {
   chat: number | string | undefined
   from: number | undefined
   thread?: number
+  /** the source message is inaccessible, so its topic cannot be told from the general topic */
+  threadUnknown?: boolean
   businessConnectionId?: string
 }
 
@@ -17,7 +19,7 @@ interface MessageRaw {
   business_connection_id?: string
 }
 interface CallbackRaw {
-  message?: MessageRaw
+  message?: MessageRaw & { date?: number }
   from?: { id?: number }
 }
 
@@ -54,7 +56,13 @@ const channelPostExtractor: Extractor = u => withRouting({
 const callbackQueryExtractor: Extractor = (u) => {
   const raw = u.raw as CallbackRaw
 
-  return withRouting({ chat: raw.message?.chat?.id, from: raw.from?.id }, raw.message)
+  const scope = withRouting({ chat: raw.message?.chat?.id, from: raw.from?.id }, raw.message)
+
+  if (raw.message?.date === 0) {
+    scope.threadUnknown = true
+  }
+
+  return scope
 }
 
 const MESSAGE_KINDS = [

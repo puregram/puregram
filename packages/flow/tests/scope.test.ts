@@ -1,4 +1,4 @@
-import { MessageUpdate } from '@puregram/api'
+import { CallbackQueryUpdate, MessageUpdate } from '@puregram/api'
 import { MemoryStorage } from '@puregram/storage'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -217,5 +217,131 @@ describe('feedback routing', () => {
 
     await mw(message({ thread: 3 }), async () => {})
     expect(send).toHaveBeenCalledWith(1, 'nope', { message_thread_id: 3 })
+  })
+})
+
+const callback = ({ thread, connection, accessible = true }: { thread?: number, connection?: string, accessible?: boolean }) =>
+  new CallbackQueryUpdate({
+    id: 'q',
+    chat_instance: 'c',
+    from: { id: 2, is_bot: false, first_name: 'a' },
+    data: 'd',
+    message: {
+      message_id: 1,
+      date: accessible ? 1 : 0,
+      chat: { id: 1, type: 'supergroup' },
+      ...accessible && thread !== undefined ? { message_thread_id: thread, is_topic_message: true } : {},
+      ...accessible && connection !== undefined ? { business_connection_id: connection } : {}
+    }
+  } as never, {} as never)
+
+describe('callback_query routing', () => {
+  it('reads topic and business connection from an accessible message', () => {
+    expect(EXTRACTORS.callback_query!(rawOf(callback({ thread: 4, connection: 'bc' }) as never))).toMatchObject({
+      thread: 4, businessConnectionId: 'bc'
+    })
+  })
+
+  it('marks the topic unknown for an inaccessible message', () => {
+    const scope = EXTRACTORS.callback_query!(rawOf(callback({ accessible: false }) as never))
+
+    expect(scope.thread).toBeUndefined()
+    expect(scope.threadUnknown).toBe(true)
+  })
+
+  it('arms update.flow.waitFor from a callback query and matches the reply in that topic', async () => {
+    const { mock, tg, dispatch } = await setup()
+    const source = callback({ thread: 4 })
+
+    await dispatch(source)
+
+    let settled = false
+    const pending = (source as unknown as { flow: { waitFor: (k: 'message') => Promise<unknown> } })
+      .flow.waitFor('message').then(() => {
+        settled = true
+      })
+
+    await dispatch(message({ thread: 5 }))
+    await Promise.resolve()
+    expect(settled).toBe(false)
+
+    await dispatch(message({ thread: 4 }))
+    await pending
+    expect(settled).toBe(true)
+
+    tg.flow.cancelAll()
+    await mock.stop()
+  })
+
+  it('matches a topic reply for a waiter armed from an inaccessible callback message', async () => {
+    const { mock, tg, dispatch } = await setup()
+    const source = callback({ accessible: false })
+
+    await dispatch(source)
+
+    const pending = (source as unknown as { flow: { waitFor: (k: 'message') => Promise<unknown> } }).flow.waitFor('message')
+
+    await dispatch(message({ thread: 4 }))
+    await pending
+
+    tg.flow.cancelAll()
+    await mock.stop()
+  })
+
+  it('finds a topic-pinned record from an inaccessible callback message', async () => {
+    const { tg, mock, dispatch } = await setup()
+    const onAnswer = vi.fn()
+
+    tg.flow.handle('pick', { kind: 'callback_query', onAnswer })
+    await tg.flow.waitFor('callback_query', { id: 'pick', chatId: 1, fromId: 2, threadId: 4 })
+
+    await dispatch(callback({ accessible: false }))
+    expect(onAnswer).toHaveBeenCalledTimes(1)
+    await mock.stop()
+  })
+
+  it('finds a connection-pinned record from a business callback message', async () => {
+    const { tg, mock, dispatch } = await setup()
+    const onAnswer = vi.fn()
+
+    tg.flow.handle('pick', { kind: 'callback_query', onAnswer })
+    await tg.flow.waitFor('callback_query', { id: 'pick', chatId: 1, fromId: 2, businessConnectionId: 'bc' })
+
+    await dispatch(callback({ connection: 'other' }))
+    expect(onAnswer).not.toHaveBeenCalled()
+
+    await dispatch(callback({ connection: 'bc' }))
+    expect(onAnswer).toHaveBeenCalledTimes(1)
+    await mock.stop()
+  })
+})
+
+describe('persistent edge cases', () => {
+  it('keeps a record with a missing handler across topics', async () => {
+    const storage = new MemoryStorage<PersistedFlow>()
+    const mw = createPersistentMiddleware({ storage, handlers: new HandlerRegistry(), tg: { send: vi.fn() } as never, defaultTtl: undefined })
+    const next = vi.fn()
+
+    await writeRecord(storage, { id: 'ghost', kind: 'message', chatId: 1, fromId: 2, payload: undefined, createdAt: 1 })
+
+    await expect(mw(message({ thread: 1 }), next)).rejects.toThrow()
+    await mw(message({ thread: 2 }), next)
+
+    expect(next).toHaveBeenCalledTimes(1)
+    expect(await storage.has('1:2:message')).toBe(true)
+  })
+
+  it('resolves an old-format key when the update carries routing', async () => {
+    const storage = new MemoryStorage<PersistedFlow>()
+    const handlers = new HandlerRegistry()
+    const onAnswer = vi.fn()
+
+    handlers.register('h', { onAnswer })
+    await storage.set('1:2:message', { id: 'h', kind: 'message', chatId: 1, fromId: 2, payload: undefined, createdAt: 1 })
+
+    const mw = createPersistentMiddleware({ storage, handlers, tg: { send: vi.fn() } as never, defaultTtl: undefined })
+
+    await mw(message({ thread: 3, connection: 'bc' }), async () => {})
+    expect(onAnswer).toHaveBeenCalledTimes(1)
   })
 })

@@ -10,7 +10,7 @@ import { persistentPrompt, persistentWaitFor } from './dispatch'
 import type { HandlerRegistry } from './handlers'
 import { KeyLock } from './key-lock'
 import { bumpAttempts, deleteRecord, isExpired, readRecord } from './persist'
-import { buildKey, routingParams, type RoutingScope } from './storage-keys'
+import { buildKey, parseKey, routingParams, type RoutingScope } from './storage-keys'
 import type { FlowHandleConfig, FlowHandleContext, PersistedFlow } from './types'
 
 interface KindLike {
@@ -63,6 +63,12 @@ export function createPersistentMiddleware (deps: MiddlewareDeps): Middleware<un
     }
 
     const typedUpdate = update as UpdateKindMap[typeof kind]
+
+    if (await findRecord(deps.storage, chatRaw, kind, scope) === undefined) {
+      await next()
+
+      return
+    }
 
     // eslint-disable-next-line local-rules/no-redundant-return-type -- Claim union documents the contract
     const claim = await lock.run(`${chatRaw}:${kind}`, async (): Promise<Claim> => {
@@ -162,6 +168,47 @@ async function findRecord (
       if (record !== undefined) {
         return { record, recordFromId: fromId, recordRouting: routing }
       }
+    }
+  }
+
+  if (scope.threadUnknown === true && storage.keys !== undefined) {
+    return findPinnedToAnyTopic(storage, storage.keys(), chatId, kind, scope)
+  }
+
+  return undefined
+}
+
+async function findPinnedToAnyTopic (
+  storage: KVStorage<PersistedFlow>,
+  keys: AsyncIterable<string>,
+  chatId: number,
+  kind: keyof UpdateKindMap,
+  scope: ExtractedScope
+) {
+  for await (const key of keys) {
+    const parsed = parseKey(key)
+
+    if (
+      parsed === undefined ||
+      parsed.chatId !== chatId ||
+      parsed.kind !== kind ||
+      parsed.threadId === undefined ||
+      (parsed.fromId !== undefined && parsed.fromId !== scope.from) ||
+      (parsed.businessConnectionId !== undefined && parsed.businessConnectionId !== scope.businessConnectionId)
+    ) {
+      continue
+    }
+
+    const recordRouting: RoutingScope = { threadId: parsed.threadId }
+
+    if (parsed.businessConnectionId !== undefined) {
+      recordRouting.businessConnectionId = parsed.businessConnectionId
+    }
+
+    const record = await readRecord(storage, chatId, parsed.fromId, kind, recordRouting)
+
+    if (record !== undefined) {
+      return { record, recordFromId: parsed.fromId, recordRouting }
     }
   }
 

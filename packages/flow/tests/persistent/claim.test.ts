@@ -8,27 +8,25 @@ import { createPersistentMiddleware } from '../../src/persistent/middleware'
 import { writeRecord } from '../../src/persistent/persist'
 import type { PersistedFlow } from '../../src/persistent/types'
 
-const sleep = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms))
-
-function slowStorage () {
+function gatedStorage () {
   const base = new MemoryStorage<PersistedFlow>()
+  let release = () => {}
+  const gate = new Promise<void>((resolve) => {
+    release = resolve
+  })
   const storage = {
     get: async (key: string) => {
-      await sleep(5)
+      await gate
 
       return base.get(key)
     },
     set: (key: string, value: PersistedFlow) => base.set(key, value),
-    delete: async (key: string) => {
-      await sleep(5)
-
-      return base.delete(key)
-    },
+    delete: (key: string) => base.delete(key),
     has: (key: string) => base.has(key),
     keys: () => base.keys()
   } as unknown as KVStorage<PersistedFlow>
 
-  return { storage, base }
+  return { storage, release }
 }
 
 const record = (over: Partial<PersistedFlow> = {}) => ({
@@ -82,7 +80,7 @@ describe('persistent claim', () => {
   })
 
   it('lets only one of two concurrent updates answer a record', async () => {
-    const { storage } = slowStorage()
+    const { storage, release } = gatedStorage()
     const handlers = new HandlerRegistry()
     const onAnswer = vi.fn()
     const next = vi.fn()
@@ -92,22 +90,13 @@ describe('persistent claim', () => {
 
     const mw = createPersistentMiddleware({ storage, handlers, tg: tgStub, defaultTtl: undefined })
 
-    await Promise.all([mw(message('a'), next), mw(message('b'), next)])
+    const both = Promise.all([mw(message('a'), next), mw(message('b'), next)])
+
+    release()
+    await both
 
     expect(onAnswer).toHaveBeenCalledTimes(1)
     expect(next).toHaveBeenCalledTimes(1)
-  })
-
-  it('does not leak lock state between updates', async () => {
-    const storage = new MemoryStorage<PersistedFlow>()
-    const handlers = new HandlerRegistry()
-
-    handlers.register('h', { onAnswer: () => {} })
-
-    const mw = createPersistentMiddleware({ storage, handlers, tg: tgStub, defaultTtl: undefined })
-
-    await mw(message(), async () => {})
-    await mw(message(), async () => {})
   })
 
   it.each([
@@ -145,5 +134,27 @@ describe('persistent claim', () => {
 
     expect(next).toHaveBeenCalledTimes(1)
     expect(await storage.has('1:2:message')).toBe(true)
+  })
+})
+
+describe('persistent claim locking', () => {
+  it('lets a miss through while another read of the same chat and kind hangs', async () => {
+    const base = new MemoryStorage<PersistedFlow>()
+    let calls = 0
+    const storage = {
+      get: (key: string) => (++calls === 1 ? new Promise<undefined>(() => {}) : base.get(key)),
+      set: (key: string, value: PersistedFlow) => base.set(key, value),
+      delete: (key: string) => base.delete(key),
+      has: (key: string) => base.has(key)
+    } as unknown as KVStorage<PersistedFlow>
+    const mw = createPersistentMiddleware({ storage, handlers: new HandlerRegistry(), tg: tgStub, defaultTtl: undefined })
+    const next = vi.fn()
+
+    const hung = mw(message('hung'), next)
+
+    hung.catch(() => {})
+    await mw(message('free'), next)
+
+    expect(next).toHaveBeenCalledTimes(1)
   })
 })
