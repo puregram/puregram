@@ -74,6 +74,7 @@ export class FileId {
     return serializeFileId(this.raw)
   }
 
+  /** derives the `file_unique_id`. modern photos get a synthetic key that differs from telegram's own */
   toUniqueId () {
     return new FileUniqueId(fileUniqueIdFromFileId(this.raw))
   }

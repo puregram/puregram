@@ -68,7 +68,7 @@ await tg.startPolling()
 
 ### `FileId.from(string)`
 
-parses a `file_id` string and returns a `FileId` instance. throws [`FileIdParseError`](#errors) on malformed input or [`UnsupportedFileIdVersionError`](#errors) when the format version is newer than what this package understands
+parses a `file_id` string and returns a `FileId` instance. throws [`FileIdParseError`](#errors) on malformed input or [`UnsupportedFileIdVersionError`](#errors) when the id carries a persistent-id version other than 2 or 4
 
 ```ts
 import { FileId, FileType } from '@puregram/file-id'
@@ -132,6 +132,8 @@ const unique = file.toUniqueId()
 unique.toString() // base64url
 unique.kind       // 'photo' | 'document' | 'web' | …
 ```
+
+> **photo caveat:** for photos whose `file_id` has no outer volume/local id (modern ids, sub-version 32+), telegram's real `file_unique_id` is derived by TDLib from the photo size source, which this package does not reproduce. `toUniqueId()` returns a stable synthetic key (`id` as volume, local id `0`) that is fine for deduping `file_id`s against each other, but will not equal the `file_unique_id` the bot api reports. documents, stickers, video and audio are exact
 
 ### `FileUniqueId.from(string)`
 
@@ -224,7 +226,7 @@ per-variant type guards: `isLegacySource`, `isThumbnailSource`, `isDialogPhotoSm
 | class | thrown when |
 |---|---|
 | `FileIdParseError` | malformed base64url, truncated TL, unknown file type |
-| `UnsupportedFileIdVersionError` | the `file_id`'s major/minor version is newer than what this package supports |
+| `UnsupportedFileIdVersionError` | the `file_id`'s version byte is neither 2 nor 4 (every sub-version of 4 is accepted). extends `FileIdParseError` |
 
 ```ts
 import { FileId, FileIdParseError, UnsupportedFileIdVersionError } from '@puregram/file-id'
@@ -242,7 +244,7 @@ try {
 }
 ```
 
-`UnsupportedFileIdVersionError` exposes `.version` and `.subVersion` — open an issue when you hit this; telegram has bumped the format
+`UnsupportedFileIdVersionError` exposes `.version` and `.subVersion`
 
 ## types
 

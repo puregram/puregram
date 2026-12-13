@@ -93,7 +93,7 @@ if (file.fileType === FileType.Sticker) {
 }
 ```
 
-every `FileId` keeps the parsed payload on `.raw` (a discriminated union — see below). throws [`FileIdParseError`](#errors) on malformed input or [`UnsupportedFileIdVersionError`](#errors) when telegram bumps the format past what the current `@puregram/file-id` understands
+every `FileId` keeps the parsed payload on `.raw` (a discriminated union — see below). throws [`FileIdParseError`](#errors) on malformed input or [`UnsupportedFileIdVersionError`](#errors) when the id carries a persistent-id version other than 2 or 4
 
 #### kind-specific accessors
 
@@ -142,7 +142,9 @@ unique.toString()  // base64url
 unique.kind        // 'photo' | 'document' | 'web' | …
 ```
 
-useful when you want to dedupe — same `file_unique_id` ⇒ same underlying file
+useful when you want to dedupe — same `file_unique_id` ⇒ same underlying file.
+
+> **photo caveat:** for photos whose `file_id` has no outer volume/local id (modern ids, sub-version 32+), telegram's real `file_unique_id` is derived by TDLib from the photo size source, which this package does not reproduce. `toUniqueId()` returns a stable synthetic key (`id` as volume, local id `0`) that is fine for deduping `file_id`s with each other, but will not equal the `file_unique_id` the bot api reports. documents, stickers, video, audio etc. are exact
 
 <a name='file-unique-id'></a>
 ### `FileUniqueId.from(string)` — parse a `file_unique_id`
@@ -256,10 +258,10 @@ const uniqueRaw = fileUniqueIdFromFileId(raw)
 <a name='errors'></a>
 ### errors
 
-both errors extend `Error`, so `instanceof` works:
+`UnsupportedFileIdVersionError` extends `FileIdParseError`, so check it first. every malformed input (truncated, garbage, unknown version) throws one of the two, never a raw `RangeError`:
 
 - **`FileIdParseError`** — input was malformed (bad base64url, truncated tl, unknown `file_type`, etc)
-- **`UnsupportedFileIdVersionError`** — the `file_id`'s major/minor version is newer than what `@puregram/file-id` knows how to parse. **open an issue when you hit this** — telegram has bumped the format
+- **`UnsupportedFileIdVersionError`** — the `file_id`'s version byte is neither 2 nor 4 — the only versions of telegram remote file ids, whose layout this package decodes (every sub-version of version 4 is accepted, so real-world ids are never rejected). `.version` / `.subVersion` are attached
 
 ```ts
 import { FileId, FileIdParseError, UnsupportedFileIdVersionError } from '@puregram/file-id'
@@ -295,7 +297,7 @@ these are stable but very low-level. if you reach for them, you probably want to
 
 ## constants
 
-- `SUPPORTED_VERSIONS` — readonly tuple of `[majorVersion, subVersion]` pairs the parser accepts
+- `SUPPORTED_VERSIONS` — readonly tuple of `[majorVersion, subVersion]` pairs verified against real ids. the parser itself accepts major version 2 and every sub-version of 4
 - `FILE_REFERENCE_FLAG` — `0x02000000`, the high-bit flag in the type id meaning "this id has a fresh file_reference"
 - `WEB_LOCATION_FLAG` — `0x01000000`, the high-bit flag meaning "this id is a web location"
 
