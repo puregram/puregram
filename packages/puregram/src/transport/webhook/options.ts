@@ -36,7 +36,18 @@ export interface ResolvedWebhookOptions {
 export const DEFAULT_MAX_BODY_BYTES = 1_048_576
 export const DEFAULT_TIMEOUT_MS = 25_000
 
+const SECRET_TOKEN = /^[A-Za-z0-9_-]{1,256}$/
+
+/** telegram accepts 1-256 characters from `A-Z a-z 0-9 _ -` as a webhook secret */
+export function assertSecretToken (secretToken: string | undefined) {
+  if (secretToken !== undefined && !SECRET_TOKEN.test(secretToken)) {
+    throw new TypeError('secretToken must be 1-256 characters of A-Z, a-z, 0-9, _ and -')
+  }
+}
+
 export function resolveWebhookOptions (input?: WebhookOptions) {
+  assertSecretToken(input?.secretToken)
+
   return {
     secretToken: input?.secretToken,
     webhookReply: input?.webhookReply ?? true,

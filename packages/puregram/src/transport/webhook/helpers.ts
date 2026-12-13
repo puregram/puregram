@@ -2,6 +2,8 @@ import type { TelegramInputFile, TelegramWebhookInfo } from '@puregram/api'
 
 import type { Telegram } from '../../telegram'
 
+import { assertSecretToken } from './options'
+
 export interface SetWebhookOptions {
   /** HTTPS url telegram will POST updates to. empty string clears the webhook */
   url: string
@@ -25,6 +27,8 @@ export interface DeleteWebhookOptions {
 }
 
 export async function setWebhook (tg: Telegram, options: SetWebhookOptions): Promise<true> {
+  assertSecretToken(options.secretToken)
+
   const allowedUpdates = options.allowedUpdates === undefined
     ? undefined
     : tg.resolveAllowedUpdates(options.allowedUpdates)

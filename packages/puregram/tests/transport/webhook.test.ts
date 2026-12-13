@@ -462,3 +462,33 @@ describe('webhook reply across clients', () => {
     expect(res.body).toBe('')
   })
 })
+
+describe('secret token validation', () => {
+  it('rejects an empty secretToken at configuration time', () => {
+    const tg = new Telegram({ token: 'X', bot: STUB_BOT })
+
+    expect(() => tg.getWebhookCallback({ secretToken: '' })).toThrow(/secretToken/)
+  })
+
+  it('rejects characters telegram does not accept', () => {
+    const tg = new Telegram({ token: 'X', bot: STUB_BOT })
+
+    expect(() => tg.webhookHandler({ secretToken: 'has space' })).toThrow(/secretToken/)
+  })
+
+  it('rejects an empty secretToken in setWebhook', async () => {
+    const tg = new Telegram({ token: 'X', bot: STUB_BOT })
+
+    await expect(tg.setWebhook({ url: 'https://example.com', secretToken: '' })).rejects.toThrow(/secretToken/)
+  })
+
+  it('still compares tokens of different lengths', async () => {
+    const tg = new Telegram({ token: 'X', bot: STUB_BOT })
+    const cb = tg.getWebhookCallback({ secretToken: 'topsecret' })
+    const res = fakeRes()
+
+    await cb(fakeReq('{}', { 'x-telegram-bot-api-secret-token': 'topsecretX' }), res)
+
+    expect(res.statusCode).toBe(401)
+  })
+})
