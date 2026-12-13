@@ -256,6 +256,22 @@ describe('parseDeepLink — inverts deepLink builders', () => {
 })
 
 describe('parseDeepLink — id validation and attach in chat', () => {
+  it('keeps choose on attach-in-chat links', () => {
+    expect(parseDeepLink('https://t.me/durov_chat?attach=my_bot&startattach=p&choose=users+bots')).toEqual({
+      type: 'attach', bot: 'my_bot', payload: 'p', choose: ['users', 'bots'], chat: { username: 'durov_chat' }
+    })
+  })
+
+  it('does not treat reserved path keywords as attach chats', () => {
+    for (const keyword of ['addstickers', 'addemoji', 'joinchat', 'share', 'c']) {
+      expect((parseDeepLink(`https://t.me/${keyword}?attach=my_bot`) as { chat?: unknown } | undefined)?.chat).toBeUndefined()
+    }
+  })
+
+  it('falls through when the attach bot is invalid', () => {
+    expect(parseDeepLink('https://t.me/durov_chat?attach=x')).toEqual({ type: 'profile', username: 'durov_chat' })
+  })
+
   it('rejects zero and unsafe message ids', () => {
     expect(parseDeepLink('https://t.me/durov/0')).toBeUndefined()
     expect(parseDeepLink('https://t.me/durov/100000000000000000000')).toBeUndefined()

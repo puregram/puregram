@@ -284,12 +284,21 @@ describe('deepLink.videoChat', () => {
 })
 
 describe('deepLink.videoChat validation', () => {
+  it('accepts a valid hash', () => {
+    expect(deepLink.videoChat({ username: 'mychannel', hash: 'abc_123-X' })).toBe('https://t.me/mychannel?videochat=abc_123-X')
+  })
+
   it('rejects a hash that would inject url parameters', () => {
     expect(() => deepLink.videoChat({ username: 'mychannel', hash: 'x&admin=1' })).toThrow('video chat hash')
   })
 })
 
 describe('deepLink.startApp mode validation', () => {
+  it('accepts compact and fullscreen', () => {
+    expect(deepLink.startApp({ bot: 'my_bot', mode: 'compact' })).toBe('https://t.me/my_bot?startapp&mode=compact')
+    expect(deepLink.startApp({ bot: 'my_bot', mode: 'fullscreen' })).toBe('https://t.me/my_bot?startapp&mode=fullscreen')
+  })
+
   it('rejects an unknown mode', () => {
     expect(() => deepLink.startApp({ bot: 'my_bot', mode: 'x&admin=1' as 'compact' })).toThrow('invalid mode')
   })

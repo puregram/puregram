@@ -15,7 +15,10 @@ export interface WebAppValidateParams {
   token?: string
   /** if `true`, throws on invalid initData instead of returning `false` (default `false`) */
   throwError?: boolean
-  /** maximum age of `auth_date` in seconds. when set, older initData (or one without a valid `auth_date`) is invalid */
+  /**
+   * maximum age of `auth_date` in seconds. when set, older initData (or one without a valid `auth_date`)
+   * is invalid. a future `auth_date` is accepted. throws a `RangeError` for negative or non-finite values
+   */
   expiresIn?: number
 }
 
@@ -115,13 +118,17 @@ export class WebApp {
     }
 
     if (params.expiresIn !== undefined) {
+      if (!Number.isFinite(params.expiresIn) || params.expiresIn < 0) {
+        throw new RangeError('WebApp.validate: `expiresIn` must be a non-negative finite number')
+      }
+
       const authDate = data.auth_date
 
       if (authDate === undefined || !/^\d+$/.test(authDate)) {
         return invalid('initData has no valid `auth_date` field', throwError)
       }
 
-      if (Date.now() / 1000 - Number(authDate) > params.expiresIn) {
+      if (!(Date.now() / 1000 - Number(authDate) <= params.expiresIn)) {
         return invalid('initData has expired', throwError)
       }
     }

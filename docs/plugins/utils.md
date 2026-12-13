@@ -122,7 +122,7 @@ returns the native `Buffer` on Node, or the portable `buffer` implementation whe
 | `key` | `Uint8Array` | pre-derived HMAC key, including native or portable Buffer. mutually exclusive with `token` |
 | `token` | `string` | bot token; derives the key on each call. use `key` on hot paths |
 | `throwError` | `boolean` | default `false` — when `true`, throws on mismatch instead of returning `false` |
-| `expiresIn` | `number` | maximum age of `auth_date` in seconds. when set, older initData (or one without a numeric `auth_date`) is invalid. **recommended** — without it a captured initData validates forever |
+| `expiresIn` | `number` | maximum age of `auth_date` in seconds. when set, older initData (or one without a numeric `auth_date`) is invalid. a future `auth_date` is accepted; negative or non-finite values throw a `RangeError`. **recommended** — without it a captured initData validates forever |
 
 returns `true` when the hash matches. always throws when `initData` is missing its `hash` field — that's malformed input, not a hash mismatch. initData that repeats a field name is invalid: the signature covers only one value of a duplicated key, so readers taking the first value would see unsigned data
 

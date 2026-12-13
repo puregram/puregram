@@ -26,6 +26,7 @@ const RESERVED: Record<string, true> = {
   boost: true
 }
 
+const ATTACH_EXCLUDED = new Set(['share', 'addstickers', 'addemoji', 'joinchat', 'c'])
 const USERNAME_RE = /^[A-Za-z][A-Za-z0-9_]{4,31}$/
 const NUMERIC_RE = /^[0-9]+$/
 
@@ -113,7 +114,8 @@ function parseQuery (query: string) {
  *
  * private `c/<id>/<msg>` links resolve the bare channel id to its bot api `-100…` form so it lines up with
  * `chat.id` on updates. note: `t.me/+<hash>` is read as a chat invite — a `+<phone>` profile link would be
- * misread as an invite. `admin`/`choose` values are returned verbatim from the link.
+ * misread as an invite, except `t.me/+<phone>?attach=<bot>`, which is read as an attach link.
+ * `admin`/`choose` values are returned verbatim from the link.
  *
  * @example
  * ```ts
@@ -172,7 +174,7 @@ export function parseDeepLink (input: string): ParsedDeepLink | undefined {
     return { type: 'share', url: shareUrl, ...(text !== undefined && { text }) }
   }
 
-  if (segments.length === 1 && query.has('attach')) {
+  if (segments.length === 1 && query.has('attach') && !ATTACH_EXCLUDED.has(first)) {
     const bot = nonEmpty(query.get('attach'))
     const phone = /^\+(\d+)$/.exec(first)?.[1]
     const chat: DeepLinkAttachChat | undefined = phone !== undefined

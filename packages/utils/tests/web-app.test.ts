@@ -196,6 +196,24 @@ describe('WebApp.validate', () => {
     expect(WebApp.validate({ initData: badDate, token: TEST_TOKEN, expiresIn: 3600 })).toBe(false)
     expect(() => WebApp.validate({ initData: stale, token: TEST_TOKEN, expiresIn: 3600, throwError: true })).toThrow('expired')
   })
+
+  it('rejects invalid expiresIn values', () => {
+    const initData = signInitData(TEST_TOKEN, fields)
+
+    for (const expiresIn of [Number.NaN, -1, Infinity]) {
+      expect(() => WebApp.validate({ initData, token: TEST_TOKEN, expiresIn })).toThrow(RangeError)
+    }
+  })
+
+  it('rejects duplicated fields alongside expiresIn and a duplicated hash', () => {
+    const now = Math.floor(Date.now() / 1000)
+    const initData = signInitData(TEST_TOKEN, { ...fields, auth_date: String(now) })
+    const hash = /hash=[a-f0-9]+/.exec(initData)![0]
+
+    expect(WebApp.validate({ initData: `auth_date=1&${initData}`, token: TEST_TOKEN, expiresIn: 3600 })).toBe(false)
+    expect(WebApp.validate({ initData: `${initData}&${hash}`, token: TEST_TOKEN })).toBe(false)
+    expect(WebApp.validate({ initData: `${hash}&${initData}`, token: TEST_TOKEN })).toBe(false)
+  })
 })
 
 describe('WebApp portable runtime', () => {
