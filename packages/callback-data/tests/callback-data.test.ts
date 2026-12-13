@@ -141,6 +141,19 @@ describe('pack / unpack', () => {
     }
   })
 
+  it('keeps NUL and control units intact through the json query encoding the transport uses', () => {
+    const cd = defineCallbackData('nul').number('n').boolean('b').string('s')
+    const button = cd.button({ text: 't', n: 0, b: false, s: '' })
+    const query = new URLSearchParams({ reply_markup: JSON.stringify({ inline_keyboard: [[button]] }) }).toString()
+    const received = JSON.parse(new URLSearchParams(query).get('reply_markup') ?? '') as { inline_keyboard: { callback_data: string }[][] }
+    const data = received.inline_keyboard[0]?.[0]?.callback_data ?? ''
+
+    expect(button.callback_data).toContain('\u0000')
+    expect(query).not.toContain('%00')
+    expect(data).toBe(button.callback_data)
+    expect(cd.unpack(data)).toEqual({ n: 0, b: false, s: '' })
+  })
+
   it('produces ascii-only wire bytes for primitives (no slug-byte expansion under utf-8)', () => {
     const cd = defineCallbackData('x').number('n').boolean('b')
     const packed = cd.pack({ n: 1234567890, b: true })
