@@ -131,6 +131,8 @@ Action.validate(data)
 
 `unpack` returns `null` on any malformed input — wrong slug, truncated body, invalid literal index. it never throws
 
+the payload is encoded, not signed or encrypted. treat unpacked values as user input: a button press only tells you what the button carried, so re-check permissions in the handler instead of trusting the payload
+
 `pack` throws on:
 - missing required field with no default → `CallbackDataInvalid`
 - wrong type (e.g. `'true'` for a boolean) → `CallbackDataInvalid`
