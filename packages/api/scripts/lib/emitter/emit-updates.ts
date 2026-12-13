@@ -1679,6 +1679,8 @@ function emitThreadCompanion (
     members.push(emitShortcutMethod(sc, widenedArgs))
   }
 
+  members.push(emitInspectMethod(ts.factory.createStringLiteral(companionName)))
+
   return jsDoc(
     `thread-scoped shortcuts for \`${payloadType}\` — every call auto-fills \`message_thread_id\`. returned by \`update.thread\``,
     ts.factory.createClassDeclaration(

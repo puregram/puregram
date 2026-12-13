@@ -97,3 +97,35 @@ describe('makeInspect runtime output', () => {
     expect(out).not.toMatch(/_chat:/)
   })
 })
+
+describe('inspect never leaks the client', () => {
+  const SECRET = 'SECRET-TOKEN-VALUE'
+  const tg = { token: SECRET, api: {} } as never
+  const inspectSymbol = Symbol.for('nodejs.util.inspect.custom')
+
+  it('hides tg behind thread shortcuts of a forum-topic message', () => {
+    const update = new MessageUpdate({
+      message_id: 1,
+      date: 0,
+      chat: { id: -100, type: 'supergroup', title: 't' },
+      message_thread_id: 7,
+      text: 'hi'
+    } as never, tg)
+
+    expect(update.thread).toBeDefined()
+    expect(inspect(update, { depth: 6 })).not.toContain(SECRET)
+    expect(inspect(update.thread, { depth: 6 })).not.toContain(SECRET)
+  })
+
+  it('gives every exported update class a custom inspect', async () => {
+    const updates = await import('../src/generated/updates') as Record<string, unknown>
+
+    for (const [name, value] of Object.entries(updates)) {
+      if (typeof value !== 'function' || !/^[A-Z]/.test(name)) {
+        continue
+      }
+
+      expect(inspectSymbol in (value as { prototype: object }).prototype, name).toBe(true)
+    }
+  })
+})

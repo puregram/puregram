@@ -200,7 +200,7 @@ export function analyzeThreadShortcuts (schema: Schema, kinds: UpdateKindSpec[] 
         continue
       }
 
-      const bound = augmentBusiness(raw, kind, schema)
+      const bound = augmentEphemeral(augmentBusiness(raw, kind, schema), kind, schema)
 
       result.byKind[kind.kindName]!.push(bound)
 

@@ -270,3 +270,29 @@ describe('callback-only ephemeral parameters', () => {
     expect(callbackEphemeralParams('q', { ephemeral: false })).toEqual({ ephemeral: undefined })
   })
 })
+
+describe('thread shortcuts and ephemeral messages', () => {
+  it('answers an ephemeral command in a forum topic ephemerally', async () => {
+    const { tg, calls } = recordingTg()
+    const update = new MessageUpdate({ ...EPHEMERAL_RAW, message_thread_id: 9 } as never, tg)
+
+    await update.thread!.reply('whisper')
+
+    expect(calls[0]!.method).toBe('sendMessage')
+    expect(calls[0]!.params).toMatchObject({
+      message_thread_id: 9,
+      ephemeral_message_parameters: { receiver_user_id: 5 },
+      reply_parameters: { ephemeral_message_id: 77 }
+    })
+  })
+
+  it('lets ephemeral: false opt out inside a thread', async () => {
+    const { tg, calls } = recordingTg()
+    const update = new MessageUpdate({ ...EPHEMERAL_RAW, message_thread_id: 9 } as never, tg)
+
+    await update.thread!.send('public', { ephemeral: false })
+
+    expect(calls[0]!.params).not.toHaveProperty('ephemeral_message_parameters')
+    expect(calls[0]!.params.ephemeral).toBeUndefined()
+  })
+})

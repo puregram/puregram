@@ -147,7 +147,7 @@ export class MessageThreadShortcuts {
         });
     }
     /**
-     * shortcut for `tg.api.sendAnimation`
+     * shortcut for `tg.api.sendAnimation` — replying to an ephemeral message auto-fills `ephemeral_message_parameters.receiver_user_id` + `reply_parameters.ephemeral_message_id` (ephemeral responses only reach the receiver)
      */
     sendAnimation(animation: TelegramInputFile | string, params: {
         direct_messages_topic_id?: number;
@@ -170,17 +170,19 @@ export class MessageThreadShortcuts {
         reply_markup?: (TelegramInlineKeyboardMarkup | TelegramReplyKeyboardMarkup | TelegramReplyKeyboardRemove | TelegramForceReply) | {
             toJSON: () => TelegramInlineKeyboardMarkup | TelegramReplyKeyboardMarkup | TelegramReplyKeyboardRemove | TelegramForceReply;
         };
+        ephemeral?: boolean;
     } = {}) {
         return this.tg.api.sendAnimation({
             chat_id: this.raw.chat.id,
             message_thread_id: this.raw.message_thread_id as NonNullable<typeof this.raw.message_thread_id>,
             ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
             animation: animation,
-            ...params
+            ...params,
+            ...ephemeralSendParams(this.raw, params)
         }).then(result => wrapMessageResult(result, this.tg));
     }
     /**
-     * reply shortcut for `tg.api.sendAnimation` — sets `reply_parameters` to this message
+     * reply shortcut for `tg.api.sendAnimation` — sets `reply_parameters` to this message — replying to an ephemeral message auto-fills `ephemeral_message_parameters.receiver_user_id` + `reply_parameters.ephemeral_message_id` (ephemeral responses only reach the receiver)
      */
     replyWithAnimation(animation: TelegramInputFile | string, params: {
         direct_messages_topic_id?: number;
@@ -203,6 +205,7 @@ export class MessageThreadShortcuts {
         reply_markup?: (TelegramInlineKeyboardMarkup | TelegramReplyKeyboardMarkup | TelegramReplyKeyboardRemove | TelegramForceReply) | {
             toJSON: () => TelegramInlineKeyboardMarkup | TelegramReplyKeyboardMarkup | TelegramReplyKeyboardRemove | TelegramForceReply;
         };
+        ephemeral?: boolean;
     } = {}) {
         return this.tg.api.sendAnimation({
             chat_id: this.raw.chat.id,
@@ -210,11 +213,12 @@ export class MessageThreadShortcuts {
             ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
             animation: animation,
             ...params,
-            reply_parameters: { message_id: this.raw.message_id, ...params.reply_parameters }
+            reply_parameters: { message_id: this.raw.message_id, ...params.reply_parameters },
+            ...ephemeralSendParams(this.raw, params)
         }).then(result => wrapMessageResult(result, this.tg));
     }
     /**
-     * shortcut for `tg.api.sendAudio`
+     * shortcut for `tg.api.sendAudio` — replying to an ephemeral message auto-fills `ephemeral_message_parameters.receiver_user_id` + `reply_parameters.ephemeral_message_id` (ephemeral responses only reach the receiver)
      */
     sendAudio(audio: TelegramInputFile | string, params: {
         direct_messages_topic_id?: number;
@@ -235,17 +239,19 @@ export class MessageThreadShortcuts {
         reply_markup?: (TelegramInlineKeyboardMarkup | TelegramReplyKeyboardMarkup | TelegramReplyKeyboardRemove | TelegramForceReply) | {
             toJSON: () => TelegramInlineKeyboardMarkup | TelegramReplyKeyboardMarkup | TelegramReplyKeyboardRemove | TelegramForceReply;
         };
+        ephemeral?: boolean;
     } = {}) {
         return this.tg.api.sendAudio({
             chat_id: this.raw.chat.id,
             message_thread_id: this.raw.message_thread_id as NonNullable<typeof this.raw.message_thread_id>,
             ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
             audio: audio,
-            ...params
+            ...params,
+            ...ephemeralSendParams(this.raw, params)
         }).then(result => wrapMessageResult(result, this.tg));
     }
     /**
-     * reply shortcut for `tg.api.sendAudio` — sets `reply_parameters` to this message
+     * reply shortcut for `tg.api.sendAudio` — sets `reply_parameters` to this message — replying to an ephemeral message auto-fills `ephemeral_message_parameters.receiver_user_id` + `reply_parameters.ephemeral_message_id` (ephemeral responses only reach the receiver)
      */
     replyWithAudio(audio: TelegramInputFile | string, params: {
         direct_messages_topic_id?: number;
@@ -266,6 +272,7 @@ export class MessageThreadShortcuts {
         reply_markup?: (TelegramInlineKeyboardMarkup | TelegramReplyKeyboardMarkup | TelegramReplyKeyboardRemove | TelegramForceReply) | {
             toJSON: () => TelegramInlineKeyboardMarkup | TelegramReplyKeyboardMarkup | TelegramReplyKeyboardRemove | TelegramForceReply;
         };
+        ephemeral?: boolean;
     } = {}) {
         return this.tg.api.sendAudio({
             chat_id: this.raw.chat.id,
@@ -273,7 +280,8 @@ export class MessageThreadShortcuts {
             ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
             audio: audio,
             ...params,
-            reply_parameters: { message_id: this.raw.message_id, ...params.reply_parameters }
+            reply_parameters: { message_id: this.raw.message_id, ...params.reply_parameters },
+            ...ephemeralSendParams(this.raw, params)
         }).then(result => wrapMessageResult(result, this.tg));
     }
     /**
@@ -289,7 +297,7 @@ export class MessageThreadShortcuts {
         });
     }
     /**
-     * shortcut for `tg.api.sendContact`
+     * shortcut for `tg.api.sendContact` — replying to an ephemeral message auto-fills `ephemeral_message_parameters.receiver_user_id` + `reply_parameters.ephemeral_message_id` (ephemeral responses only reach the receiver)
      */
     sendContact(phoneNumber: string, firstName: string, params: {
         direct_messages_topic_id?: number;
@@ -305,6 +313,7 @@ export class MessageThreadShortcuts {
         reply_markup?: (TelegramInlineKeyboardMarkup | TelegramReplyKeyboardMarkup | TelegramReplyKeyboardRemove | TelegramForceReply) | {
             toJSON: () => TelegramInlineKeyboardMarkup | TelegramReplyKeyboardMarkup | TelegramReplyKeyboardRemove | TelegramForceReply;
         };
+        ephemeral?: boolean;
     } = {}) {
         return this.tg.api.sendContact({
             chat_id: this.raw.chat.id,
@@ -312,11 +321,12 @@ export class MessageThreadShortcuts {
             ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
             phone_number: phoneNumber,
             first_name: firstName,
-            ...params
+            ...params,
+            ...ephemeralSendParams(this.raw, params)
         }).then(result => wrapMessageResult(result, this.tg));
     }
     /**
-     * reply shortcut for `tg.api.sendContact` — sets `reply_parameters` to this message
+     * reply shortcut for `tg.api.sendContact` — sets `reply_parameters` to this message — replying to an ephemeral message auto-fills `ephemeral_message_parameters.receiver_user_id` + `reply_parameters.ephemeral_message_id` (ephemeral responses only reach the receiver)
      */
     replyWithContact(phoneNumber: string, firstName: string, params: {
         direct_messages_topic_id?: number;
@@ -332,6 +342,7 @@ export class MessageThreadShortcuts {
         reply_markup?: (TelegramInlineKeyboardMarkup | TelegramReplyKeyboardMarkup | TelegramReplyKeyboardRemove | TelegramForceReply) | {
             toJSON: () => TelegramInlineKeyboardMarkup | TelegramReplyKeyboardMarkup | TelegramReplyKeyboardRemove | TelegramForceReply;
         };
+        ephemeral?: boolean;
     } = {}) {
         return this.tg.api.sendContact({
             chat_id: this.raw.chat.id,
@@ -340,7 +351,8 @@ export class MessageThreadShortcuts {
             phone_number: phoneNumber,
             first_name: firstName,
             ...params,
-            reply_parameters: { message_id: this.raw.message_id, ...params.reply_parameters }
+            reply_parameters: { message_id: this.raw.message_id, ...params.reply_parameters },
+            ...ephemeralSendParams(this.raw, params)
         }).then(result => wrapMessageResult(result, this.tg));
     }
     /**
@@ -391,7 +403,7 @@ export class MessageThreadShortcuts {
         }).then(result => wrapMessageResult(result, this.tg));
     }
     /**
-     * shortcut for `tg.api.sendDocument`
+     * shortcut for `tg.api.sendDocument` — replying to an ephemeral message auto-fills `ephemeral_message_parameters.receiver_user_id` + `reply_parameters.ephemeral_message_id` (ephemeral responses only reach the receiver)
      */
     sendDocument(document: TelegramInputFile | string, params: {
         direct_messages_topic_id?: number;
@@ -410,17 +422,19 @@ export class MessageThreadShortcuts {
         reply_markup?: (TelegramInlineKeyboardMarkup | TelegramReplyKeyboardMarkup | TelegramReplyKeyboardRemove | TelegramForceReply) | {
             toJSON: () => TelegramInlineKeyboardMarkup | TelegramReplyKeyboardMarkup | TelegramReplyKeyboardRemove | TelegramForceReply;
         };
+        ephemeral?: boolean;
     } = {}) {
         return this.tg.api.sendDocument({
             chat_id: this.raw.chat.id,
             message_thread_id: this.raw.message_thread_id as NonNullable<typeof this.raw.message_thread_id>,
             ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
             document: document,
-            ...params
+            ...params,
+            ...ephemeralSendParams(this.raw, params)
         }).then(result => wrapMessageResult(result, this.tg));
     }
     /**
-     * reply shortcut for `tg.api.sendDocument` — sets `reply_parameters` to this message
+     * reply shortcut for `tg.api.sendDocument` — sets `reply_parameters` to this message — replying to an ephemeral message auto-fills `ephemeral_message_parameters.receiver_user_id` + `reply_parameters.ephemeral_message_id` (ephemeral responses only reach the receiver)
      */
     replyWithDocument(document: TelegramInputFile | string, params: {
         direct_messages_topic_id?: number;
@@ -439,6 +453,7 @@ export class MessageThreadShortcuts {
         reply_markup?: (TelegramInlineKeyboardMarkup | TelegramReplyKeyboardMarkup | TelegramReplyKeyboardRemove | TelegramForceReply) | {
             toJSON: () => TelegramInlineKeyboardMarkup | TelegramReplyKeyboardMarkup | TelegramReplyKeyboardRemove | TelegramForceReply;
         };
+        ephemeral?: boolean;
     } = {}) {
         return this.tg.api.sendDocument({
             chat_id: this.raw.chat.id,
@@ -446,7 +461,8 @@ export class MessageThreadShortcuts {
             ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
             document: document,
             ...params,
-            reply_parameters: { message_id: this.raw.message_id, ...params.reply_parameters }
+            reply_parameters: { message_id: this.raw.message_id, ...params.reply_parameters },
+            ...ephemeralSendParams(this.raw, params)
         }).then(result => wrapMessageResult(result, this.tg));
     }
     /**
@@ -578,7 +594,7 @@ export class MessageThreadShortcuts {
         }).then(result => wrapMessageResult(result, this.tg));
     }
     /**
-     * shortcut for `tg.api.sendLivePhoto`
+     * shortcut for `tg.api.sendLivePhoto` — replying to an ephemeral message auto-fills `ephemeral_message_parameters.receiver_user_id` + `reply_parameters.ephemeral_message_id` (ephemeral responses only reach the receiver)
      */
     sendLivePhoto(livePhoto: TelegramInputFile | string, photo: TelegramInputFile | string, params: {
         direct_messages_topic_id?: number;
@@ -597,6 +613,7 @@ export class MessageThreadShortcuts {
         reply_markup?: (TelegramInlineKeyboardMarkup | TelegramReplyKeyboardMarkup | TelegramReplyKeyboardRemove | TelegramForceReply) | {
             toJSON: () => TelegramInlineKeyboardMarkup | TelegramReplyKeyboardMarkup | TelegramReplyKeyboardRemove | TelegramForceReply;
         };
+        ephemeral?: boolean;
     } = {}) {
         return this.tg.api.sendLivePhoto({
             chat_id: this.raw.chat.id,
@@ -604,11 +621,12 @@ export class MessageThreadShortcuts {
             ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
             live_photo: livePhoto,
             photo: photo,
-            ...params
+            ...params,
+            ...ephemeralSendParams(this.raw, params)
         }).then(result => wrapMessageResult(result, this.tg));
     }
     /**
-     * reply shortcut for `tg.api.sendLivePhoto` — sets `reply_parameters` to this message
+     * reply shortcut for `tg.api.sendLivePhoto` — sets `reply_parameters` to this message — replying to an ephemeral message auto-fills `ephemeral_message_parameters.receiver_user_id` + `reply_parameters.ephemeral_message_id` (ephemeral responses only reach the receiver)
      */
     replyWithLivePhoto(livePhoto: TelegramInputFile | string, photo: TelegramInputFile | string, params: {
         direct_messages_topic_id?: number;
@@ -627,6 +645,7 @@ export class MessageThreadShortcuts {
         reply_markup?: (TelegramInlineKeyboardMarkup | TelegramReplyKeyboardMarkup | TelegramReplyKeyboardRemove | TelegramForceReply) | {
             toJSON: () => TelegramInlineKeyboardMarkup | TelegramReplyKeyboardMarkup | TelegramReplyKeyboardRemove | TelegramForceReply;
         };
+        ephemeral?: boolean;
     } = {}) {
         return this.tg.api.sendLivePhoto({
             chat_id: this.raw.chat.id,
@@ -635,11 +654,12 @@ export class MessageThreadShortcuts {
             live_photo: livePhoto,
             photo: photo,
             ...params,
-            reply_parameters: { message_id: this.raw.message_id, ...params.reply_parameters }
+            reply_parameters: { message_id: this.raw.message_id, ...params.reply_parameters },
+            ...ephemeralSendParams(this.raw, params)
         }).then(result => wrapMessageResult(result, this.tg));
     }
     /**
-     * shortcut for `tg.api.sendLocation`
+     * shortcut for `tg.api.sendLocation` — replying to an ephemeral message auto-fills `ephemeral_message_parameters.receiver_user_id` + `reply_parameters.ephemeral_message_id` (ephemeral responses only reach the receiver)
      */
     sendLocation(latitude: number, longitude: number, params: {
         direct_messages_topic_id?: number;
@@ -657,6 +677,7 @@ export class MessageThreadShortcuts {
         reply_markup?: (TelegramInlineKeyboardMarkup | TelegramReplyKeyboardMarkup | TelegramReplyKeyboardRemove | TelegramForceReply) | {
             toJSON: () => TelegramInlineKeyboardMarkup | TelegramReplyKeyboardMarkup | TelegramReplyKeyboardRemove | TelegramForceReply;
         };
+        ephemeral?: boolean;
     } = {}) {
         return this.tg.api.sendLocation({
             chat_id: this.raw.chat.id,
@@ -664,11 +685,12 @@ export class MessageThreadShortcuts {
             ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
             latitude: latitude,
             longitude: longitude,
-            ...params
+            ...params,
+            ...ephemeralSendParams(this.raw, params)
         }).then(result => wrapMessageResult(result, this.tg));
     }
     /**
-     * reply shortcut for `tg.api.sendLocation` — sets `reply_parameters` to this message
+     * reply shortcut for `tg.api.sendLocation` — sets `reply_parameters` to this message — replying to an ephemeral message auto-fills `ephemeral_message_parameters.receiver_user_id` + `reply_parameters.ephemeral_message_id` (ephemeral responses only reach the receiver)
      */
     replyWithLocation(latitude: number, longitude: number, params: {
         direct_messages_topic_id?: number;
@@ -686,6 +708,7 @@ export class MessageThreadShortcuts {
         reply_markup?: (TelegramInlineKeyboardMarkup | TelegramReplyKeyboardMarkup | TelegramReplyKeyboardRemove | TelegramForceReply) | {
             toJSON: () => TelegramInlineKeyboardMarkup | TelegramReplyKeyboardMarkup | TelegramReplyKeyboardRemove | TelegramForceReply;
         };
+        ephemeral?: boolean;
     } = {}) {
         return this.tg.api.sendLocation({
             chat_id: this.raw.chat.id,
@@ -694,7 +717,8 @@ export class MessageThreadShortcuts {
             latitude: latitude,
             longitude: longitude,
             ...params,
-            reply_parameters: { message_id: this.raw.message_id, ...params.reply_parameters }
+            reply_parameters: { message_id: this.raw.message_id, ...params.reply_parameters },
+            ...ephemeralSendParams(this.raw, params)
         }).then(result => wrapMessageResult(result, this.tg));
     }
     /**
@@ -737,7 +761,7 @@ export class MessageThreadShortcuts {
         }).then(result => wrapMessageResult(result, this.tg));
     }
     /**
-     * shortcut for `tg.api.sendMessage`
+     * shortcut for `tg.api.sendMessage` — replying to an ephemeral message auto-fills `ephemeral_message_parameters.receiver_user_id` + `reply_parameters.ephemeral_message_id` (ephemeral responses only reach the receiver)
      */
     send(text: string | Formattable, params: {
         direct_messages_topic_id?: number;
@@ -754,17 +778,19 @@ export class MessageThreadShortcuts {
         reply_markup?: (TelegramInlineKeyboardMarkup | TelegramReplyKeyboardMarkup | TelegramReplyKeyboardRemove | TelegramForceReply) | {
             toJSON: () => TelegramInlineKeyboardMarkup | TelegramReplyKeyboardMarkup | TelegramReplyKeyboardRemove | TelegramForceReply;
         };
+        ephemeral?: boolean;
     } = {}) {
         return this.tg.api.sendMessage({
             chat_id: this.raw.chat.id,
             message_thread_id: this.raw.message_thread_id as NonNullable<typeof this.raw.message_thread_id>,
             ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
             text: text,
-            ...params
+            ...params,
+            ...ephemeralSendParams(this.raw, params)
         }).then(result => wrapMessageResult(result, this.tg));
     }
     /**
-     * reply shortcut for `tg.api.sendMessage` — sets `reply_parameters` to this message
+     * reply shortcut for `tg.api.sendMessage` — sets `reply_parameters` to this message — replying to an ephemeral message auto-fills `ephemeral_message_parameters.receiver_user_id` + `reply_parameters.ephemeral_message_id` (ephemeral responses only reach the receiver)
      */
     reply(text: string | Formattable, params: {
         direct_messages_topic_id?: number;
@@ -781,6 +807,7 @@ export class MessageThreadShortcuts {
         reply_markup?: (TelegramInlineKeyboardMarkup | TelegramReplyKeyboardMarkup | TelegramReplyKeyboardRemove | TelegramForceReply) | {
             toJSON: () => TelegramInlineKeyboardMarkup | TelegramReplyKeyboardMarkup | TelegramReplyKeyboardRemove | TelegramForceReply;
         };
+        ephemeral?: boolean;
     } = {}) {
         return this.tg.api.sendMessage({
             chat_id: this.raw.chat.id,
@@ -788,7 +815,8 @@ export class MessageThreadShortcuts {
             ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
             text: text,
             ...params,
-            reply_parameters: { message_id: this.raw.message_id, ...params.reply_parameters }
+            reply_parameters: { message_id: this.raw.message_id, ...params.reply_parameters },
+            ...ephemeralSendParams(this.raw, params)
         }).then(result => wrapMessageResult(result, this.tg));
     }
     /**
@@ -866,7 +894,7 @@ export class MessageThreadShortcuts {
         }).then(result => wrapMessageResult(result, this.tg));
     }
     /**
-     * shortcut for `tg.api.sendPhoto`
+     * shortcut for `tg.api.sendPhoto` — replying to an ephemeral message auto-fills `ephemeral_message_parameters.receiver_user_id` + `reply_parameters.ephemeral_message_id` (ephemeral responses only reach the receiver)
      */
     sendPhoto(photo: TelegramInputFile | string, params: {
         direct_messages_topic_id?: number;
@@ -885,17 +913,19 @@ export class MessageThreadShortcuts {
         reply_markup?: (TelegramInlineKeyboardMarkup | TelegramReplyKeyboardMarkup | TelegramReplyKeyboardRemove | TelegramForceReply) | {
             toJSON: () => TelegramInlineKeyboardMarkup | TelegramReplyKeyboardMarkup | TelegramReplyKeyboardRemove | TelegramForceReply;
         };
+        ephemeral?: boolean;
     } = {}) {
         return this.tg.api.sendPhoto({
             chat_id: this.raw.chat.id,
             message_thread_id: this.raw.message_thread_id as NonNullable<typeof this.raw.message_thread_id>,
             ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
             photo: photo,
-            ...params
+            ...params,
+            ...ephemeralSendParams(this.raw, params)
         }).then(result => wrapMessageResult(result, this.tg));
     }
     /**
-     * reply shortcut for `tg.api.sendPhoto` — sets `reply_parameters` to this message
+     * reply shortcut for `tg.api.sendPhoto` — sets `reply_parameters` to this message — replying to an ephemeral message auto-fills `ephemeral_message_parameters.receiver_user_id` + `reply_parameters.ephemeral_message_id` (ephemeral responses only reach the receiver)
      */
     replyWithPhoto(photo: TelegramInputFile | string, params: {
         direct_messages_topic_id?: number;
@@ -914,6 +944,7 @@ export class MessageThreadShortcuts {
         reply_markup?: (TelegramInlineKeyboardMarkup | TelegramReplyKeyboardMarkup | TelegramReplyKeyboardRemove | TelegramForceReply) | {
             toJSON: () => TelegramInlineKeyboardMarkup | TelegramReplyKeyboardMarkup | TelegramReplyKeyboardRemove | TelegramForceReply;
         };
+        ephemeral?: boolean;
     } = {}) {
         return this.tg.api.sendPhoto({
             chat_id: this.raw.chat.id,
@@ -921,7 +952,8 @@ export class MessageThreadShortcuts {
             ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
             photo: photo,
             ...params,
-            reply_parameters: { message_id: this.raw.message_id, ...params.reply_parameters }
+            reply_parameters: { message_id: this.raw.message_id, ...params.reply_parameters },
+            ...ephemeralSendParams(this.raw, params)
         }).then(result => wrapMessageResult(result, this.tg));
     }
     /**
@@ -1016,7 +1048,7 @@ export class MessageThreadShortcuts {
         }).then(result => wrapMessageResult(result, this.tg));
     }
     /**
-     * shortcut for `tg.api.sendRichMessage`
+     * shortcut for `tg.api.sendRichMessage` — replying to an ephemeral message auto-fills `ephemeral_message_parameters.receiver_user_id` + `reply_parameters.ephemeral_message_id` (ephemeral responses only reach the receiver)
      */
     sendRichMessage(richMessage: TelegramInputRichMessage | RichLike, params: {
         direct_messages_topic_id?: number;
@@ -1030,17 +1062,19 @@ export class MessageThreadShortcuts {
         reply_markup?: (TelegramInlineKeyboardMarkup | TelegramReplyKeyboardMarkup | TelegramReplyKeyboardRemove | TelegramForceReply) | {
             toJSON: () => TelegramInlineKeyboardMarkup | TelegramReplyKeyboardMarkup | TelegramReplyKeyboardRemove | TelegramForceReply;
         };
+        ephemeral?: boolean;
     } = {}) {
         return this.tg.api.sendRichMessage({
             chat_id: this.raw.chat.id,
             message_thread_id: this.raw.message_thread_id as NonNullable<typeof this.raw.message_thread_id>,
             ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
             rich_message: richMessage,
-            ...params
+            ...params,
+            ...ephemeralSendParams(this.raw, params)
         }).then(result => wrapMessageResult(result, this.tg));
     }
     /**
-     * reply shortcut for `tg.api.sendRichMessage` — sets `reply_parameters` to this message
+     * reply shortcut for `tg.api.sendRichMessage` — sets `reply_parameters` to this message — replying to an ephemeral message auto-fills `ephemeral_message_parameters.receiver_user_id` + `reply_parameters.ephemeral_message_id` (ephemeral responses only reach the receiver)
      */
     replyWithRichMessage(richMessage: TelegramInputRichMessage | RichLike, params: {
         direct_messages_topic_id?: number;
@@ -1054,6 +1088,7 @@ export class MessageThreadShortcuts {
         reply_markup?: (TelegramInlineKeyboardMarkup | TelegramReplyKeyboardMarkup | TelegramReplyKeyboardRemove | TelegramForceReply) | {
             toJSON: () => TelegramInlineKeyboardMarkup | TelegramReplyKeyboardMarkup | TelegramReplyKeyboardRemove | TelegramForceReply;
         };
+        ephemeral?: boolean;
     } = {}) {
         return this.tg.api.sendRichMessage({
             chat_id: this.raw.chat.id,
@@ -1061,7 +1096,8 @@ export class MessageThreadShortcuts {
             ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
             rich_message: richMessage,
             ...params,
-            reply_parameters: { message_id: this.raw.message_id, ...params.reply_parameters }
+            reply_parameters: { message_id: this.raw.message_id, ...params.reply_parameters },
+            ...ephemeralSendParams(this.raw, params)
         }).then(result => wrapMessageResult(result, this.tg));
     }
     /**
@@ -1131,7 +1167,7 @@ export class MessageThreadShortcuts {
         }).then(result => wrapMessageResult(result, this.tg));
     }
     /**
-     * shortcut for `tg.api.sendSticker`
+     * shortcut for `tg.api.sendSticker` — replying to an ephemeral message auto-fills `ephemeral_message_parameters.receiver_user_id` + `reply_parameters.ephemeral_message_id` (ephemeral responses only reach the receiver)
      */
     sendSticker(sticker: TelegramInputFile | string, params: {
         direct_messages_topic_id?: number;
@@ -1146,17 +1182,19 @@ export class MessageThreadShortcuts {
         reply_markup?: (TelegramInlineKeyboardMarkup | TelegramReplyKeyboardMarkup | TelegramReplyKeyboardRemove | TelegramForceReply) | {
             toJSON: () => TelegramInlineKeyboardMarkup | TelegramReplyKeyboardMarkup | TelegramReplyKeyboardRemove | TelegramForceReply;
         };
+        ephemeral?: boolean;
     } = {}) {
         return this.tg.api.sendSticker({
             chat_id: this.raw.chat.id,
             message_thread_id: this.raw.message_thread_id as NonNullable<typeof this.raw.message_thread_id>,
             ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
             sticker: sticker,
-            ...params
+            ...params,
+            ...ephemeralSendParams(this.raw, params)
         }).then(result => wrapMessageResult(result, this.tg));
     }
     /**
-     * reply shortcut for `tg.api.sendSticker` — sets `reply_parameters` to this message
+     * reply shortcut for `tg.api.sendSticker` — sets `reply_parameters` to this message — replying to an ephemeral message auto-fills `ephemeral_message_parameters.receiver_user_id` + `reply_parameters.ephemeral_message_id` (ephemeral responses only reach the receiver)
      */
     replyWithSticker(sticker: TelegramInputFile | string, params: {
         direct_messages_topic_id?: number;
@@ -1171,6 +1209,7 @@ export class MessageThreadShortcuts {
         reply_markup?: (TelegramInlineKeyboardMarkup | TelegramReplyKeyboardMarkup | TelegramReplyKeyboardRemove | TelegramForceReply) | {
             toJSON: () => TelegramInlineKeyboardMarkup | TelegramReplyKeyboardMarkup | TelegramReplyKeyboardRemove | TelegramForceReply;
         };
+        ephemeral?: boolean;
     } = {}) {
         return this.tg.api.sendSticker({
             chat_id: this.raw.chat.id,
@@ -1178,11 +1217,12 @@ export class MessageThreadShortcuts {
             ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
             sticker: sticker,
             ...params,
-            reply_parameters: { message_id: this.raw.message_id, ...params.reply_parameters }
+            reply_parameters: { message_id: this.raw.message_id, ...params.reply_parameters },
+            ...ephemeralSendParams(this.raw, params)
         }).then(result => wrapMessageResult(result, this.tg));
     }
     /**
-     * shortcut for `tg.api.sendVenue`
+     * shortcut for `tg.api.sendVenue` — replying to an ephemeral message auto-fills `ephemeral_message_parameters.receiver_user_id` + `reply_parameters.ephemeral_message_id` (ephemeral responses only reach the receiver)
      */
     sendVenue(latitude: number, longitude: number, title: string, address: string, params: {
         direct_messages_topic_id?: number;
@@ -1200,6 +1240,7 @@ export class MessageThreadShortcuts {
         reply_markup?: (TelegramInlineKeyboardMarkup | TelegramReplyKeyboardMarkup | TelegramReplyKeyboardRemove | TelegramForceReply) | {
             toJSON: () => TelegramInlineKeyboardMarkup | TelegramReplyKeyboardMarkup | TelegramReplyKeyboardRemove | TelegramForceReply;
         };
+        ephemeral?: boolean;
     } = {}) {
         return this.tg.api.sendVenue({
             chat_id: this.raw.chat.id,
@@ -1209,11 +1250,12 @@ export class MessageThreadShortcuts {
             longitude: longitude,
             title: title,
             address: address,
-            ...params
+            ...params,
+            ...ephemeralSendParams(this.raw, params)
         }).then(result => wrapMessageResult(result, this.tg));
     }
     /**
-     * reply shortcut for `tg.api.sendVenue` — sets `reply_parameters` to this message
+     * reply shortcut for `tg.api.sendVenue` — sets `reply_parameters` to this message — replying to an ephemeral message auto-fills `ephemeral_message_parameters.receiver_user_id` + `reply_parameters.ephemeral_message_id` (ephemeral responses only reach the receiver)
      */
     replyWithVenue(latitude: number, longitude: number, title: string, address: string, params: {
         direct_messages_topic_id?: number;
@@ -1231,6 +1273,7 @@ export class MessageThreadShortcuts {
         reply_markup?: (TelegramInlineKeyboardMarkup | TelegramReplyKeyboardMarkup | TelegramReplyKeyboardRemove | TelegramForceReply) | {
             toJSON: () => TelegramInlineKeyboardMarkup | TelegramReplyKeyboardMarkup | TelegramReplyKeyboardRemove | TelegramForceReply;
         };
+        ephemeral?: boolean;
     } = {}) {
         return this.tg.api.sendVenue({
             chat_id: this.raw.chat.id,
@@ -1241,11 +1284,12 @@ export class MessageThreadShortcuts {
             title: title,
             address: address,
             ...params,
-            reply_parameters: { message_id: this.raw.message_id, ...params.reply_parameters }
+            reply_parameters: { message_id: this.raw.message_id, ...params.reply_parameters },
+            ...ephemeralSendParams(this.raw, params)
         }).then(result => wrapMessageResult(result, this.tg));
     }
     /**
-     * shortcut for `tg.api.sendVideo`
+     * shortcut for `tg.api.sendVideo` — replying to an ephemeral message auto-fills `ephemeral_message_parameters.receiver_user_id` + `reply_parameters.ephemeral_message_id` (ephemeral responses only reach the receiver)
      */
     sendVideo(video: TelegramInputFile | string, params: {
         direct_messages_topic_id?: number;
@@ -1271,17 +1315,19 @@ export class MessageThreadShortcuts {
         reply_markup?: (TelegramInlineKeyboardMarkup | TelegramReplyKeyboardMarkup | TelegramReplyKeyboardRemove | TelegramForceReply) | {
             toJSON: () => TelegramInlineKeyboardMarkup | TelegramReplyKeyboardMarkup | TelegramReplyKeyboardRemove | TelegramForceReply;
         };
+        ephemeral?: boolean;
     } = {}) {
         return this.tg.api.sendVideo({
             chat_id: this.raw.chat.id,
             message_thread_id: this.raw.message_thread_id as NonNullable<typeof this.raw.message_thread_id>,
             ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
             video: video,
-            ...params
+            ...params,
+            ...ephemeralSendParams(this.raw, params)
         }).then(result => wrapMessageResult(result, this.tg));
     }
     /**
-     * reply shortcut for `tg.api.sendVideo` — sets `reply_parameters` to this message
+     * reply shortcut for `tg.api.sendVideo` — sets `reply_parameters` to this message — replying to an ephemeral message auto-fills `ephemeral_message_parameters.receiver_user_id` + `reply_parameters.ephemeral_message_id` (ephemeral responses only reach the receiver)
      */
     replyWithVideo(video: TelegramInputFile | string, params: {
         direct_messages_topic_id?: number;
@@ -1307,6 +1353,7 @@ export class MessageThreadShortcuts {
         reply_markup?: (TelegramInlineKeyboardMarkup | TelegramReplyKeyboardMarkup | TelegramReplyKeyboardRemove | TelegramForceReply) | {
             toJSON: () => TelegramInlineKeyboardMarkup | TelegramReplyKeyboardMarkup | TelegramReplyKeyboardRemove | TelegramForceReply;
         };
+        ephemeral?: boolean;
     } = {}) {
         return this.tg.api.sendVideo({
             chat_id: this.raw.chat.id,
@@ -1314,11 +1361,12 @@ export class MessageThreadShortcuts {
             ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
             video: video,
             ...params,
-            reply_parameters: { message_id: this.raw.message_id, ...params.reply_parameters }
+            reply_parameters: { message_id: this.raw.message_id, ...params.reply_parameters },
+            ...ephemeralSendParams(this.raw, params)
         }).then(result => wrapMessageResult(result, this.tg));
     }
     /**
-     * shortcut for `tg.api.sendVideoNote`
+     * shortcut for `tg.api.sendVideoNote` — replying to an ephemeral message auto-fills `ephemeral_message_parameters.receiver_user_id` + `reply_parameters.ephemeral_message_id` (ephemeral responses only reach the receiver)
      */
     sendVideoNote(videoNote: TelegramInputFile | string, params: {
         direct_messages_topic_id?: number;
@@ -1335,17 +1383,19 @@ export class MessageThreadShortcuts {
         reply_markup?: (TelegramInlineKeyboardMarkup | TelegramReplyKeyboardMarkup | TelegramReplyKeyboardRemove | TelegramForceReply) | {
             toJSON: () => TelegramInlineKeyboardMarkup | TelegramReplyKeyboardMarkup | TelegramReplyKeyboardRemove | TelegramForceReply;
         };
+        ephemeral?: boolean;
     } = {}) {
         return this.tg.api.sendVideoNote({
             chat_id: this.raw.chat.id,
             message_thread_id: this.raw.message_thread_id as NonNullable<typeof this.raw.message_thread_id>,
             ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
             video_note: videoNote,
-            ...params
+            ...params,
+            ...ephemeralSendParams(this.raw, params)
         }).then(result => wrapMessageResult(result, this.tg));
     }
     /**
-     * reply shortcut for `tg.api.sendVideoNote` — sets `reply_parameters` to this message
+     * reply shortcut for `tg.api.sendVideoNote` — sets `reply_parameters` to this message — replying to an ephemeral message auto-fills `ephemeral_message_parameters.receiver_user_id` + `reply_parameters.ephemeral_message_id` (ephemeral responses only reach the receiver)
      */
     replyWithVideoNote(videoNote: TelegramInputFile | string, params: {
         direct_messages_topic_id?: number;
@@ -1362,6 +1412,7 @@ export class MessageThreadShortcuts {
         reply_markup?: (TelegramInlineKeyboardMarkup | TelegramReplyKeyboardMarkup | TelegramReplyKeyboardRemove | TelegramForceReply) | {
             toJSON: () => TelegramInlineKeyboardMarkup | TelegramReplyKeyboardMarkup | TelegramReplyKeyboardRemove | TelegramForceReply;
         };
+        ephemeral?: boolean;
     } = {}) {
         return this.tg.api.sendVideoNote({
             chat_id: this.raw.chat.id,
@@ -1369,11 +1420,12 @@ export class MessageThreadShortcuts {
             ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
             video_note: videoNote,
             ...params,
-            reply_parameters: { message_id: this.raw.message_id, ...params.reply_parameters }
+            reply_parameters: { message_id: this.raw.message_id, ...params.reply_parameters },
+            ...ephemeralSendParams(this.raw, params)
         }).then(result => wrapMessageResult(result, this.tg));
     }
     /**
-     * shortcut for `tg.api.sendVoice`
+     * shortcut for `tg.api.sendVoice` — replying to an ephemeral message auto-fills `ephemeral_message_parameters.receiver_user_id` + `reply_parameters.ephemeral_message_id` (ephemeral responses only reach the receiver)
      */
     sendVoice(voice: TelegramInputFile | string, params: {
         direct_messages_topic_id?: number;
@@ -1391,17 +1443,19 @@ export class MessageThreadShortcuts {
         reply_markup?: (TelegramInlineKeyboardMarkup | TelegramReplyKeyboardMarkup | TelegramReplyKeyboardRemove | TelegramForceReply) | {
             toJSON: () => TelegramInlineKeyboardMarkup | TelegramReplyKeyboardMarkup | TelegramReplyKeyboardRemove | TelegramForceReply;
         };
+        ephemeral?: boolean;
     } = {}) {
         return this.tg.api.sendVoice({
             chat_id: this.raw.chat.id,
             message_thread_id: this.raw.message_thread_id as NonNullable<typeof this.raw.message_thread_id>,
             ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
             voice: voice,
-            ...params
+            ...params,
+            ...ephemeralSendParams(this.raw, params)
         }).then(result => wrapMessageResult(result, this.tg));
     }
     /**
-     * reply shortcut for `tg.api.sendVoice` — sets `reply_parameters` to this message
+     * reply shortcut for `tg.api.sendVoice` — sets `reply_parameters` to this message — replying to an ephemeral message auto-fills `ephemeral_message_parameters.receiver_user_id` + `reply_parameters.ephemeral_message_id` (ephemeral responses only reach the receiver)
      */
     replyWithVoice(voice: TelegramInputFile | string, params: {
         direct_messages_topic_id?: number;
@@ -1419,6 +1473,7 @@ export class MessageThreadShortcuts {
         reply_markup?: (TelegramInlineKeyboardMarkup | TelegramReplyKeyboardMarkup | TelegramReplyKeyboardRemove | TelegramForceReply) | {
             toJSON: () => TelegramInlineKeyboardMarkup | TelegramReplyKeyboardMarkup | TelegramReplyKeyboardRemove | TelegramForceReply;
         };
+        ephemeral?: boolean;
     } = {}) {
         return this.tg.api.sendVoice({
             chat_id: this.raw.chat.id,
@@ -1426,7 +1481,8 @@ export class MessageThreadShortcuts {
             ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
             voice: voice,
             ...params,
-            reply_parameters: { message_id: this.raw.message_id, ...params.reply_parameters }
+            reply_parameters: { message_id: this.raw.message_id, ...params.reply_parameters },
+            ...ephemeralSendParams(this.raw, params)
         }).then(result => wrapMessageResult(result, this.tg));
     }
     /**
@@ -1478,7 +1534,7 @@ export class MessageThreadShortcuts {
         });
     }
     /**
-     * shortcut for `tg.api.sendRichMessage`
+     * shortcut for `tg.api.sendRichMessage` — replying to an ephemeral message auto-fills `ephemeral_message_parameters.receiver_user_id` + `reply_parameters.ephemeral_message_id` (ephemeral responses only reach the receiver)
      */
     sendRich(richMessage: TelegramInputRichMessage | RichLike, params: {
         direct_messages_topic_id?: number;
@@ -1492,17 +1548,19 @@ export class MessageThreadShortcuts {
         reply_markup?: (TelegramInlineKeyboardMarkup | TelegramReplyKeyboardMarkup | TelegramReplyKeyboardRemove | TelegramForceReply) | {
             toJSON: () => TelegramInlineKeyboardMarkup | TelegramReplyKeyboardMarkup | TelegramReplyKeyboardRemove | TelegramForceReply;
         };
+        ephemeral?: boolean;
     } = {}) {
         return this.tg.api.sendRichMessage({
             chat_id: this.raw.chat.id,
             message_thread_id: this.raw.message_thread_id as NonNullable<typeof this.raw.message_thread_id>,
             ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
             rich_message: richMessage,
-            ...params
+            ...params,
+            ...ephemeralSendParams(this.raw, params)
         }).then(result => wrapMessageResult(result, this.tg));
     }
     /**
-     * reply shortcut for `tg.api.sendRichMessage` — sets `reply_parameters` to this message
+     * reply shortcut for `tg.api.sendRichMessage` — sets `reply_parameters` to this message — replying to an ephemeral message auto-fills `ephemeral_message_parameters.receiver_user_id` + `reply_parameters.ephemeral_message_id` (ephemeral responses only reach the receiver)
      */
     replyWithRich(richMessage: TelegramInputRichMessage | RichLike, params: {
         direct_messages_topic_id?: number;
@@ -1516,6 +1574,7 @@ export class MessageThreadShortcuts {
         reply_markup?: (TelegramInlineKeyboardMarkup | TelegramReplyKeyboardMarkup | TelegramReplyKeyboardRemove | TelegramForceReply) | {
             toJSON: () => TelegramInlineKeyboardMarkup | TelegramReplyKeyboardMarkup | TelegramReplyKeyboardRemove | TelegramForceReply;
         };
+        ephemeral?: boolean;
     } = {}) {
         return this.tg.api.sendRichMessage({
             chat_id: this.raw.chat.id,
@@ -1523,7 +1582,8 @@ export class MessageThreadShortcuts {
             ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
             rich_message: richMessage,
             ...params,
-            reply_parameters: { message_id: this.raw.message_id, ...params.reply_parameters }
+            reply_parameters: { message_id: this.raw.message_id, ...params.reply_parameters },
+            ...ephemeralSendParams(this.raw, params)
         }).then(result => wrapMessageResult(result, this.tg));
     }
     /**
@@ -1540,6 +1600,9 @@ export class MessageThreadShortcuts {
             rich_message: richMessage,
             ...params
         });
+    }
+    [INSPECT](depth: any, options: any, inspect: any) {
+        return makeInspect("MessageThreadShortcuts", this, depth, options, inspect);
     }
 }
 
@@ -2400,6 +2463,9 @@ export class MessageGenerationStoppedThreadShortcuts {
             rich_message: richMessage,
             ...params
         });
+    }
+    [INSPECT](depth: any, options: any, inspect: any) {
+        return makeInspect("MessageGenerationStoppedThreadShortcuts", this, depth, options, inspect);
     }
 }
 
