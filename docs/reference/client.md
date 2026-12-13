@@ -83,6 +83,12 @@ register update kinds that telegram doesn't send — see [custom updates](/guide
 | `tg.getWebhookInfo()` | fetch current webhook status |
 | `tg.dropPendingUpdates(value?)` | clear queued updates |
 
+### subclassing
+
+polling and webhook hand every raw update to the protected `admitIncoming(raw)`, which returns an `IncomingDispatch`: `done` settles with the handlers, `released` once `shutdown()` stops waiting for it. `handleIncoming(raw)` returns `done`; `@puregram/test` and the serverless runtime call it directly. override `admitIncoming` to see every update — changed in the next release: transports used to call `handleIncoming`, so an override there no longer sees polling or webhook updates
+
+`TelegramCore`'s constructor takes an optional `AsyncContext` (an `AsyncLocalStorage`-compatible class) as its third argument. `Telegram` passes node's own; other subclasses fall back to `process.getBuiltinModule('node:async_hooks')`, and without it a handler that awaits `shutdown()` can't be told apart from other in-flight work. both types are exported from `puregram` and `puregram/runtime`
+
 ## file downloads
 
 resolve a file id / media object and pull its bytes
