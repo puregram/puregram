@@ -14,7 +14,14 @@ create a file `bot.js` (or `bot.ts` if you're using typescript):
 ```ts
 import { Telegram } from 'puregram'
 
-const tg = Telegram.fromToken(process.env.TOKEN!)
+const token = process.env.TOKEN
+
+if (!token) {
+  console.error('set the TOKEN environment variable')
+  process.exit(1)
+}
+
+const tg = Telegram.fromToken(token)
 
 tg.onMessage(message => message.send('hello!'))
 
@@ -23,7 +30,7 @@ await tg.startPolling()
 
 ## running it
 
-pass your token as an environment variable:
+pass your token as an environment variable (the project needs `"type": "module"`, see [installation](/guide/getting-started/installation#esm-setup)):
 
 ```sh
 TOKEN=your_token_here node bot.js
@@ -33,9 +40,9 @@ send your bot a message — it will reply with `hello!`
 
 ## what's happening
 
-three lines do all the work:
+the code does three things:
 
-**`Telegram.fromToken(process.env.TOKEN!)`** creates the client. it reads sensible defaults so you don't have to configure anything upfront. the `!` tells typescript the env var is present — in production, validate this before it reaches `fromToken`
+**`Telegram.fromToken(token)`** creates the client. it reads sensible defaults so you don't have to configure anything upfront. the check above it exits with a clear message when `TOKEN` is missing, and narrows `token` to a `string` for typescript
 
 **`tg.onMessage(message => message.send('hello!'))`** registers a handler for the `message` update kind. `message.send(...)` is a shortcut that fills in the `chat_id` from the incoming message automatically — you don't specify it
 
