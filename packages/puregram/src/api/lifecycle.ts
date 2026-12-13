@@ -7,11 +7,12 @@ import { createDebug } from '../debug'
 import type { HookRegistry, RequestContext } from '../dispatch/hooks'
 import { ApiError } from '../errors'
 import type { HttpClient } from '../http/client'
-import { needsMultipart, buildSimpleMultipart, buildMediaGroupMultipart, rewriteRichMessage } from '../http/multipart'
+import { hasStreamSource, needsMultipart, buildSimpleMultipart, buildMediaGroupMultipart, rewriteRichMessage } from '../http/multipart'
 import type { ResolvedTelegramOptions, RetryOnFloodWaitOptions } from '../options'
 import { replyAls } from '../transport/webhook/reply'
 
 import { mergeDefaultParams } from './default-params'
+import { redactToken } from './redact'
 
 const debug = createDebug('puregram:api')
 // full request params + raw response body — noisy, lives on its own child namespace
@@ -42,7 +43,7 @@ export async function runRequest (
   rawParams: Record<string, unknown> | undefined
 ) {
   const params = mergeDefaultParams(deps.options.defaultParams, method, rawParams, METHOD_PARAMS[method])
-  const retry = resolveRetry(deps.options.retryOnFloodWait)
+  const retry = hasStreamSource(params) ? undefined : resolveRetry(deps.options.retryOnFloodWait)
   let attempt = 0
 
   // eslint-disable-next-line no-constant-condition
@@ -227,22 +228,6 @@ async function runOnce (
   } finally {
     clearTimeout(timeout)
   }
-}
-
-function redactToken (error: unknown, token: string, depth = 0) {
-  if (!token || !(error instanceof Error) || depth > 5) {
-    return
-  }
-
-  for (const key of ['message', 'stack'] as const) {
-    const value = error[key]
-
-    if (typeof value === 'string' && value.includes(token)) {
-      error[key] = value.split(token).join('<token>')
-    }
-  }
-
-  redactToken(error.cause, token, depth + 1)
 }
 
 function buildUrl (

@@ -33,3 +33,35 @@ describe('token redaction', () => {
     expect((error as Error).message).toContain('<token>')
   })
 })
+
+describe('token redaction edge cases', () => {
+  const failing = (error: unknown) => new Telegram({
+    token: TOKEN,
+    httpClient: { request: () => Promise.reject(error) }
+  })
+
+  it('keeps the original error when it is frozen', async () => {
+    const original = Object.freeze(new Error(`boom ${TOKEN}`))
+    const error = await failing(original).api.getMe().then(() => undefined, (e: unknown) => e)
+
+    expect(error).toBe(original)
+  })
+
+  it('keeps the original error when message is getter-only', async () => {
+    const original = new Error('x')
+
+    Object.defineProperty(original, 'message', { get: () => `boom ${TOKEN}`, configurable: true })
+
+    const error = await failing(original).api.getMe().then(() => undefined, (e: unknown) => e)
+
+    expect(error).toBe(original)
+    expect((error as Error).message).not.toContain(TOKEN)
+  })
+
+  it('scrubs members of an AggregateError', async () => {
+    const original = new AggregateError([new Error(`a ${TOKEN}`)], `agg ${TOKEN}`)
+    const error = await failing(original).api.getMe().then(() => undefined, (e: unknown) => e)
+
+    expect(inspect(error, { depth: 10 })).not.toContain(TOKEN)
+  })
+})
