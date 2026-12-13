@@ -1088,7 +1088,7 @@ const telegram = Telegram.fromToken(process.env.TOKEN!)
 
 telegram.onMessage(message => message.send('got it via webhook'))
 
-const { stop } = await telegram.startWebhook({
+await telegram.startWebhook({
   url: 'https://example.com/webhook',  // your public https url
   port: 8080,                          // local port to listen on
   secretToken: 'my-secret',            // shared secret — telegram echoes it on every delivery
@@ -1097,7 +1097,6 @@ const { stop } = await telegram.startWebhook({
 
 // graceful shutdown
 process.on('SIGTERM', async () => {
-  await stop()
   await telegram.shutdown()
 })
 ```

@@ -90,14 +90,19 @@ a `'*'` default only lands on methods that actually accept the param — `'*': {
 // long polling — starts the bot, calls getMe (populates tg.bot), then loops getUpdates
 await tg.startPolling()
 
-// stop polling gracefully
+// stop polling; running handlers keep going
 tg.stopPolling()
+
+// stop intake, cancel waiters and live streams, wait for running handlers, then run onShutdown hooks
+await tg.shutdown()
 
 // webhook — starts the bot and optionally spins up a built-in node:http listener
 await tg.startWebhook({ url: 'https://example.com/bot', port: 3000 })
 ```
 
 `tg.startPolling()` accepts a `StartPollingOptions` object for fine-tuning the polling loop (allowed updates, timeout, limit). details are in the [polling deployment guide](/guide/deployment/polling)
+
+`shutdown()` also closes the listener `startWebhook` opened. its ordering, behaviour inside a handler and failure handling are described in [polling](/guide/deployment/polling#stopping)
 
 `tg.bot` is populated after the first `startPolling()` (or `start()`) call via a `getMe` request. if you pass a `bot` option, the `getMe` call is skipped and `tg.bot` is pre-populated immediately
 

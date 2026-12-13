@@ -22,7 +22,7 @@ tg.onMessage(async (m) => {
   await m.reply('got it via webhook')
 })
 
-const { stop } = await tg.startWebhook({
+await tg.startWebhook({
   url: 'https://example.com/webhook',   // public HTTPS url telegram will POST to
   port: 8080,                           // local port to bind the listener to
   secretToken: process.env.WEBHOOK_SECRET!, // shared secret — echoed on every delivery
@@ -30,10 +30,11 @@ const { stop } = await tg.startWebhook({
 })
 
 process.on('SIGTERM', async () => {
-  await stop()
   await tg.shutdown()
 })
 ```
+
+`shutdown()` closes the built-in listener itself. `startWebhook` also resolves with a `stop()` function for closing it earlier, without `deleteWebhook` and without waiting for handlers
 
 always set `secretToken` in production, read from the environment rather than committed (1-256 characters of `A-Z a-z 0-9 _ -`). without it anyone who finds the url can post fake updates
 
@@ -158,7 +159,7 @@ telegram sends each update as an https `POST` and treats a `2xx` response as del
 - **`webhookReply: true` (default)** answers `200` when the first reply-eligible api call is claimed, when the handler settles, when the handler calls `shutdown()`, or after `timeoutMilliseconds`, whichever comes first. a handler that throws before claiming still produces an empty `200`: the error goes to `tg.catch(...)`, never to telegram
 - **only the client that owns the delivery can claim its reply.** an api call made through another `Telegram` instance inside the handler goes over http
 - **`shutdown()` answers `503`** to deliveries that arrive while it runs, so telegram sends them again later, and waits for every handler it already accepted. a handler that is still running when the process is killed is lost: its `200` is already out
-- **a delivery that arrives after `shutdown()` finished starts the bot again**, runs `onInit` hooks and dispatches. stop the http listener, or call `deleteWebhook`, if you do not want that
+- **a delivery that arrives after `shutdown()` finished starts the bot again**, runs `onInit` hooks and dispatches. with your own server, close it before calling `shutdown()`, or call `deleteWebhook`, if you do not want that
 - **a redelivered `update_id` runs twice** unless `dedupeUpdates` is on. with it on, the second delivery is answered `200` at once, even while the first is still running or has failed
 - **wrong or missing `secretToken`** answers `401` before the bot starts and before anything is dispatched
 
