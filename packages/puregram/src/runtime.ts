@@ -1,7 +1,7 @@
 import * as filters from './filters'
 
 export { TelegramCore } from './core'
-export type { CoreOptions, EphemeralScopeOptions } from './core'
+export type { AsyncContext, CoreOptions, EphemeralScopeOptions, IncomingDispatch } from './core'
 export { TelegramError, ApiError } from './errors'
 export type { ApiResponseError } from './errors'
 export { PortableMediaSource as MediaSource, MediaSourceType, isMediaInput } from './media-source/portable'
