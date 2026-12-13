@@ -1,4 +1,5 @@
 import type { AdminRight, AttachChooseTarget, WebAppMode } from './deep-link'
+import { decodeFormComponent } from './form-component'
 import { toBotApiId } from './peer-id'
 
 /** telegram domains that serve `t.me` deep-links */
@@ -76,32 +77,10 @@ function splitList<T extends string> (value: string | undefined) {
   return parts.length > 0 ? parts : undefined
 }
 
-const utf8Encoder = new TextEncoder()
-const utf8Decoder = new TextDecoder('utf-8', { ignoreBOM: true })
-
 function decodeQueryComponent (value: string) {
   const spaced = value.replaceAll('+', ' ')
 
-  if (!spaced.includes('%')) {
-    return spaced
-  }
-
-  const input = utf8Encoder.encode(spaced)
-  const output = new Uint8Array(input.length)
-  let length = 0
-
-  for (let i = 0; i < input.length; i++) {
-    const escape = input[i] === 0x25 ? String.fromCharCode(input[i + 1] ?? 0, input[i + 2] ?? 0) : ''
-
-    if (/^[0-9a-f]{2}$/i.test(escape)) {
-      output[length++] = Number.parseInt(escape, 16)
-      i += 2
-    } else {
-      output[length++] = input[i]!
-    }
-  }
-
-  return utf8Decoder.decode(output.subarray(0, length))
+  return spaced.includes('%') ? decodeFormComponent(spaced) : spaced
 }
 
 function parseQuery (query: string) {

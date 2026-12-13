@@ -206,4 +206,23 @@ describe('WebApp portable runtime', () => {
       vi.resetModules()
     }
   })
+
+  it('keeps the public entry point importable without TextEncoder or TextDecoder', async () => {
+    const initData = signInitData(TEST_TOKEN, { auth_date: '1700000000', user: '世界' })
+
+    vi.resetModules()
+    vi.stubGlobal('TextEncoder', undefined)
+    vi.stubGlobal('TextDecoder', undefined)
+
+    try {
+      const entry = await import('../src/index')
+
+      expect(entry.WebApp.validate({ initData, token: TEST_TOKEN })).toBe(true)
+      expect(entry.parseDeepLink('https://t.me/durov?start=%E4%B8%96%E7%95%8C'))
+        .toEqual({ type: 'bot-start', bot: 'durov', payload: '世界' })
+    } finally {
+      vi.unstubAllGlobals()
+      vi.resetModules()
+    }
+  })
 })
