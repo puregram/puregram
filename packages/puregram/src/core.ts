@@ -182,15 +182,13 @@ export abstract class TelegramCore<Ext = unknown> {
     }
 
     if (phase === 'startup' && this.booting) {
-      this.startCancel ??= this.inPhase('shutdown', () => this.cancelStart())
+      this.startCancel ??= this.detach(() => this.inPhase('shutdown', () => this.cancelStart()))
 
       return this.startCancel
     }
 
     if (this.shutdownPromise === undefined) {
-      const run = () => this.inPhase('shutdown', () => this.runShutdown())
-
-      this.shutdownPromise = (this.detached === undefined ? run() : this.detached(run)).finally(() => {
+      this.shutdownPromise = this.detach(() => this.inPhase('shutdown', () => this.runShutdown())).finally(() => {
         this.shutdownPromise = undefined
       })
     }
@@ -766,7 +764,7 @@ export abstract class TelegramCore<Ext = unknown> {
     this.shuttingDown = true
 
     try {
-      await this.teardown()
+      await (this.installScope === undefined ? this.teardown() : this.installScope.run(true, () => this.teardown()))
     } finally {
       this.shuttingDown = false
     }
@@ -809,6 +807,10 @@ export abstract class TelegramCore<Ext = unknown> {
     if (this.startCancel !== undefined) {
       throw new Error('start() was cancelled by shutdown()')
     }
+  }
+
+  private detach<R> (fn: () => R) {
+    return this.detached === undefined ? fn() : this.detached(fn)
   }
 
   private inPhase<R> (phase: LifecyclePhase, fn: () => R) {

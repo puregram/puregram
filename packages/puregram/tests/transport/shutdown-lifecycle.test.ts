@@ -1,3 +1,5 @@
+import { AsyncLocalStorage } from 'node:async_hooks'
+
 import { describe, expect, it, vi } from 'vitest'
 
 import { TelegramCore } from '../../src/core'
@@ -436,6 +438,51 @@ describe('shutdown from inside the lifecycle', () => {
 
     expect(await settles(extended.start().then(() => 'started', (error: Error) => error.message))).toMatch(/cancelled/)
     expect(down).toHaveBeenCalledTimes(1)
+  })
+
+  it('runs a cancelled start outside the caller async context', async () => {
+    const { tg } = offline()
+    const als = new AsyncLocalStorage<string>()
+    let seen: string | undefined = 'unset'
+
+    tg.useHook('onInit', async () => {
+      tg.registerCleanup(() => {
+        seen = als.getStore()
+
+        return Promise.resolve()
+      })
+      await tg.shutdown()
+    })
+
+    await als.run('caller', () => tg.start()).catch(() => {})
+
+    expect(seen).toBeUndefined()
+  })
+
+  it('lets a cleanup call the api while the install that cancelled the start is pending', async () => {
+    const tg = new Telegram({
+      token: 'X',
+      bot: STUB_BOT,
+      httpClient: { request: () => Promise.resolve({ status: 200, json: () => Promise.resolve({ ok: true, result: true }) }) as any }
+    })
+    const cleanup = vi.fn()
+
+    tg.catch(() => {})
+
+    const extended = tg.extend({
+      name: 'quitter',
+      install: async (bot) => {
+        bot.registerCleanup(async () => {
+          cleanup(await bot.api.deleteWebhook())
+        })
+        await bot.shutdown()
+
+        return {}
+      }
+    })
+
+    expect(await settles(extended.start().then(() => 'started', (error: Error) => error.message))).toMatch(/cancelled/)
+    expect(cleanup).toHaveBeenCalledWith(true)
   })
 
   it('waits for a pending plugin install and runs the cleanup it registers', async () => {
