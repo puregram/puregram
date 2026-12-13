@@ -32,6 +32,9 @@ const NUMERIC_RE = /^[0-9]+$/
 /** a telegram chat addressed either by public `username` or by resolved bot api `id` (private `c/` links) */
 export type DeepLinkChat = { username: string } | { id: number }
 
+/** the chat an attachment menu is opened in, from `t.me/<chat>?attach=<bot>` links */
+export type DeepLinkAttachChat = { username: string } | { phone: string }
+
 /** discriminated result of {@link parseDeepLink} — the inverse of the {@link deepLink} builders */
 export type ParsedDeepLink =
   | { type: 'profile', username: string }
@@ -40,7 +43,7 @@ export type ParsedDeepLink =
   | { type: 'group-start', bot: string, payload?: string, admin?: AdminRight[] }
   | { type: 'channel-start', bot: string, admin?: AdminRight[] }
   | { type: 'mini-app', bot: string, app?: string, payload?: string, mode?: WebAppMode }
-  | { type: 'attach', bot: string, payload?: string, choose?: AttachChooseTarget[] }
+  | { type: 'attach', bot: string, payload?: string, choose?: AttachChooseTarget[], chat?: DeepLinkAttachChat }
   | { type: 'game', bot: string, name: string }
   | { type: 'video-chat', username: string, hash?: string, live: boolean }
   | { type: 'share', url: string, text?: string }
@@ -169,6 +172,21 @@ export function parseDeepLink (input: string): ParsedDeepLink | undefined {
     return { type: 'share', url: shareUrl, ...(text !== undefined && { text }) }
   }
 
+  if (segments.length === 1 && query.has('attach')) {
+    const bot = nonEmpty(query.get('attach'))
+    const phone = /^\+(\d+)$/.exec(first)?.[1]
+    const chat: DeepLinkAttachChat | undefined = phone !== undefined
+      ? { phone }
+      : USERNAME_RE.test(first) && !Object.hasOwn(RESERVED, first) ? { username: first } : undefined
+
+    if (bot !== undefined && USERNAME_RE.test(bot) && chat !== undefined) {
+      const payload = nonEmpty(query.get('startattach'))
+      const choose = splitList<AttachChooseTarget>(query.get('choose'))
+
+      return { type: 'attach', bot, chat, ...(payload !== undefined && { payload }), ...(choose !== undefined && { choose }) }
+    }
+  }
+
   if (first === 'addstickers') {
     return second === undefined ? undefined : { type: 'sticker-set', name: second }
   }
@@ -271,7 +289,16 @@ export function parseDeepLink (input: string): ParsedDeepLink | undefined {
     const chat: DeepLinkChat = { username: bot }
 
     if (third !== undefined && isNumeric(third)) {
-      return { type: 'message', chat, threadId: Number(second), messageId: Number(third) }
+      const threadId = toPositiveInt(second)
+      const messageId = toPositiveInt(third)
+
+      return threadId === undefined || messageId === undefined ? undefined : { type: 'message', chat, threadId, messageId }
+    }
+
+    const messageId = toPositiveInt(second)
+
+    if (messageId === undefined) {
+      return undefined
     }
 
     const thread = toPositiveInt(query.get('thread'))
@@ -280,7 +307,7 @@ export function parseDeepLink (input: string): ParsedDeepLink | undefined {
     return {
       type: 'message',
       chat,
-      messageId: Number(second),
+      messageId,
       ...(thread !== undefined && { threadId: thread }),
       ...(comment !== undefined && { commentId: comment })
     }

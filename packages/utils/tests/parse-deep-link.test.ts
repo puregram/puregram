@@ -254,3 +254,27 @@ describe('parseDeepLink — inverts deepLink builders', () => {
     })
   })
 })
+
+describe('parseDeepLink — id validation and attach in chat', () => {
+  it('rejects zero and unsafe message ids', () => {
+    expect(parseDeepLink('https://t.me/durov/0')).toBeUndefined()
+    expect(parseDeepLink('https://t.me/durov/100000000000000000000')).toBeUndefined()
+    expect(parseDeepLink('https://t.me/durov/0/5')).toBeUndefined()
+    expect(parseDeepLink('https://t.me/durov/5/0')).toBeUndefined()
+    expect(parseDeepLink('https://t.me/durov/5/7')).toEqual({
+      type: 'message', chat: { username: 'durov' }, threadId: 5, messageId: 7
+    })
+  })
+
+  it('round-trips attachInChat links', () => {
+    expect(parseDeepLink(deepLink.attachInChat({ chat: { username: 'durov_chat' }, bot: 'my_bot', payload: 'p' }))).toEqual({
+      type: 'attach', bot: 'my_bot', payload: 'p', chat: { username: 'durov_chat' }
+    })
+    expect(parseDeepLink(deepLink.attachInChat({ chat: { username: 'durov_chat' }, bot: 'my_bot' }))).toEqual({
+      type: 'attach', bot: 'my_bot', chat: { username: 'durov_chat' }
+    })
+    expect(parseDeepLink(deepLink.attachInChat({ chat: { phone: '5551234567' }, bot: 'my_bot' }))).toEqual({
+      type: 'attach', bot: 'my_bot', chat: { phone: '5551234567' }
+    })
+  })
+})
