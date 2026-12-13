@@ -2,14 +2,12 @@ import type { UpdateKindMap } from '@puregram/api'
 import type { Telegram } from 'puregram'
 import type { Middleware } from 'puregram/runtime'
 
+import { scopeOf } from '../augment/extractors'
+
 import type { WaiterRegistry } from './registry'
 
 interface KindLike {
   kind: string
-}
-
-interface ChatLike {
-  chat?: { id?: number | string }
 }
 
 // eslint-disable-next-line local-rules/no-redundant-return-type -- type predicate is needed for narrowing
@@ -36,16 +34,25 @@ export function createWaitForMiddleware (registry: WaiterRegistry, tg?: Telegram
     }
 
     if (matched.outcome === 'rejected') {
-      // validate-string feedback: echo to the chat the update came from, leave the waiter armed
+      let sendError: unknown
+
       if (matched.feedback !== undefined && tg !== undefined) {
-        const chatId = (update as ChatLike).chat?.id
+        const chatId = scopeOf(update).chat
 
         if (chatId !== undefined) {
-          await tg.send(chatId, matched.feedback)
+          try {
+            await tg.send(chatId, matched.feedback)
+          } catch (error) {
+            sendError = error
+          }
         }
       }
 
       await next()
+
+      if (sendError !== undefined) {
+        throw sendError
+      }
 
       return
     }

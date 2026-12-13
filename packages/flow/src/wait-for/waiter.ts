@@ -69,6 +69,16 @@ export class Waiter<K extends keyof UpdateKindMap, T = UpdateKindMap[K]> {
   }
 
   match (update: UpdateKindMap[K]) {
+    try {
+      return this.test(update)
+    } catch (error) {
+      this.fail(error)
+
+      return false
+    }
+  }
+
+  private test (update: UpdateKindMap[K]) {
     if (this.filterFn !== undefined && !this.filterFn(update)) {
       this.lastValidationFeedback = undefined
 
@@ -92,6 +102,24 @@ export class Waiter<K extends keyof UpdateKindMap, T = UpdateKindMap[K]> {
     this.lastValidationFeedback = typeof result === 'string' ? result : undefined
 
     return false
+  }
+
+  private fail (error: unknown) {
+    this.lastValidationFeedback = undefined
+
+    if (this.settledFlag) {
+      return
+    }
+
+    this.settledFlag = true
+
+    if (this.timer !== undefined) {
+      clearTimeout(this.timer)
+    }
+
+    this.detachSignal()
+
+    this.rejectFn(error)
   }
 
   resolve (update: UpdateKindMap[K]) {

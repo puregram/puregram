@@ -40,14 +40,22 @@ export class WaiterRegistry {
     for (let i = 0; i < live.length; i++) {
       const candidate = live[i] as Waiter<K>
 
-      if (candidate.match(update)) {
+      const matched = candidate.match(update)
+
+      if (matched || candidate.settled) {
         live.splice(i, 1)
 
         if (live.length === 0) {
           this.queues.delete(kind as string)
         }
+      }
 
+      if (matched) {
         return candidate
+      }
+
+      if (candidate.settled) {
+        i--
       }
     }
 
@@ -76,17 +84,25 @@ export class WaiterRegistry {
     for (let i = 0; i < live.length; i++) {
       const candidate = live[i] as Waiter<K>
 
-      if (candidate.match(update)) {
+      const matched = candidate.match(update)
+
+      if (matched || candidate.settled) {
         live.splice(i, 1)
 
         if (live.length === 0) {
           this.queues.delete(kind as string)
         }
+      }
 
+      if (matched) {
         return { outcome: 'matched', waiter: candidate }
       }
 
-      feedback ??= candidate.lastValidationFeedback
+      if (candidate.settled) {
+        i--
+      } else {
+        feedback ??= candidate.lastValidationFeedback
+      }
     }
 
     return { outcome: 'rejected', feedback }
