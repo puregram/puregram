@@ -5,6 +5,9 @@
 //
 // the release body lists every commit scoped to <scope> since that package's previous release,
 // excluding docs(<scope>) and the release markers themselves. set DRY_RUN=1 to print instead of create.
+//
+// releases for versions missing from npm are skipped. every run also rescans the most recent commits,
+// so a force push, a manual dispatch or a superseded queued run cannot lose a release
 
 import { execFileSync } from 'node:child_process'
 
@@ -28,11 +31,11 @@ const isReleaseMarker = (subject) => RELEASE_RE.test(subject) || RESYNC_RE.test(
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim()
 const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
-const logLines = (range) => {
+const logLines = (range, ...extra) => {
   let out = ''
 
   try {
-    out = git('log', '--no-merges', '--format=%h%x09%H%x09%s', range)
+    out = git('log', '--no-merges', '--format=%h%x09%H%x09%s', ...extra, range)
   } catch (error) {
     throw new Error(`git log failed for range ${range}: ${error.stderr?.toString().trim() || error.message}`, { cause: error })
   }
@@ -48,11 +51,30 @@ const logLines = (range) => {
   })
 }
 
-// commits introduced by this push (or just the tip when there is no usable `before`)
-function pushedCommits () {
-  const range = BEFORE && !/^0+$/.test(BEFORE) ? `${BEFORE}..${AFTER}` : AFTER
+const RECENT_WINDOW = 100
 
-  return logLines(range)
+const commitExists = (sha) => {
+  try {
+    execFileSync('git', ['cat-file', '-e', `${sha}^{commit}`], { stdio: 'ignore' })
+
+    return true
+  } catch {
+    return false
+  }
+}
+
+function pushedCommits () {
+  const commits = logLines(AFTER, '-n', String(RECENT_WINDOW))
+
+  if (!BEFORE || /^0+$/.test(BEFORE) || !commitExists(BEFORE)) {
+    console.log(`no usable previous tip (${BEFORE || 'empty'}), scanning the last ${RECENT_WINDOW} commits`)
+
+    return commits
+  }
+
+  const seen = new Set(commits.map(({ sha }) => sha))
+
+  return [...commits, ...logLines(`${BEFORE}..${AFTER}`).filter(({ sha }) => !seen.has(sha))]
 }
 
 // most recent release commit for the same package strictly before `releaseSha`
@@ -108,6 +130,14 @@ function buildBody (scope, pkg, version, releaseSha) {
   return `${header}\n\n${empty}`
 }
 
+function isOnNpm (pkg, version) {
+  try {
+    return execFileSync('npm', ['view', `${pkg}@${version}`, 'version'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() === version
+  } catch {
+    return false
+  }
+}
+
 function releaseExists (tag) {
   try {
     execFileSync('gh', ['release', 'view', tag, '--repo', REPO], { stdio: 'ignore' })
@@ -138,6 +168,12 @@ for (const { sha, subject } of pushedCommits()) {
 
   if (!DRY_RUN && releaseExists(tag)) {
     console.log(`skip ${tag} — release already exists`)
+
+    continue
+  }
+
+  if (!DRY_RUN && !isOnNpm(pkg, version)) {
+    console.log(`skip ${tag} — not published to npm`)
 
     continue
   }
