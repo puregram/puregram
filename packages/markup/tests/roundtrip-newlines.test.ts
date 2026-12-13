@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 
 import { bold, italic, underline, strikethrough, spoiler, code, link, customEmoji, time, blockquote, expandableBlockquote, pre } from '../src/builders'
+import { MarkupParseError } from '../src/error'
 import type { Entity, Formatted } from '../src/formatted'
 import { html } from '../src/parsers/html'
 import { md } from '../src/parsers/markdown'
@@ -56,5 +57,33 @@ describe('newline round trips', () => {
 
     expect(back.text).toBe('a\nb\nq\nx\nz')
     expect(back.entities.map(e => e.type).sort()).toEqual(['blockquote', 'bold', 'pre'])
+  })
+})
+
+describe('multi-line paragraph errors', () => {
+  it('rejects unmatched markers that span lines', () => {
+    expect(() => md('*a\nb')).toThrow(MarkupParseError)
+    expect(() => md('a\n`b\nc')).toThrow(MarkupParseError)
+    expect(() => md('a\n*b\n>c*')).toThrow(MarkupParseError)
+    expect(() => md('a\n*b\n```\nc*')).toThrow(MarkupParseError)
+  })
+
+  it('reports document-absolute offsets', () => {
+    expect(() => md('>q\n*b')).toThrow(expect.objectContaining({ offset: 3, source: '>q\n*b' }))
+    expect(() => md('a\nb\n*c\nd')).toThrow(expect.objectContaining({ offset: 4 }))
+  })
+
+  it('parses crlf input', () => {
+    const f = md('*a\r\nb*')
+
+    expect(f.text).toBe('a\nb')
+    expect(f.entities).toEqual([{ type: 'bold', offset: 0, length: 3 }])
+  })
+
+  it('keeps an escaped > inside a multi-line bold', () => {
+    const f = md('*a\n\\>b*')
+
+    expect(f.text).toBe('a\n>b')
+    expect(f.entities).toEqual([{ type: 'bold', offset: 0, length: 4 }])
   })
 })

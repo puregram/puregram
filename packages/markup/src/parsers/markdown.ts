@@ -32,10 +32,11 @@ interface State {
   text: string
   entities: Entity[]
   depth: number
+  origin?: { offset: number, source: string }
 }
 
 function fail (s: State, msg: string, at = s.pos) {
-  throw new MarkupParseError(msg, at, s.src)
+  throw new MarkupParseError(msg, at + (s.origin?.offset ?? 0), s.origin?.source ?? s.src)
 }
 
 function startsWith (s: State, str: string): boolean {
@@ -462,7 +463,14 @@ export function parseMarkdown (source: string) {
       end += 1
     }
 
-    const paragraph: State = { src: lines.slice(i, end).join('\n'), pos: 0, text: s.text, entities: s.entities, depth: 0 }
+    const paragraph: State = {
+      src: lines.slice(i, end).join('\n'),
+      pos: 0,
+      text: s.text,
+      entities: s.entities,
+      depth: 0,
+      origin: { offset: lineStart, source: src }
+    }
 
     parseBlockContent(paragraph)
 
