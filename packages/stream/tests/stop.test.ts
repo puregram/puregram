@@ -180,8 +180,10 @@ function makeFakeTg () {
 
     return Promise.resolve(true)
   })
-  const useHook = vi.fn((_name: string, middleware: StopMiddleware) => {
-    hooks.push(middleware)
+  const useHook = vi.fn((name: string, middleware: StopMiddleware) => {
+    if (name === 'onUpdate') {
+      hooks.push(middleware)
+    }
   })
 
   return {
