@@ -170,9 +170,10 @@ export function expandSentinels (parsed: Formatted, slots: readonly Piece[]) {
     }
 
     const newUrl = next.url
+    const literalUrl = e.url ?? ''
 
     // reclassify text_link → text_mention when url is now a valid tg://user?id=N
-    if (next.type === 'text_link' && newUrl !== undefined && newUrl.startsWith('tg://user?id=')) {
+    if (next.type === 'text_link' && newUrl !== undefined && literalUrl.startsWith('tg://user?id=') && newUrl.startsWith('tg://user?id=')) {
       const id = parseInt(newUrl.slice('tg://user?id='.length), 10)
 
       if (!Number.isNaN(id)) {
@@ -183,7 +184,7 @@ export function expandSentinels (parsed: Formatted, slots: readonly Piece[]) {
     }
 
     // reclassify text_link → custom_emoji when url is now a valid tg://emoji?id=…
-    if (next.type === 'text_link' && newUrl !== undefined && newUrl.startsWith('tg://emoji?')) {
+    if (next.type === 'text_link' && newUrl !== undefined && literalUrl.startsWith('tg://emoji?') && newUrl.startsWith('tg://emoji?')) {
       const id = readQueryParam(newUrl.slice('tg://emoji?'.length), 'id')
 
       if (id !== undefined && id !== '') {
@@ -194,7 +195,7 @@ export function expandSentinels (parsed: Formatted, slots: readonly Piece[]) {
     }
 
     // reclassify text_link → date_time when url is now a valid tg://time?unix=N(&format=F)
-    if (next.type === 'text_link' && newUrl !== undefined && newUrl.startsWith('tg://time?')) {
+    if (next.type === 'text_link' && newUrl !== undefined && literalUrl.startsWith('tg://time?') && newUrl.startsWith('tg://time?')) {
       const query = newUrl.slice('tg://time?'.length)
       const unixRaw = readQueryParam(query, 'unix')
       const unix = unixRaw !== undefined ? parseInt(unixRaw, 10) : NaN

@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest'
 
 import { Formatted } from '../src/formatted'
 import { interpolate } from '../src/interpolate'
+import { html } from '../src/parsers/html'
+import { md } from '../src/parsers/markdown'
 
 describe('interpolate', () => {
   it('concatenates plain string pieces', () => {
@@ -59,5 +61,25 @@ describe('interpolate', () => {
       { type: 'bold', offset: 0, length: 1 },
       { type: 'italic', offset: 2, length: 1 }
     ])
+  })
+})
+
+describe('interpolated tg:// urls', () => {
+  it('keeps a fully interpolated tg:// url a text_link', () => {
+    const user = 'tg://user?id=42'
+    const emoji = 'tg://emoji?id=5448'
+    const time = 'tg://time?unix=1700000000'
+
+    expect(md`[a](${user})`.entities).toEqual([{ type: 'text_link', offset: 0, length: 1, url: user }])
+    expect(md`[a](${emoji})`.entities).toEqual([{ type: 'text_link', offset: 0, length: 1, url: emoji }])
+    expect(md`[a](${time})`.entities).toEqual([{ type: 'text_link', offset: 0, length: 1, url: time }])
+    expect(html`<a href="${user}">a</a>`.entities).toEqual([{ type: 'text_link', offset: 0, length: 1, url: user }])
+  })
+
+  it('still reclassifies when the template literal carries the tg:// prefix', () => {
+    expect(md`[a](tg://user?id=${42})`.entities[0]).toMatchObject({ type: 'text_mention', user: { id: 42 } })
+    expect(md`[a](tg://emoji?id=${'5448'})`.entities[0]).toMatchObject({ type: 'custom_emoji', custom_emoji_id: '5448' })
+    expect(md`[a](tg://time?unix=${1700000000})`.entities[0]).toMatchObject({ type: 'date_time', unix_time: 1700000000 })
+    expect(html`<a href="tg://user?id=${42}">a</a>`.entities[0]).toMatchObject({ type: 'text_mention', user: { id: 42 } })
   })
 })
