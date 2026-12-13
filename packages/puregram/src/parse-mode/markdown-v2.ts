@@ -14,6 +14,8 @@ const join = (template: TemplateStringsArray, ...args: unknown[]) => {
   return result
 }
 
+const escapeUrl = (source: string) => replaceChars(source, ['\\', ')'])
+
 const escapeCode = (source: string) => replaceChars(source, ['\\', '`'])
 
 /** markdown V2 parse mode */
@@ -98,14 +100,14 @@ export class MarkdownV2 {
   /** uRL with text */
   static url (source: string, link: string, escape = true) {
     const text = escape ? MarkdownV2.escape(source) : source
-    const url = escape ? replaceChars(link, ['\\', ')']) : link
+    const url = escape ? escapeUrl(link) : link
 
     return `[${text}](${url})`
   }
 
   /** mention the user */
   static mention (source: string, id: number | string, escape = true) {
-    return `[${escape ? MarkdownV2.escape(source) : source}](tg://user?id=${id})`
+    return `[${escape ? MarkdownV2.escape(source) : source}](tg://user?id=${escapeUrl(String(id))})`
   }
 
   /** preformatted code */
@@ -117,7 +119,7 @@ export class MarkdownV2 {
   static pre (source: string, language?: string, escape = true) {
     const quotes = '```'
 
-    return `${quotes}${language ?? ''}\n${escape ? escapeCode(source) : source}\n${quotes}`
+    return `${quotes}${language?.replace(/[^\w+#.-]/g, '') ?? ''}\n${escape ? escapeCode(source) : source}\n${quotes}`
   }
 
   /** quotation */
@@ -127,6 +129,6 @@ export class MarkdownV2 {
 
   /** custom emoji */
   static emoji (emoji: string, id: string) {
-    return `![${emoji}](tg://emoji?id=${id})`
+    return `![${MarkdownV2.escape(emoji)}](tg://emoji?id=${escapeUrl(id)})`
   }
 }
