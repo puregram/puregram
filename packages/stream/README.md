@@ -233,8 +233,10 @@ interface StreamResult {
 | user presses the stop button              | stop pulling, set `result.stopped = true`, finalize the partial only under `keepOnStop`   |
 | chat is not private                       | throws synchronously **before** consuming the source                                      |
 | `maxEditBackoff` exceeded on a draft      | drop the draft, `skipped` += 1, continue                                                  |
+| a draft fails with `429`                  | `onError` called, no draft goes out until `retry_after` has passed (ticks in between count as `skipped`), the final `sendMessage` is unaffected |
 | any finalizing `sendMessage` fails        | `onError` called, the source is cancelled, the error bubbles up                           |
-| text exceeds the window                   | split at a newline (or whitespace without `parseMode`/`rich`) near the limit, never inside a surrogate pair; with `parseMode` or `rich` a split can still land inside a markup span when no newline is close |
+| text exceeds the window                   | split at a newline (or whitespace without `parseMode`/`rich`) near the limit, never inside a surrogate pair or a grapheme cluster (zwj emoji, flags, combining marks) unless a single cluster is longer than 64 code units; with `parseMode` or `rich` a split can still land inside a markup span when no newline is close |
+| stop, abort or send failure while the source waits for its next chunk | the upstream is closed at once: `return()` on iterators, `reader.cancel()` on web streams, listeners detached on emitters. an async generator parked on its own `await` only exits when that await settles |
 | strict-parse failure on finalize          | falls back to raw text, `onError` called                                                  |
 
 ## auto-detect vs named adapters
