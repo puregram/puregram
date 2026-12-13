@@ -170,7 +170,7 @@ interface ThrottlerExtension {
   readonly pending: number      // callers currently parked across all buckets
   readonly chatWindows: number  // distinct per-chat windows tracked
   readonly groupWindows: number // distinct per-group windows tracked
-  sweep: () => void             // drop expired buckets (runs implicitly on acquire)
+  sweep: () => void             // drop expired buckets (also runs implicitly every 5s while acquiring)
 }
 ```
 
@@ -180,11 +180,14 @@ setInterval(() => {
 }, 5_000)
 ```
 
+on `tg.shutdown()` every request still waiting for a slot is rejected with `ThrottlerShutdownError` (carrying `.method`) and its timer is cleared, so nothing sends after shutdown and no sleeping timer keeps the process alive. the plugin works again if the bot is restarted
+
 ## errors
 
 | error | when |
 |---|---|
 | `ThrottlerDroppedError` | `mode: 'drop'` and `maxQueueDepth` is reached for a bucket |
+| `ThrottlerShutdownError` | `tg.shutdown()` ran while the request was still waiting for a slot |
 
 ```ts
 import { ThrottlerDroppedError } from '@puregram/throttler'
@@ -199,6 +202,7 @@ import { ThrottlerDroppedError } from '@puregram/throttler'
 import {
   throttler,
   ThrottlerDroppedError,
+  ThrottlerShutdownError,
   // sliding-window primitives — for advanced integrations or custom plugins
   createWindow,
   BucketRegistry

@@ -111,7 +111,7 @@ throttler(options?: ThrottlerOptions)
 
 | option | type | default | description |
 |---|---|---|---|
-| `globalPerSec` | `number` | `30` | global cap, requests/sec across the whole bot |
+| `globalPerSec` | `number` | `30` | global cap, requests/sec across the whole bot. all three caps must be positive (`0`/negative/`NaN` throw `RangeError`; `Infinity` disables a cap) |
 | `perChatPerSec` | `number` | `1` | per-private-chat cap, messages/sec |
 | `perGroupPerMin` | `number` | `20` | per-group cap, messages/min |
 | `perMethod` | `Record<string, { perChatPerSec?, perGroupPerMin? }>` | `{}` | per-method overrides of the per-chat / per-group caps. methods listed here get isolated buckets — see [per-method overrides](#per-method-overrides) |
@@ -193,7 +193,7 @@ interface ThrottlerExtension {
   readonly chatWindows: number
   /** number of distinct per-group windows currently tracked */
   readonly groupWindows: number
-  /** drop expired buckets — happens implicitly on every acquire; useful in long-running tests */
+  /** drop expired buckets — also runs implicitly, at most every 5s, while requests are acquired */
   sweep: () => void
 }
 ```
@@ -206,12 +206,15 @@ setInterval(() => {
 
 ---
 
+on `tg.shutdown()` every request still waiting for a slot is rejected with `ThrottlerShutdownError` (carrying `.method`) and its timer is cleared, so nothing sends after shutdown and no sleeping timer keeps the process alive. the plugin works again if the bot is restarted
+
 ## exported types
 
 ```ts
 import {
   throttler,
   ThrottlerDroppedError,
+  ThrottlerShutdownError,
   type ThrottlerExtension,
   type ThrottlerOptions,
   // sliding-window primitives, exported for advanced integrations / custom plugins
