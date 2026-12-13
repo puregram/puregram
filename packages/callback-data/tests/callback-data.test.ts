@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 
-import { describe, expect, it, vi } from 'vitest'
+import type { Filter } from '@puregram/api'
+import { describe, expect, expectTypeOf, it, vi } from 'vitest'
 
 import { CallbackDataBuilder, CallbackDataInvalid, CallbackDataTooLong, defineCallbackData } from '../src'
 
@@ -320,3 +321,24 @@ function makeCallbackUpdate (data: string) {
     raw: { data }
   } as never
 }
+
+describe('.with() array narrowing', () => {
+  const base = () => defineCallbackData('x').literal('k', ['ban', 'kick'] as const)
+
+  type Payload<C> = C extends { filter: Filter<unknown, { payload: infer P }> } ? P : never
+
+  it('keeps the field type when the array contains a predicate', () => {
+    const cd = base().with({ k: ['ban', () => true] as const })
+
+    expectTypeOf<Payload<typeof cd>['k']>().toEqualTypeOf<'ban' | 'kick'>()
+    expect(cd.filter(makeCallbackUpdate(cd.pack({ k: 'kick' })))).toBe(true)
+  })
+
+  it('still narrows literal-only arrays', () => {
+    const cd = base().with({ k: ['ban'] as const })
+
+    expectTypeOf<Payload<typeof cd>['k']>().toEqualTypeOf<'ban'>()
+    expect(cd.filter(makeCallbackUpdate(cd.pack({ k: 'kick' })))).toBe(false)
+    expect(cd.filter(makeCallbackUpdate(cd.pack({ k: 'ban' })))).toBe(true)
+  })
+})

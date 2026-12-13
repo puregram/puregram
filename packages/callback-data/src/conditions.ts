@@ -34,8 +34,8 @@ export type ConditionalObject<S extends Record<string, Accepted>> = {
  * - `missing` → undefined
  * - `present` → NonNullable<S[K]>
  * - literal value → that literal
- * - array of matchers → narrowed to literal union members
- * - predicate → no narrowing
+ * - array of literals → narrowed to literal union members
+ * - predicate, or array containing a predicate → no narrowing
  */
 export type ValidateConditions<C, S> = {
   [Key in keyof C & keyof S]:
@@ -43,7 +43,9 @@ export type ValidateConditions<C, S> = {
       C[Key] extends PresentMarker ? NonNullable<S[Key]> :
         C[Key] extends Predicate<S[Key]> ? S[Key] :
           C[Key] extends readonly (infer V)[] ?
-            Extract<V, S[Key]> extends never ? S[Key] : Extract<V, S[Key]>
+            [Extract<V, Predicate<S[Key]>>] extends [never] ?
+                [Extract<V, S[Key]>] extends [never] ? S[Key] : Extract<V, S[Key]>
+              : S[Key]
             : C[Key] extends S[Key] ? C[Key] : S[Key]
 }
 
