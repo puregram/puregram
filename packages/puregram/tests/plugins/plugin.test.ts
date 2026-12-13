@@ -115,3 +115,67 @@ describe('plugin install timing', () => {
     expect(tg.has('recorder')).toBe(true)
   })
 })
+
+describe('concurrent api calls during async install', () => {
+  const makeBot = (events: string[]) => {
+    const tg = new Telegram({
+      token: 'X',
+      bot,
+      httpClient: {
+        request: () => {
+          events.push('http')
+
+          return Promise.resolve({ status: 200, json: () => Promise.resolve({ ok: true, result: true }) })
+        }
+      }
+    })
+
+    return tg.extend(createPlugin({
+      name: 'slow',
+      install: async () => {
+        await new Promise(resolve => setTimeout(resolve, 20))
+        events.push('installed')
+
+        return {}
+      }
+    }))
+  }
+
+  it('holds every concurrent call until the install finishes', async () => {
+    const events: string[] = []
+    const tg = makeBot(events)
+
+    await Promise.all([tg.api.getMyName(), tg.api.getMyName()])
+
+    expect(events).toEqual(['installed', 'http', 'http'])
+  })
+
+  it('lets an install make its own api calls without deadlocking', async () => {
+    const events: string[] = []
+    const tg = new Telegram({
+      token: 'X',
+      bot,
+      httpClient: {
+        request: () => {
+          events.push('http')
+
+          return Promise.resolve({ status: 200, json: () => Promise.resolve({ ok: true, result: true }) })
+        }
+      }
+    })
+
+    tg.extend(createPlugin({
+      name: 'eager',
+      install: async (self) => {
+        await self.api.getMyName()
+        events.push('installed')
+
+        return {}
+      }
+    }))
+
+    await tg.api.getMyDescription()
+
+    expect(events).toEqual(['http', 'installed', 'http'])
+  })
+})

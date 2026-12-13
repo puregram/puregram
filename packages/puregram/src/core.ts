@@ -50,7 +50,8 @@ export abstract class TelegramCore<Ext = unknown> {
   protected readonly cleanups: (() => Promise<void>)[] = []
   protected started = false
   protected startPromise: Promise<void> | undefined
-  private installingPlugins = false
+  private installPromise: Promise<void> | undefined
+  private readonly installScope = createInstallScope()
   private readonly apiCaller: ApiCaller
 
   protected constructor (readonly options: CoreOptions = {}, debug?: (template: string, ...args: unknown[]) => void) {
@@ -552,31 +553,30 @@ export abstract class TelegramCore<Ext = unknown> {
   }
 
   protected async settlePlugins () {
-    if (this.installingPlugins) {
-      return
+    if (this.installPromise !== undefined) {
+      if (this.installScope === undefined || this.installScope.getStore() === true) {
+        return
+      }
+
+      return this.installPromise
     }
 
     const order = resolveInstallOrder(this.pendingPlugins)
 
-    this.installingPlugins = true
-
-    try {
-      for (const plugin of order) {
-        if (this.plugins.has(plugin.name)) {
-          continue
-        }
-
-        const install = plugin.install as (tg: this) => unknown
-        const ext = await install.call(plugin, this)
-
-        this.plugins.set(plugin.name, ext)
-        Object.defineProperty(this, plugin.name, {
-          value: ext, enumerable: true, configurable: false
-        })
-      }
-    } finally {
-      this.installingPlugins = false
+    if (order.every(plugin => this.plugins.has(plugin.name))) {
+      return
     }
+
+    const run = () => this.installAll(order)
+    const installing = Promise.resolve()
+      .then(() => this.installScope === undefined ? run() : this.installScope.run(true, run))
+      .finally(() => {
+        this.installPromise = undefined
+      })
+
+    this.installPromise = installing
+
+    return installing
   }
 
   protected async bootstrap () {
@@ -611,8 +611,36 @@ export abstract class TelegramCore<Ext = unknown> {
     }
   }
 
+  private async installAll (order: Plugin<string, unknown, never>[]) {
+    for (const plugin of order) {
+      if (this.plugins.has(plugin.name)) {
+        continue
+      }
+
+      const install = plugin.install as (tg: this) => unknown
+      const ext = await install.call(plugin, this)
+
+      this.plugins.set(plugin.name, ext)
+      Object.defineProperty(this, plugin.name, {
+        value: ext, enumerable: true, configurable: false
+      })
+    }
+  }
+
   protected abstract callApi (method: string, params?: Record<string, unknown>): Promise<unknown>
   protected abstract reportDispatchError (error: Error, raw: Record<string, unknown>): void | Promise<void>
+}
+
+interface InstallScope {
+  getStore: () => boolean | undefined
+  run: <R>(store: boolean, fn: () => R) => R
+}
+
+function createInstallScope () {
+  const load = (globalThis as { process?: { getBuiltinModule?: (id: string) => unknown } }).process?.getBuiltinModule
+  const hooks = load?.('node:async_hooks') as { AsyncLocalStorage?: new () => InstallScope } | undefined
+
+  return hooks?.AsyncLocalStorage === undefined ? undefined : new hooks.AsyncLocalStorage()
 }
 
 // closes over `tg.bot.username` so `tg.command('foo')` validates `@bot` suffixes
