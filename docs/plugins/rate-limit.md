@@ -197,8 +197,8 @@ if (key !== undefined) {
 
 | field | type | default | description |
 |---|---|---|---|
-| `limit` | `number` | — | maximum hits permitted in the window; `0` blocks every hit |
-| `window` | `number` | — | window length in **seconds** |
+| `limit` | `number` | — | maximum hits permitted in the window; `0` blocks every hit, `Infinity` never blocks. `NaN` and negative values throw `RangeError` |
+| `window` | `number` | — | window length in **seconds**. must be finite and above zero, otherwise `RangeError` — `rateLimitFilter` and `rateLimitMiddleware` throw it when created, `tg.rateLimit.check` / `hit` reject with it |
 | `bucket` | `string` | `'default'` | sub-key — one user, multiple buckets = multiple independent counters |
 | `onLimitExceeded` | `RateLimitCallback` | plugin-level fallback | per-call override. ignored by `tg.rateLimit.check` |
 
