@@ -1345,8 +1345,7 @@ export type editMessageCaption = {
     (params: EditMessageCaptionParams & {
         inline_message_id: string;
     }): Promise<true>;
-    (params: EditMessageCaptionParams & Required<Pick<EditMessageCaptionParams, "chat_id" | "message_id">>): Promise<TelegramMessage>;
-    (params: EditMessageCaptionParams): Promise<TelegramMessage | true>;
+    (params: EditMessageCaptionParams): Promise<TelegramMessage>;
 };
 
 /**
@@ -1441,8 +1440,7 @@ export type editMessageLiveLocation = {
     (params: EditMessageLiveLocationParams & {
         inline_message_id: string;
     }): Promise<true>;
-    (params: EditMessageLiveLocationParams & Required<Pick<EditMessageLiveLocationParams, "chat_id" | "message_id">>): Promise<TelegramMessage>;
-    (params: EditMessageLiveLocationParams): Promise<TelegramMessage | true>;
+    (params: EditMessageLiveLocationParams): Promise<TelegramMessage>;
 };
 
 /**
@@ -1484,8 +1482,7 @@ export type editMessageMedia = {
     (params: EditMessageMediaParams & {
         inline_message_id: string;
     }): Promise<true>;
-    (params: EditMessageMediaParams & Required<Pick<EditMessageMediaParams, "chat_id" | "message_id">>): Promise<TelegramMessage>;
-    (params: EditMessageMediaParams): Promise<TelegramMessage | true>;
+    (params: EditMessageMediaParams): Promise<TelegramMessage>;
 };
 
 /**
@@ -1523,8 +1520,7 @@ export type editMessageReplyMarkup = {
     (params: EditMessageReplyMarkupParams & {
         inline_message_id: string;
     }): Promise<true>;
-    (params: EditMessageReplyMarkupParams & Required<Pick<EditMessageReplyMarkupParams, "chat_id" | "message_id">>): Promise<TelegramMessage>;
-    (params: EditMessageReplyMarkupParams): Promise<TelegramMessage | true>;
+    (params: EditMessageReplyMarkupParams): Promise<TelegramMessage>;
 };
 
 /**
@@ -1582,8 +1578,7 @@ export type editMessageText = {
     (params: EditMessageTextParams & {
         inline_message_id: string;
     }): Promise<true>;
-    (params: EditMessageTextParams & Required<Pick<EditMessageTextParams, "chat_id" | "message_id">>): Promise<TelegramMessage>;
-    (params: EditMessageTextParams): Promise<TelegramMessage | true>;
+    (params: EditMessageTextParams): Promise<TelegramMessage>;
 };
 
 /**
@@ -5402,8 +5397,7 @@ export type setGameScore = {
     (params: SetGameScoreParams & {
         inline_message_id: string;
     }): Promise<true>;
-    (params: SetGameScoreParams & Required<Pick<SetGameScoreParams, "chat_id" | "message_id">>): Promise<TelegramMessage>;
-    (params: SetGameScoreParams): Promise<TelegramMessage | true>;
+    (params: SetGameScoreParams): Promise<TelegramMessage>;
 };
 
 /**
@@ -5883,8 +5877,7 @@ export type stopMessageLiveLocation = {
     (params: StopMessageLiveLocationParams & {
         inline_message_id: string;
     }): Promise<true>;
-    (params: StopMessageLiveLocationParams & Required<Pick<StopMessageLiveLocationParams, "chat_id" | "message_id">>): Promise<TelegramMessage>;
-    (params: StopMessageLiveLocationParams): Promise<TelegramMessage | true>;
+    (params: StopMessageLiveLocationParams): Promise<TelegramMessage>;
 };
 
 /**

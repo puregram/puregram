@@ -237,7 +237,7 @@ an ephemeral message is visible to one user. an incoming ephemeral command carri
 tg.onMessage(message => message.send('only the sender sees this'))
 ```
 
-pass `ephemeral: false` to answer with a regular message instead — the flag is consumed by the shortcut and never reaches telegram. `edit` / `editCaption` / `editMedia` / `editReplyMarkup` / `delete` on an ephemeral message route to the `editEphemeralMessage*` / `deleteEphemeralMessage` twins, which address it by `receiver_user_id` rather than `message_id`
+`ephemeral: true` outside an ephemeral context rejects the returned promise with a `TypeError` instead of throwing synchronously. pass `ephemeral: false` to answer with a regular message instead — the flag is consumed by the shortcut and never reaches telegram. `edit` / `editCaption` / `editMedia` / `editReplyMarkup` / `delete` on an ephemeral message route to the `editEphemeralMessage*` / `deleteEphemeralMessage` twins, which address it by `receiver_user_id` rather than `message_id`
 
 bot api 10.4 also supports ephemeral replies identified **only by a callback query**. omit `receiver_user_id`; `chat_id` is then unnecessary and ignored if supplied. this works for private, group, channel, inline and non-member chats, except channel direct messages. the callback must still be answered separately:
 

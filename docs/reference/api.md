@@ -17,7 +17,7 @@ puregram exposes the bot api at three levels of abstraction (see [the three-laye
 
 ### editing inline messages
 
-`editMessageText`, `editMessageCaption`, `editMessageMedia`, `editMessageReplyMarkup`, `editMessageLiveLocation`, `stopMessageLiveLocation` and `setGameScore` return the edited message for a `chat_id` + `message_id` target and `true` for an `inline_message_id` target. the raw layer types this precisely: params with a literal `inline_message_id` resolve `Promise<true>`, params with `chat_id` and `message_id` resolve `Promise<TelegramMessage>`, and anything wider resolves `Promise<TelegramMessage | true>`
+`editMessageText`, `editMessageCaption`, `editMessageMedia`, `editMessageReplyMarkup`, `editMessageLiveLocation`, `stopMessageLiveLocation` and `setGameScore` return the edited message for a `chat_id` + `message_id` target and `true` for an `inline_message_id` target. through `tg.api` they are typed `Promise<TelegramMessage>` so existing callers keep compiling; when you pass `inline_message_id`, the runtime value is `true`, so check `result === true` before reading message fields. the bare method types (`editMessageText` etc. exported from the generated methods) additionally resolve `Promise<true>` for params with a literal `inline_message_id`
 
 ## reference pages
 

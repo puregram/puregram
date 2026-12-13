@@ -177,21 +177,6 @@ function emitInlineAwareOverloads (method: SchemaMethod, message: ts.TypeNode) {
       ]),
       trueType
     ),
-    signature(
-      ts.factory.createIntersectionTypeNode([
-        params,
-        ts.factory.createTypeReferenceNode('Required', [
-          ts.factory.createTypeReferenceNode('Pick', [
-            params,
-            ts.factory.createUnionTypeNode([
-              ts.factory.createLiteralTypeNode(ts.factory.createStringLiteral('chat_id')),
-              ts.factory.createLiteralTypeNode(ts.factory.createStringLiteral('message_id'))
-            ])
-          ])
-        ])
-      ]),
-      message
-    ),
-    signature(params, ts.factory.createUnionTypeNode([message, trueType]))
+    signature(params, message)
   ])
 }
