@@ -25,38 +25,50 @@ export function createBot ({ token, adminUserId }: BotConfig) {
     })
   )
 
-  telegram.onMessage(async (message, next) => {
+  telegram.command('start', async (message) => {
     const fromId = message.from?.id
 
     if (fromId === undefined) {
+      return
+    }
+
+    await subscribers.add(fromId)
+
+    return message.send(
+      'subscribed!\n\n'
+      + `your user id: ${fromId}\n\n`
+      + 'the admin will use this bot to broadcast announcements. send /stop to opt out at any time'
+    )
+  })
+
+  telegram.command('stop', async (message) => {
+    const fromId = message.from?.id
+
+    if (fromId === undefined) {
+      return
+    }
+
+    await subscribers.remove(fromId)
+
+    return message.send('unsubscribed — you won\'t receive future broadcasts')
+  })
+
+  telegram.command('stats', async (message, next) => {
+    if (message.from?.id !== adminUserId) {
       return next()
     }
 
-    if (message.text === '/start') {
-      await subscribers.add(fromId)
+    return message.send(`subscribers: ${await subscribers.size()}`)
+  })
 
-      return message.send(
-        'subscribed!\n\n'
-        + `your user id: ${fromId}\n\n`
-        + 'the admin will use this bot to broadcast announcements. send /stop to opt out at any time'
-      )
+  telegram.command('broadcast', async (message) => {
+    const fromId = message.from?.id
+
+    if (fromId === undefined) {
+      return
     }
 
-    if (message.text === '/stop') {
-      await subscribers.remove(fromId)
-
-      return message.send('unsubscribed — you won\'t receive future broadcasts')
-    }
-
-    if (message.text === '/stats' && fromId === adminUserId) {
-      return message.send(`subscribers: ${await subscribers.size()}`)
-    }
-
-    if (message.text === '/broadcast') {
-      return handleBroadcast(message, fromId, adminUserId, subscribers, telegram)
-    }
-
-    return next()
+    return handleBroadcast(message, fromId, adminUserId, subscribers, telegram)
   })
 
   return { telegram, subscribers }
