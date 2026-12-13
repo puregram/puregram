@@ -153,7 +153,7 @@ for (const id of userIds) {
 
 | option | type | default | description |
 |---|---|---|---|
-| `globalPerSec` | `number` | `30` | global cap, requests/second across the whole bot |
+| `globalPerSec` | `number` | `30` | global cap, requests/second across the whole bot. all three caps must be positive (`0`/negative/`NaN` throw `RangeError`; `Infinity` disables a cap) |
 | `perChatPerSec` | `number` | `1` | per-private-chat cap, messages/second |
 | `perGroupPerMin` | `number` | `20` | per-group cap, messages/minute |
 | `perMethod` | `Record<string, { perChatPerSec?, perGroupPerMin? }>` | `{}` | per-method overrides — methods listed here get isolated buckets |
