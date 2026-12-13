@@ -77,6 +77,8 @@ tg.onMessage(filters.hasText, (message) => {
 })
 ```
 
+predicates are evaluated lazily, in priority order, when the chain reaches them: a predicate whose handler is never reached (an earlier handler did not call `next()`) does not run, and each handler sees its own `update.match`
+
 filters use a `kinds` metadata fast-path — the dispatcher skips evaluating the predicate when `update.kind` is outside the filter's declared domain. codegen'd `hasX` filters carry this metadata automatically
 
 ## built-in filters
