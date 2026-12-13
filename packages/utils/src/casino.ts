@@ -17,9 +17,14 @@ const ORDER: readonly CasinoValue[] = [
   CasinoValue.Seven
 ]
 
-/** decodes the slot-machine dice value (1..64) into its 3-symbol display */
+/** decodes the slot-machine dice value (1..64) into its 3-symbol display. throws a `RangeError` outside that range */
 export function getCasinoValues (source: number | string) {
   const input = typeof source === 'string' ? Number.parseInt(source, 10) : source
+
+  if (!Number.isInteger(input) || input < 1 || input > 64) {
+    throw new RangeError(`casino value must be an integer in 1..64, got ${String(source)}`)
+  }
+
   const base4 = Number.parseInt(toBase4Digits(input).join(''), 10) - 1
   const padded = String(base4).padStart(3, '0')
   const out: CasinoValue[] = []

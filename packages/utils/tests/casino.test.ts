@@ -27,3 +27,11 @@ describe('getCasinoValues', () => {
     }
   })
 })
+
+describe('getCasinoValues range', () => {
+  it('throws a RangeError outside 1..64 or for non-numbers', () => {
+    for (const bad of [0, 65, -1, 1.5, Number.NaN, 'x', '']) {
+      expect(() => getCasinoValues(bad)).toThrow(RangeError)
+    }
+  })
+})
