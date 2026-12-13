@@ -188,7 +188,7 @@ the result is a `WidgetHtml`:
 
 `sendWidget` serializes the definition through `content`, which checks the HTML limits before any request
 
-compression builds may differ near the limit. the server is authoritative; [telegram recommends Python's `zlib.compress(html, 9)`](https://core.telegram.org/bots/widgets#counting-the-size) for an exact count. aim below 3800 bytes. pass plain HTML to the API: compression is only a local preflight, not a payload to upload. interpolate only into text or quoted attributes, not tag names, event handlers or URLs you have not validated.
+compression builds may differ near the limit. the server is authoritative; [telegram recommends Python's `zlib.compress(html, 9)`](https://core.telegram.org/bots/widgets#counting-the-size) for an exact count. aim below 3800 bytes. pass plain HTML to the API: compression is only a local preflight, not a payload to upload. plain values interpolate only into text or quoted attribute values: tag names, attribute names and unquoted values throw `WidgetHtmlContextError`, as do `javascript:`, `vbscript:` and `data:` urls in `href`, `src`, `action`, `formaction`, `xlink:href`, `poster`, `background` and `data` (use `raw()` for trusted markup or urls). never interpolate untrusted strings into event-handler attributes.
 
 ### state codecs
 
@@ -217,7 +217,7 @@ send through the current message or client; `chat` and `public` are inferred fro
 | `content({ chat?, public?, allowQueries?, shared?, ...InputWidgetMessageContent fields })` | an `InputWidgetMessageContent` (`width`, `height`, `caption`, `parse_mode`, …) for an inline `article` result (refused on prod for now, see above) |
 | `sharedContent(widgetId, { chat?, ...InputSharedWidgetMessageContent fields })` | reuse an existing shared widget in an inline `article` (test server only) |
 | `editState(tg, target, { chat?, public? })` | `editMessageWidgetData`. `target` is `{ chat_id, message_id }`, `{ inline_message_id }` or a `WidgetQueryUpdate`. returns the API's `true` on success and `false` on `message is not modified`; every other error is rethrown. an empty edit can succeed without changing state |
-| `editShared(tg, widgetId, value, { cacheTime? })` | `editSharedWidgetData`; public state is required (`null` clears it). `cacheTime` must be an integer at least 5 (`RangeError` otherwise); the server clamps values above 3600. to change only the refresh period, resend the current public state |
+| `editShared(tg, widgetId, value, { cacheTime? })` | `editSharedWidgetData`; public state is required (`null` clears it). `cacheTime` must be an integer from 5 to 3600 (`RangeError` otherwise). to change only the refresh period, resend the current public state |
 | `decode(message)` | `{ chat, public }` from a message's `widget` (raw or structure) |
 
 in `editState` and `sendWidget`, a state key that is `undefined` is left alone and `null` clears it. raw HTML remains supported as `tg.sendWidget(chatId, htmlString, rawApiOptions)`; `tg.api.sendWidget` keeps the Bot API's all-object form.
@@ -270,7 +270,7 @@ after dispatch, the plugin answers every `widget_query` / `shared_widget_query` 
 | `chat_data`, `public_data` | 1024 utf-8 bytes, `''` clears | state codecs |
 | query `data` (widget → bot) | 1–64 utf-8 bytes | `queryData().encode` |
 | answer `data` (bot → widget) | 1024 bytes, within 15 s | server |
-| `cache_time` | 5..3600 seconds; above 3600 is clamped by the server | `editShared` / server |
+| `cache_time` | 5..3600 seconds | `editShared` |
 
 ### requests, wallet and state
 

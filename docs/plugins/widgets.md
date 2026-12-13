@@ -80,7 +80,7 @@ this example keeps counters in memory; persist them for use across restarts. an 
 
 ## HTML and limits
 
-`html` escapes text and quoted attribute values. nested `html` composes markup, and `raw(source)` inserts trusted HTML or CSS. inside `<script>`, use `js(value)` for JSON-serializable data; inside `<style>`, only `raw()` is accepted. do not interpolate untrusted code, tag names, event handlers or unchecked URLs.
+`html` escapes text and quoted attribute values. nested `html` composes markup, and `raw(source)` inserts trusted HTML or CSS. inside `<script>`, use `js(value)` for JSON-serializable data; inside `<style>`, only `raw()` is accepted. plain values can only go into text or quoted attribute values: tag names, attribute names and unquoted values throw `WidgetHtmlContextError`, and so do `javascript:`, `vbscript:` and `data:` urls in `href`, `src`, `action`, `formaction`, `xlink:href`, `poster`, `background` and `data`. use `raw()` for trusted markup or urls, and never interpolate untrusted strings into event handlers.
 
 ```ts
 import { html, js, raw } from '@puregram/widgets'
@@ -135,7 +135,7 @@ use a template for content fixed at send time. changing a layout requires a new 
 
 `message.sendWidget(Widget, { shared: true })` creates the shared widget; read its `widget.id` from the returned message. all messages showing it share the same HTML and public state. each message still has its own chat state. a static widget's forwarded copy is a snapshot without chat state; only shared forwards can request the bot. forwards are test-server-only today.
 
-call `TelegramWidget.watchPublicData()` in a shared widget to receive live public-state changes while it is visible. the initial refresh period is 30 seconds. `editShared(..., publicState, { cacheTime: 10 })` changes it; values below 5 are rejected and the server clamps values above 3600. public state is required even when changing only `cacheTime`. shared widgets accept at most one edit per second; coalesce frequent changes in application code.
+call `TelegramWidget.watchPublicData()` in a shared widget to receive live public-state changes while it is visible. the initial refresh period is 30 seconds. `editShared(..., publicState, { cacheTime: 10 })` changes it; values outside 5 to 3600 throw a `RangeError`. public state is required even when changing only `cacheTime`. shared widgets accept at most one edit per second; coalesce frequent changes in application code.
 
 ## queries and wallet outcomes
 
