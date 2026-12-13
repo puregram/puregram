@@ -118,8 +118,6 @@ describe('pack / unpack', () => {
       'a'.repeat(55) + '\u0080',
       'a'.repeat(54) + '\u0800',
       'a'.repeat(53) + '\ud83d\ude00',
-      'a'.repeat(54) + '\ud800',
-      'a'.repeat(54) + '\udc00',
       'a'.repeat(56) + '\u0000'
     ]
     const expectedSlug = createHash('md5').update('boundary').digest('base64url').slice(0, 6)
@@ -340,5 +338,47 @@ describe('.with() array narrowing', () => {
     expectTypeOf<Payload<typeof cd>['k']>().toEqualTypeOf<'ban'>()
     expect(cd.filter(makeCallbackUpdate(cd.pack({ k: 'kick' })))).toBe(false)
     expect(cd.filter(makeCallbackUpdate(cd.pack({ k: 'ban' })))).toBe(true)
+  })
+})
+
+describe('with — truthy predicates and chaining', () => {
+  it('treats any truthy predicate return as a match', () => {
+    const cd = defineCallbackData('x').string('s').with({ s: (v: string) => v.length })
+
+    expect(cd.validate(cd.pack({ s: 'abc' }))).toBe(true)
+    expect(cd.validate(cd.pack({ s: '' }))).toBe(false)
+
+    const odd = defineCallbackData('y').number('id').with({ id: (id: number) => id % 2 })
+
+    expect(odd.validate(odd.pack({ id: 1 }))).toBe(true)
+    expect(odd.validate(odd.pack({ id: 3 }))).toBe(true)
+    expect(odd.validate(odd.pack({ id: 2 }))).toBe(false)
+  })
+
+  it('keeps earlier .with conditions when a field is added afterwards', () => {
+    const cd = defineCallbackData('w').number('a').with({ a: 1 }).string('b')
+
+    expect(cd.validate(cd.pack({ a: 1, b: 'x' }))).toBe(true)
+    expect(cd.validate(cd.pack({ a: 2, b: 'x' }))).toBe(false)
+  })
+
+  it('keeps the narrowing of earlier .with conditions in the type', () => {
+    const cd = defineCallbackData('w').number('a').with({ a: 1 }).string('b')
+
+    type Payload = typeof cd extends { filter: Filter<unknown, { payload: infer P }> } ? P : never
+
+    expectTypeOf<Payload['a']>().toEqualTypeOf<1>()
+    expectTypeOf<Payload['b']>().toEqualTypeOf<string>()
+    expectTypeOf(cd.pack).parameter(0).toEqualTypeOf<{ a: number, b: string }>()
+  })
+})
+
+describe('string fields — lone surrogates', () => {
+  it('rejects lone surrogates and keeps valid pairs', () => {
+    const cd = defineCallbackData('s').string('t')
+
+    expect(() => cd.pack({ t: '\ud83d' })).toThrow(CallbackDataInvalid)
+    expect(() => cd.pack({ t: 'a\udc00b' })).toThrow(CallbackDataInvalid)
+    expect(cd.unpack(cd.pack({ t: '😀' }))).toEqual({ t: '😀' })
   })
 })

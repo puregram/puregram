@@ -53,19 +53,28 @@ export interface CallbackData<
   string: <Key extends string, O extends FieldOptions<string>>(
     key: Key,
     options?: O
-  ) => CallbackData<Simplify<State & DetermineStateKey<string, Key, O>>>
+  ) => CallbackData<
+    Simplify<State & DetermineStateKey<string, Key, O>>,
+    Simplify<Narrowed & DetermineStateKey<string, Key, O>>
+  >
 
   /** add a `number` field (signed safe integer, zigzag-varint encoded) */
   number: <Key extends string, O extends FieldOptions<number>>(
     key: Key,
     options?: O
-  ) => CallbackData<Simplify<State & DetermineStateKey<number, Key, O>>>
+  ) => CallbackData<
+    Simplify<State & DetermineStateKey<number, Key, O>>,
+    Simplify<Narrowed & DetermineStateKey<number, Key, O>>
+  >
 
   /** add a `boolean` field (encoded into the header bitmap, 0 body bytes) */
   boolean: <Key extends string, O extends FieldOptions<boolean>>(
     key: Key,
     options?: O
-  ) => CallbackData<Simplify<State & DetermineStateKey<boolean, Key, O>>>
+  ) => CallbackData<
+    Simplify<State & DetermineStateKey<boolean, Key, O>>,
+    Simplify<Narrowed & DetermineStateKey<boolean, Key, O>>
+  >
 
   /**
    * add a literal-union field. encodes as `ceil(log2(values.length))` bits in
@@ -75,7 +84,10 @@ export interface CallbackData<
     key: Key,
     values: V,
     options?: O
-  ) => CallbackData<Simplify<State & DetermineStateKey<V[number], Key, O>>>
+  ) => CallbackData<
+    Simplify<State & DetermineStateKey<V[number], Key, O>>,
+    Simplify<Narrowed & DetermineStateKey<V[number], Key, O>>
+  >
 
   /** narrow the filter further with declarative per-field conditions */
   with: <C extends ConditionalObject<State>>(
@@ -242,7 +254,7 @@ function makeCallbackData<
     return makeCallbackData<Record<string, Accepted>, Record<string, Accepted>>({
       ...internal,
       fields: [...fields, newField],
-      conditions: []
+      conditions
     })
   }
 

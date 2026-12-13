@@ -71,14 +71,7 @@ function evaluateMatcher (matcher: unknown, value: unknown): boolean {
   }
 
   if (typeof matcher === 'function') {
-    const result = (matcher as Predicate<unknown>)(value)
-
-    if (typeof result === 'boolean') {
-      return result
-    }
-
-    // non-boolean predicate returns: treat as a re-comparison against the original value
-    return result === value
+    return Boolean((matcher as Predicate<unknown>)(value))
   }
 
   return matcher === value

@@ -4,6 +4,7 @@ import type { Accepted, FieldSpec } from './types'
 import { decodeVarint, encodeVarint } from './varint'
 
 const STRING_LENGTH_LIMIT = 127
+const LONE_SURROGATE = /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/
 
 type CodeUnit = number
 
@@ -261,6 +262,10 @@ function validateState (fields: readonly FieldSpec[], state: Record<string, unkn
     } else if (field.type === 'string') {
       if (typeof value !== 'string') {
         throw new CallbackDataInvalid(field.key, `expected string, got ${typeof value}`)
+      }
+
+      if (LONE_SURROGATE.test(value)) {
+        throw new CallbackDataInvalid(field.key, 'string contains a lone utf-16 surrogate')
       }
     }
   }
