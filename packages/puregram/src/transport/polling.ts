@@ -64,6 +64,7 @@ export class PollingTransport {
 
   private slots = Infinity
   private slotsInitialized = false
+  private slotCap = Infinity
   private readonly waiters: (() => void)[] = []
   private readonly keyQueues = new Map<string, KeyQueue>()
 
@@ -116,7 +117,6 @@ export class PollingTransport {
     this.isStarted = false
     this.generation += 1
     this.retries = 0
-    this.slotsInitialized = false
 
     // release any tick parked on backpressure so the loop can observe the stop
     while (this.capacityWaiters.length > 0) {
@@ -237,10 +237,7 @@ export class PollingTransport {
       return
     }
 
-    if (!this.slotsInitialized) {
-      this.slots = options.concurrency ?? Infinity
-      this.slotsInitialized = true
-    }
+    this.syncSlots(options.concurrency ?? Infinity)
 
     // dispatch each update without awaiting — keeping this serial deadlocks any handler that
     // awaits a future update (e.g. tg.flow.waitFor / prompt called mid-handler). middleware onion
@@ -258,6 +255,19 @@ export class PollingTransport {
         this.onSettled(maxInFlight)
       }))
     }
+  }
+
+  private syncSlots (cap: number) {
+    if (!this.slotsInitialized || cap === Infinity || this.slotCap === Infinity) {
+      if (!this.slotsInitialized || cap !== this.slotCap) {
+        this.slots = cap
+      }
+    } else {
+      this.slots += cap - this.slotCap
+    }
+
+    this.slotCap = cap
+    this.slotsInitialized = true
   }
 
   private scheduleDispatch (

@@ -263,3 +263,59 @@ describe('polling concurrency + sequentializeBy', () => {
     await tg.shutdown()
   })
 })
+
+describe('polling restart', () => {
+  it('keeps the concurrency cap across stop and start while old dispatches still run', async () => {
+    const tg = new Telegram({ token: 'X', swallowDispatchErrors: true })
+    let phase: 'first' | 'second' | 'idle' = 'first'
+
+    stubApi(tg, {
+      getMe: () => ({ id: 0, is_bot: true, first_name: 'bot', username: 'testbot' }),
+      getUpdates: () => {
+        if (phase === 'first') {
+          phase = 'idle'
+
+          return [makeUpdate(1, 1)]
+        }
+
+        if (phase === 'second') {
+          phase = 'idle'
+
+          return [makeUpdate(2, 2)]
+        }
+
+        return new Promise(resolve => setTimeout(() => resolve([]), 5))
+      }
+    })
+
+    const started: number[] = []
+    const gates: (() => void)[] = []
+
+    tg.onMessage(async (m) => {
+      started.push(m.raw.message_id)
+      await new Promise<void>((resolve) => {
+        gates.push(resolve)
+      })
+    })
+
+    await tg.startPolling({ concurrency: 1 })
+    await new Promise(resolve => setTimeout(resolve, 20))
+
+    expect(started).toEqual([1])
+
+    tg.stopPolling()
+    phase = 'second'
+    await tg.startPolling({ concurrency: 1 })
+    await new Promise(resolve => setTimeout(resolve, 30))
+
+    expect(started).toEqual([1])
+
+    gates[0]?.()
+    await new Promise(resolve => setTimeout(resolve, 20))
+
+    expect(started).toEqual([1, 2])
+
+    gates[1]?.()
+    tg.stopPolling()
+  })
+})
