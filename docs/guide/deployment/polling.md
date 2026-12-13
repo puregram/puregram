@@ -101,6 +101,8 @@ tg.stopPolling()      // halts the poll loop; in-flight handlers keep running
 await tg.shutdown()   // stops polling, drains in-flight handlers, then fires onShutdown plugin hooks
 ```
 
+`shutdown()` is safe to call more than once (concurrent calls share one run), and from inside a handler (that handler is not waited for). a `startPolling()` or `startWebhook()` still starting when `shutdown()` runs resolves without starting anything: `startWebhook` returns a result with `server: undefined`. webhook deliveries that arrive while the drain runs get a `503`, so telegram redelivers them
+
 for a graceful SIGTERM handler:
 
 ```ts

@@ -1181,7 +1181,7 @@ passed to `getWebhookCallback`, `webhookHandler`, and `startWebhook`:
 
 | option | type | default | description |
 |---|---|---|---|
-| `secretToken` | `string` | none | shared secret echoed in `x-telegram-bot-api-secret-token`. mismatched/missing requests get 401 |
+| `secretToken` | `string` | none | shared secret echoed in `x-telegram-bot-api-secret-token`. mismatched/missing requests get 401. must be 1-256 characters of `A-Za-z0-9_-`; anything else (including an empty string) throws a `TypeError` |
 | `webhookReply` | `boolean` | `true` | webhook-reply optimization. methods returning `true` (chat actions, reactions, deletions, …) ride the 200 body, saving a round-trip. data-returning methods (sendMessage, getChat, …) still round-trip. invisible to userland — disable only if a proxy/firewall strips non-empty 200 bodies |
 | `timeoutMilliseconds` | `number` | `25_000` | max wait between request arrival and the 200 response. dispatch keeps running after — awaited by `tg.shutdown()`. only active with `webhookReply` |
 | `maxBodyBytes` | `number` | `1_048_576` (1 MB) | `nodeAdapter` body-size cap; oversized requests get 413. other adapters honour their framework's own limits |
