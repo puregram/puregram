@@ -131,6 +131,10 @@ function emitMethodAlias (method: SchemaMethod) {
       )]
     : []
 
+  if (returnsMessageOrTrue(method)) {
+    return tsExportTypeAlias(method.name, emitInlineAwareOverloads(method, returnType), method.description)
+  }
+
   const fnType = ts.factory.createFunctionTypeNode(
     undefined,
     paramSig,
@@ -138,4 +142,56 @@ function emitMethodAlias (method: SchemaMethod) {
   )
 
   return tsExportTypeAlias(method.name, fnType, method.description)
+}
+
+export function returnsMessageOrTrue (method: SchemaMethod) {
+  const args = new Set(method.arguments.map(a => a.name))
+
+  return method.returnType.kind === 'reference' &&
+    method.returnType.name === 'Message' &&
+    args.has('inline_message_id') &&
+    args.has('chat_id') &&
+    args.has('message_id') &&
+    /otherwise,?\s+True\s+is\s+returned/i.test(method.description)
+}
+
+function emitInlineAwareOverloads (method: SchemaMethod, message: ts.TypeNode) {
+  const params = ts.factory.createTypeReferenceNode(`${pascalCase(method.name)}Params`)
+  const signature = (type: ts.TypeNode, result: ts.TypeNode) => ts.factory.createCallSignature(
+    undefined,
+    [ts.factory.createParameterDeclaration(
+      undefined, undefined, ts.factory.createIdentifier('params'), undefined, type, undefined
+    )],
+    ts.factory.createTypeReferenceNode('Promise', [result])
+  )
+  const literal = (...fields: [string, ts.TypeNode][]) => ts.factory.createTypeLiteralNode(
+    fields.map(([name, type]) => ts.factory.createPropertySignature(undefined, name, undefined, type))
+  )
+  const trueType = ts.factory.createLiteralTypeNode(ts.factory.createTrue())
+
+  return ts.factory.createTypeLiteralNode([
+    signature(
+      ts.factory.createIntersectionTypeNode([
+        params,
+        literal(['inline_message_id', ts.factory.createKeywordTypeNode(ts.SyntaxKind.StringKeyword)])
+      ]),
+      trueType
+    ),
+    signature(
+      ts.factory.createIntersectionTypeNode([
+        params,
+        ts.factory.createTypeReferenceNode('Required', [
+          ts.factory.createTypeReferenceNode('Pick', [
+            params,
+            ts.factory.createUnionTypeNode([
+              ts.factory.createLiteralTypeNode(ts.factory.createStringLiteral('chat_id')),
+              ts.factory.createLiteralTypeNode(ts.factory.createStringLiteral('message_id'))
+            ])
+          ])
+        ])
+      ]),
+      message
+    ),
+    signature(params, ts.factory.createUnionTypeNode([message, trueType]))
+  ])
 }

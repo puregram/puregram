@@ -1341,7 +1341,13 @@ export interface EditMessageCaptionParams {
 /**
  * Use this method to edit captions of messages. On success, if the edited message is not an inline message, the edited Message is returned; otherwise, True is returned. Note that business messages that were not sent by the bot and do not contain an inline keyboard can only be edited within 48 hours from the time they were sent.
  */
-export type editMessageCaption = (params: EditMessageCaptionParams) => Promise<TelegramMessage>;
+export type editMessageCaption = {
+    (params: EditMessageCaptionParams & {
+        inline_message_id: string;
+    }): Promise<true>;
+    (params: EditMessageCaptionParams & Required<Pick<EditMessageCaptionParams, "chat_id" | "message_id">>): Promise<TelegramMessage>;
+    (params: EditMessageCaptionParams): Promise<TelegramMessage | true>;
+};
 
 /**
  * Use this method to edit a checklist on behalf of a connected business account. On success, the edited Message is returned.
@@ -1431,7 +1437,13 @@ export interface EditMessageLiveLocationParams {
 /**
  * Use this method to edit live location messages. A location can be edited until its live_period expires or editing is explicitly disabled by a call to stopMessageLiveLocation. On success, if the edited message is not an inline message, the edited Message is returned; otherwise, True is returned.
  */
-export type editMessageLiveLocation = (params: EditMessageLiveLocationParams) => Promise<TelegramMessage>;
+export type editMessageLiveLocation = {
+    (params: EditMessageLiveLocationParams & {
+        inline_message_id: string;
+    }): Promise<true>;
+    (params: EditMessageLiveLocationParams & Required<Pick<EditMessageLiveLocationParams, "chat_id" | "message_id">>): Promise<TelegramMessage>;
+    (params: EditMessageLiveLocationParams): Promise<TelegramMessage | true>;
+};
 
 /**
  * Use this method to edit animation, audio, document, live photo, photo, or video messages, or to replace a text or a rich message with media. If a message is part of a message album, then it can be edited only to an audio for audio albums, only to a document for document albums and to a photo, a live photo, or a video otherwise. When an inline message is edited, a new file can't be uploaded; use a previously uploaded file via its file_id or specify a URL. On success, if the edited message is not an inline message, the edited Message is returned; otherwise, True is returned. Note that business messages that were not sent by the bot and do not contain an inline keyboard can only be edited within 48 hours from the time they were sent.
@@ -1468,7 +1480,13 @@ export interface EditMessageMediaParams {
 /**
  * Use this method to edit animation, audio, document, live photo, photo, or video messages, or to replace a text or a rich message with media. If a message is part of a message album, then it can be edited only to an audio for audio albums, only to a document for document albums and to a photo, a live photo, or a video otherwise. When an inline message is edited, a new file can't be uploaded; use a previously uploaded file via its file_id or specify a URL. On success, if the edited message is not an inline message, the edited Message is returned; otherwise, True is returned. Note that business messages that were not sent by the bot and do not contain an inline keyboard can only be edited within 48 hours from the time they were sent.
  */
-export type editMessageMedia = (params: EditMessageMediaParams) => Promise<TelegramMessage>;
+export type editMessageMedia = {
+    (params: EditMessageMediaParams & {
+        inline_message_id: string;
+    }): Promise<true>;
+    (params: EditMessageMediaParams & Required<Pick<EditMessageMediaParams, "chat_id" | "message_id">>): Promise<TelegramMessage>;
+    (params: EditMessageMediaParams): Promise<TelegramMessage | true>;
+};
 
 /**
  * Use this method to edit only the reply markup of messages. On success, if the edited message is not an inline message, the edited Message is returned; otherwise, True is returned. Note that business messages that were not sent by the bot and do not contain an inline keyboard can only be edited within 48 hours from the time they were sent.
@@ -1501,7 +1519,13 @@ export interface EditMessageReplyMarkupParams {
 /**
  * Use this method to edit only the reply markup of messages. On success, if the edited message is not an inline message, the edited Message is returned; otherwise, True is returned. Note that business messages that were not sent by the bot and do not contain an inline keyboard can only be edited within 48 hours from the time they were sent.
  */
-export type editMessageReplyMarkup = (params: EditMessageReplyMarkupParams) => Promise<TelegramMessage>;
+export type editMessageReplyMarkup = {
+    (params: EditMessageReplyMarkupParams & {
+        inline_message_id: string;
+    }): Promise<true>;
+    (params: EditMessageReplyMarkupParams & Required<Pick<EditMessageReplyMarkupParams, "chat_id" | "message_id">>): Promise<TelegramMessage>;
+    (params: EditMessageReplyMarkupParams): Promise<TelegramMessage | true>;
+};
 
 /**
  * Use this method to edit text, rich and game messages. On success, if the edited message is not an inline message, the edited Message is returned; otherwise, True is returned. Note that business messages that were not sent by the bot and do not contain an inline keyboard can only be edited within 48 hours from the time they were sent.
@@ -1554,7 +1578,13 @@ export interface EditMessageTextParams {
 /**
  * Use this method to edit text, rich and game messages. On success, if the edited message is not an inline message, the edited Message is returned; otherwise, True is returned. Note that business messages that were not sent by the bot and do not contain an inline keyboard can only be edited within 48 hours from the time they were sent.
  */
-export type editMessageText = (params: EditMessageTextParams) => Promise<TelegramMessage>;
+export type editMessageText = {
+    (params: EditMessageTextParams & {
+        inline_message_id: string;
+    }): Promise<true>;
+    (params: EditMessageTextParams & Required<Pick<EditMessageTextParams, "chat_id" | "message_id">>): Promise<TelegramMessage>;
+    (params: EditMessageTextParams): Promise<TelegramMessage | true>;
+};
 
 /**
  * Use this method to edit data of a widget in a message sent by the bot or via the bot (for inline bots). Public data of a shared widget can be changed at most once per second. On success, True is returned.
@@ -5368,7 +5398,13 @@ export interface SetGameScoreParams {
 /**
  * Use this method to set the score of the specified user in a game message. On success, if the message is not an inline message, the Message is returned; otherwise, True is returned. Returns an error if the new score is not greater than the user's current score in the chat and force is False.
  */
-export type setGameScore = (params: SetGameScoreParams) => Promise<TelegramMessage>;
+export type setGameScore = {
+    (params: SetGameScoreParams & {
+        inline_message_id: string;
+    }): Promise<true>;
+    (params: SetGameScoreParams & Required<Pick<SetGameScoreParams, "chat_id" | "message_id">>): Promise<TelegramMessage>;
+    (params: SetGameScoreParams): Promise<TelegramMessage | true>;
+};
 
 /**
  * Use this method to change the access settings of a managed bot. Returns True on success.
@@ -5843,7 +5879,13 @@ export interface StopMessageLiveLocationParams {
 /**
  * Use this method to stop updating a live location message before live_period expires. On success, if the message is not an inline message, the edited Message is returned; otherwise, True is returned.
  */
-export type stopMessageLiveLocation = (params: StopMessageLiveLocationParams) => Promise<TelegramMessage>;
+export type stopMessageLiveLocation = {
+    (params: StopMessageLiveLocationParams & {
+        inline_message_id: string;
+    }): Promise<true>;
+    (params: StopMessageLiveLocationParams & Required<Pick<StopMessageLiveLocationParams, "chat_id" | "message_id">>): Promise<TelegramMessage>;
+    (params: StopMessageLiveLocationParams): Promise<TelegramMessage | true>;
+};
 
 /**
  * Use this method to stop a poll which was sent by the bot. On success, the stopped Poll is returned.

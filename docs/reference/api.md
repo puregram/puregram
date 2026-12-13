@@ -15,6 +15,10 @@ puregram exposes the bot api at three levels of abstraction (see [the three-laye
 - **`tg.send(args)`** — curated layer. message-returning helpers wrap the result as a `MessageUpdate` (or `MessageUpdate[]` for an album). access the bot-api payload through each wrapper's `.raw`
 - **`update.send(args)` / `update.reply(args)`** — per-kind shortcuts. the same curated helpers, but with "anchors" pre-filled from the current update's payload (e.g. `chat_id` is taken from `update.raw.chat.id`). this is what you reach for in most handlers
 
+### editing inline messages
+
+`editMessageText`, `editMessageCaption`, `editMessageMedia`, `editMessageReplyMarkup`, `editMessageLiveLocation`, `stopMessageLiveLocation` and `setGameScore` return the edited message for a `chat_id` + `message_id` target and `true` for an `inline_message_id` target. the raw layer types this precisely: params with a literal `inline_message_id` resolve `Promise<true>`, params with `chat_id` and `message_id` resolve `Promise<TelegramMessage>`, and anything wider resolves `Promise<TelegramMessage | true>`
+
 ## reference pages
 
 generated from the pinned schema:
