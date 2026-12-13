@@ -90,7 +90,7 @@ idempotent — safe to call multiple times
 
 ### `tg.session`
 
-access without the auto-flushing proxy. `get` decodes persisted TTL records and removes expired fields before returning ordinary values; the raw backing `KVStorage` may contain an internal envelope. use it from cron jobs, webhooks from other services, or admin tooling:
+access without the auto-flushing proxy. `get` decodes persisted TTL records and drops expired fields from the returned value (it never writes back, so a read cannot clobber a newer save); the raw backing `KVStorage` may contain an internal envelope. use it from cron jobs, webhooks from other services, or admin tooling:
 
 ```ts
 await tg.session.set('promo:flag', { active: true })
@@ -135,7 +135,7 @@ field deadlines persist across serialized storage and cold invocations. TTL-bear
 | option | type | default | description |
 |---|---|---|---|
 | `storage` | `KVStorage<unknown>` | `new MemoryStorage()` | backing store. swap in any `KVStorage` — including `LruMemoryStorage`, `@puregram/storage-redis`, `@puregram/storage-sqlite`, or a custom adapter. `TtlStorage` (sliding-window expiry) is auto-detected via `isTtlStorage` |
-| `getStorageKey` | `(update) => string \| StorageKeyDescriptor \| undefined` | `(u) => ({ chat: u.chat?.id, user: u.from?.id })` | how to derive the per-update storage key. `undefined` → skip session for that update |
+| `getStorageKey` | `(update) => string \| StorageKeyDescriptor \| undefined` | `(u) => ({ chat: u.chat?.id, user: u.from?.id })`, plus a leading `business:<connection id>` for business updates | how to derive the per-update storage key. `undefined` → skip session for that update |
 | `initial` | `(update) => SessionData` | `() => ({})` | initial value when the storage entry is missing |
 | `lazy` | `boolean` | `false` | when `true`, defers `storage.get` until `update.session` is accessed inside the handler — saves a get+set pair when the handler doesn't need session. **do not enable when `@puregram/scenes` is loaded** |
 
@@ -238,6 +238,35 @@ session({
 the default keyer produces `user:<id>:chat:<id>` — same user gets independent sessions in different chats. pass a custom `getStorageKey` to revert to v2-style per-user-regardless-of-chat behavior
 
 bot api 10.4 message widget queries use the same composite key. inline and shared-widget queries have a sender but no chat, so their default session key is `user:<id>`.
+
+## concurrent updates
+
+each update loads its own copy of the session and saves it when its handler ends, so two updates for the same key running at once are last-write-wins: two quick messages that both increment a counter can leave it at 1. there is deliberately no per-key lock, since a lock held across the handler would deadlock handlers that wait for a future update (`flow.waitFor`)
+
+to serialize same-key updates, key polling dispatch like the session:
+
+```ts
+await telegram.startPolling({
+  sequentializeBy: raw => String(raw.message?.from?.id ?? raw.callback_query?.from.id ?? '')
+})
+```
+
+updates sharing a key run in fifo order, the rest stay parallel; an empty or `undefined` key opts out. webhook mode has no equivalent option: updates are dispatched as they arrive, so queue per key yourself or accept last-write-wins
+
+## storage keys
+
+business updates (`business_message` and friends) get a leading `business:<connection id>` segment, so each business connection has its own sessions apart from the customer's direct chat with the bot. sessions written for business updates before this segment existed live under the old key (`user:<id>:chat:<id>`) and are not migrated
+
+two bots sharing one storage collide on the default keys; namespace them in `getStorageKey`:
+
+```ts
+session({
+  storage,
+  getStorageKey: update => update.from?.id === undefined ? undefined : `bot:${telegram.bot.id}:user:${update.from.id}`
+})
+```
+
+anonymous group admins all post as one account, so under the default key they share one session per chat
 
 ## typescript
 
