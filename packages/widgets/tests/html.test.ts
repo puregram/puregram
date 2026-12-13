@@ -340,3 +340,70 @@ describe('WidgetHtml.check', () => {
     expect(raw('<b>ok</b>').assertFits().source).toBe('<b>ok</b>')
   })
 })
+
+describe('html`` interpolation positions', () => {
+  const evil = 'x onmouseover=alert(1) y'
+
+  it.each([
+    ['an unquoted attribute value', () => html`<div title=${evil}></div>`],
+    ['an unquoted attribute value after a partial value', () => html`<div title=a${evil}></div>`],
+    ['an attribute name', () => html`<div ${evil}></div>`],
+    ['an attribute name after another attribute', () => html`<div class="a" ${evil}></div>`],
+    ['directly after a quoted value', () => html`<div class="a"${evil}></div>`],
+    ['a tag name', () => html`<${'script'}>`],
+    ['a partial tag name', () => html`<scr${'ipt'}>`],
+    ['a closing tag name', () => html`</${'div'}>`],
+    ['a self-closing slash position', () => html`<br/${'>'}`],
+    ['a markup declaration', () => html`<!${'--'}`]
+  ])('rejects a plain value in %s', (_name, build) => {
+    expect(build).toThrow(WidgetHtmlContextError)
+    expect(build).toThrow(/quoted attribute value/)
+  })
+
+  it('rejects nested html in those positions too', () => {
+    expect(() => html`<div ${html`onclick="x"`}></div>`).toThrow(WidgetHtmlContextError)
+  })
+
+  it('lets raw() go anywhere and ignores values that render nothing', () => {
+    expect(html`<div ${raw('hidden')}></div>`.source).toBe('<div hidden></div>')
+    expect(html`<div ${null} ${undefined} ${''} class=${[]}></div>`.source).toBe('<div    class=></div>')
+    expect(html`<${raw('b')}>x</b>`.source).toBe('<b>x</b>')
+  })
+
+  it('keeps text, quoted attributes, comments and rcdata working', () => {
+    expect(html`<p title="a${'<'}b" class='${'"'}'>${'<'}</p>`.source).toBe('<p title="a&lt;b" class=\'&quot;\'>&lt;</p>')
+    expect(html`<p title="&amp;${'x'}">&${'y'}</p>`.source).toBe('<p title="&amp;x">&y</p>')
+    expect(html`<!-- ${'<'} --><textarea>${'<'}</textarea><title>${'&'}</title>`.source)
+      .toBe('<!-- &lt; --><textarea>&lt;</textarea><title>&amp;</title>')
+    expect(html`<script>${js(1)}</script><style>${raw('a{}')}</style>${'t'}`.source).toBe('<script>1</script><style>a{}</style>t')
+  })
+
+  it.each([
+    ['href', (value: string) => html`<a href="${value}">x</a>`],
+    ['src', (value: string) => html`<img src='${value}'>`],
+    ['action', (value: string) => html`<form action="${value}"></form>`],
+    ['formaction', (value: string) => html`<button formaction="${value}"></button>`],
+    ['xlink:href', (value: string) => html`<use xlink:href="${value}"/>`],
+    ['upper-case name', (value: string) => html`<a HREF="${value}">x</a>`]
+  ])('rejects script urls in %s', (_name, build) => {
+    expect(() => build('javascript:alert(1)')).toThrow(/javascript:, vbscript: or data:/)
+    expect(() => build('  JavaScript:alert(1)')).toThrow(WidgetHtmlContextError)
+    expect(() => build('java\tscript:alert(1)')).toThrow(WidgetHtmlContextError)
+    expect(() => build('vbscript:x')).toThrow(WidgetHtmlContextError)
+    expect(() => build('data:text/html,<b>')).toThrow(WidgetHtmlContextError)
+    expect(build('https://example.com/?a=<b>').source).toContain('https://example.com/?a=&lt;b&gt;')
+    expect(build('/relative/javascript:path').source).toContain('/relative/javascript:path')
+  })
+
+  it('rejects a script url assembled from a prefix, pieces or a suffix', () => {
+    expect(() => html`<a href="java${'script:alert(1)'}">x</a>`).toThrow(WidgetHtmlContextError)
+    expect(() => html`<a href="${'java'}${'script:alert(1)'}">x</a>`).toThrow(WidgetHtmlContextError)
+    expect(() => html`<a href="${'javascript'}:alert(1)">x</a>`).toThrow(WidgetHtmlContextError)
+  })
+
+  it('lets non-url attributes and trusted urls carry any text', () => {
+    expect(html`<a title="${'javascript:1'}" data-x="${'data:1'}">x</a>`.source)
+      .toBe('<a title="javascript:1" data-x="data:1">x</a>')
+    expect(html`<a href="${raw('javascript:void(0)')}">x</a>`.source).toBe('<a href="javascript:void(0)">x</a>')
+  })
+})

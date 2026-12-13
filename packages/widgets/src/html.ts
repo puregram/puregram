@@ -200,6 +200,72 @@ function createScanState () {
   return state
 }
 
+const TEXT_STATES = new Set([
+  0, 1, 2, 3, 4,
+  ...Array.from({ length: 23 }, (_, offset) => 8 + offset),
+  40, ...Array.from({ length: 10 }, (_, offset) => 42 + offset),
+  68, 69, 70
+])
+
+const QUOTED_VALUE_STATES = new Map([[35, '"'], [36, "'"]])
+const CHARACTER_REFERENCE_STATES = new Set([71, 72])
+
+const URL_ATTRIBUTES = new Set(['href', 'src', 'action', 'formaction', 'xlink:href', 'poster', 'background', 'data'])
+const SCRIPT_URL_RE = /^(?:javascript|vbscript|data):/
+
+interface TokenizerInternals {
+  returnState: number
+}
+
+function attributeValueAt (state: ScanState, source: string) {
+  const { returnState } = state.tokenizer as unknown as TokenizerInternals
+  const current = state.tokenizer.state as number
+  const valueState = CHARACTER_REFERENCE_STATES.has(current) ? returnState : current
+  const quote = QUOTED_VALUE_STATES.get(valueState)
+
+  if (quote === undefined) {
+    return undefined
+  }
+
+  const open = source.lastIndexOf(quote)
+  const name = /([^\s"'<>/=]+)\s*=\s*$/.exec(source.slice(Math.max(0, open - 256), open))?.[1]
+
+  return name === undefined ? undefined : { name: name.toLowerCase(), prefix: source.slice(open + 1) }
+}
+
+function assertPosition (rendered: string, state: ScanState, source: string, next: string) {
+  const current = state.tokenizer.state as number
+
+  if (TEXT_STATES.has(current)) {
+    return
+  }
+
+  const attribute = attributeValueAt(state, source)
+
+  if (attribute === undefined) {
+    if (CHARACTER_REFERENCE_STATES.has(current)) {
+      return
+    }
+
+    throw new WidgetHtmlContextError(
+      state.context,
+      'a plain value can only be interpolated as text or inside a quoted attribute value, ' +
+      'quote the attribute or use raw() for trusted markup'
+    )
+  }
+
+  if (URL_ATTRIBUTES.has(attribute.name)) {
+    const url = (attribute.prefix + rendered + next).replace(/[^\x21-\uffff]/g, '').toLowerCase()
+
+    if (SCRIPT_URL_RE.test(url)) {
+      throw new WidgetHtmlContextError(
+        state.context,
+        `a plain value cannot make ${attribute.name} a javascript:, vbscript: or data: url, use raw() for trusted urls`
+      )
+    }
+  }
+}
+
 function renderValue (value: HtmlValue, context: HtmlContext) {
   if (value instanceof WidgetJs) {
     if (context !== 'script') {
@@ -237,16 +303,30 @@ function renderValue (value: HtmlValue, context: HtmlContext) {
   return escapeHtml(String(value))
 }
 
-function render (value: HtmlValue, state: ScanState): string {
+function isTrusted (value: HtmlValue) {
+  return value instanceof WidgetJs || (value instanceof WidgetHtml && TRUSTED.has(value))
+}
+
+function render (value: HtmlValue, state: ScanState, source: string, next: string): string {
   if (Array.isArray(value)) {
-    return (value as readonly HtmlValue[]).map(item => render(item, state)).join('')
+    let joined = ''
+
+    for (const item of value as readonly HtmlValue[]) {
+      joined += render(item, state, source + joined, next)
+    }
+
+    return joined
   }
 
-  const source = renderValue(value, state.context)
+  const rendered = renderValue(value, state.context)
 
-  state.tokenizer.write(source, false)
+  if (rendered !== '' && !isTrusted(value)) {
+    assertPosition(rendered, state, source, next)
+  }
 
-  return source
+  state.tokenizer.write(rendered, false)
+
+  return rendered
 }
 
 export function js (value: unknown) {
@@ -281,7 +361,7 @@ export function html (strings: TemplateStringsArray, ...values: HtmlValue[]) {
   for (let index = 0; index < values.length; index += 1) {
     const next = strings[index + 1] ?? ''
 
-    source += render(values[index], state) + next
+    source += render(values[index], state, source, next) + next
     state.tokenizer.write(next, false)
   }
 
