@@ -15,7 +15,7 @@ export class Markdown {
 
   /** escape all the danger characters */
   static escape (source: string) {
-    return replaceChars(source, ['*', '_', '[', ']', '`'])
+    return replaceChars(source, ['\\', '*', '_', '[', ']', '`'])
   }
 
   /** bold text */

@@ -14,6 +14,8 @@ const join = (template: TemplateStringsArray, ...args: unknown[]) => {
   return result
 }
 
+const escapeCode = (source: string) => replaceChars(source, ['\\', '`'])
+
 /** markdown V2 parse mode */
 export class MarkdownV2 {
   static parseMode = 'MarkdownV2' as const
@@ -65,7 +67,7 @@ export class MarkdownV2 {
 
   /** escape all the danger characters */
   static escape (source: string) {
-    return replaceChars(source, ['_', '*', '[', ']', '(', ')', '~', '`', '>', '#', '+', '-', '=', '|', '{', '}', '.', '!'])
+    return replaceChars(source, ['\\', '_', '*', '[', ']', '(', ')', '~', '`', '>', '#', '+', '-', '=', '|', '{', '}', '.', '!'])
   }
 
   /** bold text */
@@ -96,7 +98,7 @@ export class MarkdownV2 {
   /** uRL with text */
   static url (source: string, link: string, escape = true) {
     const text = escape ? MarkdownV2.escape(source) : source
-    const url = escape ? MarkdownV2.escape(link) : link
+    const url = escape ? replaceChars(link, ['\\', ')']) : link
 
     return `[${text}](${url})`
   }
@@ -108,14 +110,14 @@ export class MarkdownV2 {
 
   /** preformatted code */
   static code (source: string, escape = true) {
-    return `\`${escape ? MarkdownV2.escape(source) : source}\``
+    return `\`${escape ? escapeCode(source) : source}\``
   }
 
   /** preformatted code */
   static pre (source: string, language?: string, escape = true) {
     const quotes = '```'
 
-    return `${quotes}${language ?? ''}\n${escape ? MarkdownV2.escape(source) : source}\n${quotes}`
+    return `${quotes}${language ?? ''}\n${escape ? escapeCode(source) : source}\n${quotes}`
   }
 
   /** quotation */
