@@ -1,3 +1,5 @@
+import type { IncomingDispatch } from '../../core'
+
 import type { ResolvedWebhookOptions } from './options'
 import { ReplySlot, replyAls } from './reply'
 
@@ -15,7 +17,7 @@ export interface WebhookResponse {
 
 export interface WebhookHandlerDeps {
   /** dispatches a raw update through the configured chain */
-  dispatch: (raw: Record<string, unknown>) => Promise<void>
+  dispatch: (raw: Record<string, unknown>) => IncomingDispatch
   /** registers an in-flight promise so `shutdown()` can drain it */
   trackInFlight: (p: Promise<void>) => void
   /** ensures `tg.start()` has resolved before dispatch */
@@ -62,11 +64,12 @@ export function createHandler (
     await deps.ensureStarted()
 
     if (!options.webhookReply) {
-      const promise = deps.dispatch(raw).catch((error: unknown) => {
+      const { done, released } = deps.dispatch(raw)
+
+      done.catch((error: unknown) => {
         deps.reportError(error as Error, raw)
       })
-
-      deps.trackInFlight(promise)
+      deps.trackInFlight(released)
 
       return EMPTY
     }
@@ -94,14 +97,14 @@ async function runWithReplySlot (
 ) {
   const slot = new ReplySlot(deps.owner)
   // ALS propagation lets `runRequest` claim `slot` from inside any handler-driven api call
-  const dispatchPromise = replyAls.run(slot, () => deps.dispatch(raw))
-    .catch((error: unknown) => {
-      deps.reportError(error as Error, raw)
-    })
+  const { done, released } = replyAls.run(slot, () => deps.dispatch(raw))
 
-  deps.trackInFlight(dispatchPromise)
+  done.catch((error: unknown) => {
+    deps.reportError(error as Error, raw)
+  })
+  deps.trackInFlight(released)
 
-  const racers: Promise<unknown>[] = [dispatchPromise, slot.claimed]
+  const racers: Promise<unknown>[] = [released, slot.claimed]
   let timeoutHandle: ReturnType<typeof setTimeout> | undefined
 
   if (options.timeoutMilliseconds > 0) {

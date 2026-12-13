@@ -34,6 +34,36 @@ export interface EphemeralScopeOptions {
   callbackQueryId?: string
   replaceCallbackQueryMessage?: boolean
 }
+
+interface Scope<T> {
+  getStore: () => T | undefined
+  run: <R>(store: T, fn: () => R) => R
+}
+
+/** an `AsyncLocalStorage`-compatible class, used to tell which handler or lifecycle phase a call comes from */
+export interface AsyncContext {
+  snapshot?: () => <R>(fn: () => R) => R
+  new (): Scope<unknown>
+}
+
+/** an admitted update: `done` settles with its handlers, `released` once shutdown stops waiting for it */
+export interface IncomingDispatch {
+  done: Promise<void>
+  released: Promise<void>
+}
+
+interface Admission {
+  readonly released: Promise<void>
+  release: () => void
+}
+
+interface DispatchFrame {
+  admission: Admission
+  parent: DispatchFrame | undefined
+}
+
+type LifecyclePhase = 'startup' | 'shutdown'
+
 export interface TelegramCore<Ext = unknown> extends TelegramShortcuts, TelegramDispatchers, ManualShortcuts {}
 
 export abstract class TelegramCore<Ext = unknown> {
@@ -53,13 +83,25 @@ export abstract class TelegramCore<Ext = unknown> {
   protected shutdownEpoch = 0
   protected startPromise: Promise<void> | undefined
   private installPromise: Promise<void> | undefined
-  private readonly installScope = createScope<boolean>()
-  private readonly dispatchScope = createScope<object>()
-  private readonly running = new Map<object, Promise<void>>()
+  private readonly installScope: Scope<boolean> | undefined
+  private readonly dispatchScope: Scope<DispatchFrame> | undefined
+  private readonly phaseScope: Scope<LifecyclePhase> | undefined
+  private readonly detached: (<R>(fn: () => R) => R) | undefined
+  private readonly admitted = new Set<Admission>()
+  private booting = false
   private shutdownPromise: Promise<void> | undefined
+  private startCancel: Promise<void> | undefined
   private readonly apiCaller: ApiCaller
 
-  protected constructor (readonly options: CoreOptions = {}, debug?: (template: string, ...args: unknown[]) => void) {
+  protected constructor (
+    readonly options: CoreOptions = {},
+    debug?: (template: string, ...args: unknown[]) => void,
+    asyncContext: AsyncContext | undefined = builtinAsyncContext()
+  ) {
+    this.installScope = createScope(asyncContext)
+    this.dispatchScope = createScope(asyncContext)
+    this.phaseScope = createScope(asyncContext)
+    this.detached = asyncContext?.snapshot?.()
     this.apiCaller = async (method, params) => {
       await this.settlePlugins()
 
@@ -84,7 +126,7 @@ export abstract class TelegramCore<Ext = unknown> {
 
   /**
    * queue a plugin. api calls made while an async `install` is running wait for it, except calls
-   * made by the install itself. needs `process.getBuiltinModule` (node 22.3+); on 22.0-22.2 they may race it
+   * made by the install itself
    */
   extend<N extends string, Ext2> (
     plugin: Plugin<N, Ext2, this>
@@ -120,11 +162,35 @@ export abstract class TelegramCore<Ext = unknown> {
     await this.startPromise
   }
 
-  async shutdown () {
+  /**
+   * stop intake, run every cleanup, wait for in-flight handlers, then run every `onShutdown` hook.
+   * concurrent calls share one run. a handler that calls it is no longer waited for, so code after
+   * `await tg.shutdown()` in a handler runs once the hooks are done. called from a plugin install or
+   * an `onInit` hook it cancels the start instead: the teardown runs at once and `start()` rejects
+   */
+  shutdown (): Promise<void> {
     this.shutdownEpoch += 1
 
+    for (let frame = this.dispatchScope?.getStore(); frame !== undefined; frame = frame.parent) {
+      frame.admission.release()
+    }
+
+    const phase = this.phaseScope?.getStore()
+
+    if (phase === 'shutdown' && this.shuttingDown) {
+      return Promise.resolve()
+    }
+
+    if (phase === 'startup' && this.booting) {
+      this.startCancel ??= this.inPhase('shutdown', () => this.cancelStart())
+
+      return this.startCancel
+    }
+
     if (this.shutdownPromise === undefined) {
-      this.shutdownPromise = this.runShutdown().finally(() => {
+      const run = () => this.inPhase('shutdown', () => this.runShutdown())
+
+      this.shutdownPromise = (this.detached === undefined ? run() : this.detached(run)).finally(() => {
         this.shutdownPromise = undefined
       })
     }
@@ -520,20 +586,33 @@ export abstract class TelegramCore<Ext = unknown> {
     })
   }
 
-  protected handleIncoming (raw: Record<string, unknown>) {
-    const token = {}
-    const run = () => this.processIncoming(raw)
-    const promise = this.dispatchScope === undefined ? run() : this.dispatchScope.run(token, run)
-
-    this.running.set(token, promise)
-
-    const settled = () => {
-      this.running.delete(token)
+  protected admitIncoming (raw: Record<string, unknown>) {
+    let resolveReleased!: () => void
+    const released = new Promise<void>((resolve) => {
+      resolveReleased = resolve
+    })
+    const admission: Admission = {
+      released,
+      release: () => {
+        this.admitted.delete(admission)
+        resolveReleased()
+      }
     }
+    const run = () => this.processIncoming(raw)
 
-    promise.then(settled, settled)
+    this.admitted.add(admission)
 
-    return promise
+    const done = this.dispatchScope === undefined
+      ? run()
+      : this.dispatchScope.run({ admission, parent: this.dispatchScope.getStore() }, run)
+
+    done.then(admission.release, admission.release)
+
+    return { done, released }
+  }
+
+  protected handleIncoming (raw: Record<string, unknown>) {
+    return this.admitIncoming(raw).done
   }
 
   /** stops accepting new work before the drain — transports override this */
@@ -595,14 +674,34 @@ export abstract class TelegramCore<Ext = unknown> {
   }
 
   protected async bootstrap () {
-    await this.settlePlugins()
+    const steps = async () => {
+      await this.settlePlugins()
+      this.assertStarting()
 
-    if (!this.bot) {
-      this.bot = await this.api.getMe()
+      if (!this.bot) {
+        this.bot = await this.api.getMe()
+      }
+
+      this.assertStarting()
+      await this.hooks.runLifecycle('onInit', { tg: this }, { stop: () => this.startCancel !== undefined })
+      this.assertStarting()
+      this.started = true
     }
 
-    await this.hooks.run('onInit', { tg: this })
-    this.started = true
+    this.booting = true
+
+    try {
+      await this.inPhase('startup', steps)
+    } finally {
+      this.booting = false
+
+      const cancel = this.startCancel
+
+      if (cancel !== undefined) {
+        await cancel.catch(() => {})
+        this.startCancel = undefined
+      }
+    }
   }
 
   protected trackInFlight (p: Promise<void>) {
@@ -613,21 +712,9 @@ export abstract class TelegramCore<Ext = unknown> {
   }
 
   protected async drainInFlight () {
-    const caller = this.dispatchScope?.getStore()
-
-    if (caller !== undefined) {
-      const others = [...this.running].filter(([token]) => token !== caller).map(([, promise]) => promise)
-
-      await Promise.allSettled(others)
-
-      return
+    while (this.inFlight.size > 0 || this.admitted.size > 0) {
+      await Promise.allSettled([...this.inFlight, ...[...this.admitted].map(admission => admission.released)])
     }
-
-    if (this.inFlight.size === 0) {
-      return
-    }
-
-    await Promise.allSettled(this.inFlight)
   }
 
   protected async runRawUpdateHandlers (raw: Record<string, unknown>) {
@@ -664,23 +751,68 @@ export abstract class TelegramCore<Ext = unknown> {
         return
       }
 
-      this.stopIntake()
-
-      for (const cleanup of this.cleanups.splice(0)) {
-        try {
-          await cleanup()
-        } catch (error) {
-          this.onCleanupError(error)
-        }
+      try {
+        await this.teardown()
+      } finally {
+        this.started = false
+        this.startPromise = undefined
       }
-
-      await this.drainInFlight()
-      await this.hooks.run('onShutdown', { tg: this })
-      this.started = false
-      this.startPromise = undefined
     } finally {
       this.shuttingDown = false
     }
+  }
+
+  private async cancelStart () {
+    this.shuttingDown = true
+
+    try {
+      await this.teardown()
+    } finally {
+      this.shuttingDown = false
+    }
+  }
+
+  private async teardown () {
+    const errors: unknown[] = []
+
+    this.stopIntake()
+
+    for (const cleanup of this.cleanups.splice(0)) {
+      try {
+        await cleanup()
+      } catch (error) {
+        try {
+          this.onCleanupError(error)
+        } catch (rethrown) {
+          errors.push(rethrown)
+        }
+      }
+    }
+
+    await this.drainInFlight()
+    await this.hooks.runLifecycle('onShutdown', { tg: this }, {
+      onError: (error) => {
+        errors.push(error)
+      }
+    })
+
+    if (errors.length === 1) {
+      throw errors[0]
+    }
+
+    if (errors.length > 1) {
+      throw new AggregateError(errors, 'shutdown failed')
+    }
+  }
+
+  private assertStarting () {
+    if (this.startCancel !== undefined) {
+      throw new Error('start() was cancelled by shutdown()')
+    }
+  }
+
+  private inPhase<R> (phase: LifecyclePhase, fn: () => R) {
+    return this.phaseScope === undefined ? fn() : this.phaseScope.run(phase, fn)
   }
 
   private async processIncoming (raw: Record<string, unknown>) {
@@ -702,16 +834,15 @@ export abstract class TelegramCore<Ext = unknown> {
   protected abstract reportDispatchError (error: Error, raw: Record<string, unknown>): void | Promise<void>
 }
 
-interface Scope<T> {
-  getStore: () => T | undefined
-  run: <R>(store: T, fn: () => R) => R
+function builtinAsyncContext () {
+  const load = (globalThis as { process?: { getBuiltinModule?: (id: string) => unknown } }).process?.getBuiltinModule
+  const hooks = load?.('node:async_hooks') as { AsyncLocalStorage?: AsyncContext } | undefined
+
+  return hooks?.AsyncLocalStorage
 }
 
-function createScope<T> () {
-  const load = (globalThis as { process?: { getBuiltinModule?: (id: string) => unknown } }).process?.getBuiltinModule
-  const hooks = load?.('node:async_hooks') as { AsyncLocalStorage?: new () => Scope<T> } | undefined
-
-  return hooks?.AsyncLocalStorage === undefined ? undefined : new hooks.AsyncLocalStorage()
+function createScope<T> (context: AsyncContext | undefined) {
+  return context === undefined ? undefined : Reflect.construct(context, []) as Scope<T>
 }
 
 // closes over `tg.bot.username` so `tg.command('foo')` validates `@bot` suffixes

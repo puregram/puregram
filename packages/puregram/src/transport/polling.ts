@@ -1,5 +1,6 @@
 import type { TelegramUpdate } from '@puregram/api'
 
+import type { IncomingDispatch } from '../core'
 import { createDebug } from '../debug'
 import { ApiError } from '../errors'
 import type { Telegram } from '../telegram'
@@ -43,7 +44,7 @@ export interface StartPollingOptions {
 
 export interface PollingDeps {
   tg: Telegram
-  buildAndDispatch: (rawUpdate: Record<string, unknown>) => Promise<void>
+  buildAndDispatch: (rawUpdate: Record<string, unknown>) => IncomingDispatch
   trackInFlight: (p: Promise<void>) => void
   onError: (error: Error, rawUpdate: Record<string, unknown>) => void
 }
@@ -299,10 +300,14 @@ export class PollingTransport {
     await this.acquireSlot()
 
     try {
-      await this.deps.buildAndDispatch(raw)
-    } catch (error) {
-      debug('handler threw: %O', error)
-      this.deps.onError(error as Error, raw)
+      const { done, released } = this.deps.buildAndDispatch(raw)
+
+      done.catch((error: unknown) => {
+        debug('handler threw: %O', error)
+        this.deps.onError(error as Error, raw)
+      })
+
+      await released
     } finally {
       this.releaseSlot()
     }

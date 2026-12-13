@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks'
 import { inspect, type InspectOptions } from 'node:util'
 
 import type { ActionControllerParams, SendChatActionParams } from '@puregram/api'
@@ -12,7 +13,7 @@ import {
   getFileURL as getFileURLHelper
 } from './api/download'
 import { runRequest } from './api/lifecycle'
-import { TelegramCore } from './core'
+import { type IncomingDispatch, TelegramCore } from './core'
 import { createDebug } from './debug'
 import type { HttpClient } from './http/client'
 import { defaultHttpClient } from './http/client'
@@ -45,7 +46,7 @@ export class Telegram<Ext = unknown> extends TelegramCore<Ext> {
   constructor (input: TelegramOptions) {
     const options = resolveOptions(input)
 
-    super(options, dispatchDebug)
+    super(options, dispatchDebug, AsyncLocalStorage)
     this.httpClient = options.httpClient ?? defaultHttpClient
   }
 
@@ -79,7 +80,7 @@ export class Telegram<Ext = unknown> extends TelegramCore<Ext> {
    */
   webhookHandler (options: WebhookOptions = {}) {
     return createWebhookHandler(resolveWebhookOptions(options), {
-      dispatch: raw => this.handleIncoming(raw),
+      dispatch: raw => this.admitIncoming(raw),
       trackInFlight: (p) => {
         this.trackInFlight(p)
       },
@@ -238,7 +239,7 @@ export class Telegram<Ext = unknown> extends TelegramCore<Ext> {
   protected pollingTransport () {
     this.polling ??= new PollingTransport({
       tg: this as Telegram,
-      buildAndDispatch: rawUpdate => this.handleIncoming(rawUpdate),
+      buildAndDispatch: rawUpdate => this.admitIncoming(rawUpdate),
       trackInFlight: (p) => {
         this.trackInFlight(p)
       },
@@ -250,12 +251,12 @@ export class Telegram<Ext = unknown> extends TelegramCore<Ext> {
     return this.polling
   }
 
-  protected override async handleIncoming (raw: Record<string, unknown>) {
+  protected override admitIncoming (raw: Record<string, unknown>): IncomingDispatch {
     if (this.options.dedupeUpdates !== false && this.isDuplicateUpdate(raw)) {
-      return
+      return { done: Promise.resolve(), released: Promise.resolve() }
     }
 
-    await super.handleIncoming(raw)
+    return super.admitIncoming(raw)
   }
 
   protected isDuplicateUpdate (raw: Record<string, unknown>) {
