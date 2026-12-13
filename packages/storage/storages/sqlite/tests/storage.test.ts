@@ -1,3 +1,5 @@
+import { createRequire } from 'node:module'
+
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { SqliteLikeDatabase } from '../src/storage'
@@ -51,21 +53,27 @@ const makeMock = () => {
     if (normalized.startsWith('select 1')) {
       return {
         run: () => ({ changes: 0 }),
-        get: (key: string) => (table.has(key) ? { 1: 1 } : undefined),
+        get: (key: string, now: number) => {
+          const row = table.get(key)
+
+          return row !== undefined && (row.expires_at === null || row.expires_at >= now) ? { 1: 1 } : undefined
+        },
         all: () => []
       }
     }
 
     if (normalized.startsWith('update')) {
       return {
-        run: (expiresAt: number, key: string) => {
+        run: (expiresAt: number, key: string, now: number) => {
           const row = table.get(key)
 
-          if (row !== undefined) {
+          const live = row !== undefined && (row.expires_at === null || row.expires_at >= now)
+
+          if (row !== undefined && live) {
             row.expires_at = expiresAt
           }
 
-          return { changes: row !== undefined ? 1 : 0 }
+          return { changes: live ? 1 : 0 }
         },
         get: () => undefined,
         all: () => []
@@ -95,7 +103,9 @@ const makeMock = () => {
       return {
         run: () => ({ changes: 0 }),
         get: () => undefined,
-        all: () => [...table.keys()].map(key => ({ key }))
+        all: (now: number) => [...table.entries()]
+          .filter(([, row]) => row.expires_at === null || row.expires_at >= now)
+          .map(([key]) => ({ key }))
       }
     }
 
@@ -110,6 +120,8 @@ const makeMock = () => {
 
   return { db, table }
 }
+
+const { DatabaseSync } = createRequire(import.meta.url)('node:sqlite') as { DatabaseSync: new (path: string) => SqliteLikeDatabase }
 
 describe('SqliteStorage', () => {
   it('creates the table on construction', () => {
@@ -224,5 +236,36 @@ describe('SqliteStorage', () => {
     }
 
     expect(seen.sort()).toEqual(['a', 'b'])
+  })
+
+  describe('expiry against real sqlite', () => {
+    beforeEach(() => {
+      vi.useFakeTimers()
+    })
+
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    it('has, keys and touch ignore expired rows before any get', async () => {
+      const s = new SqliteStorage({ db: new DatabaseSync(':memory:'), ttlMs: 1_000 })
+
+      await s.set('k', 'v')
+      vi.advanceTimersByTime(2_000)
+
+      expect(await s.has('k')).toBe(false)
+
+      const seen: string[] = []
+
+      for await (const k of s.keys()) {
+        seen.push(k)
+      }
+
+      expect(seen).toEqual([])
+
+      await s.touch('k')
+
+      expect(await s.get('k')).toBeUndefined()
+    })
   })
 })

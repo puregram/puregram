@@ -73,10 +73,12 @@ export class SqliteStorage<V = unknown> implements TtlStorage<V> {
       'ON CONFLICT(key) DO UPDATE SET value = excluded.value, expires_at = excluded.expires_at'
     )
     this.stmtDelete = this.db.prepare(`DELETE FROM ${this.table} WHERE key = ?`)
-    this.stmtHas = this.db.prepare(`SELECT 1 FROM ${this.table} WHERE key = ?`)
-    this.stmtTouch = this.db.prepare(`UPDATE ${this.table} SET expires_at = ? WHERE key = ?`)
+    this.stmtHas = this.db.prepare(`SELECT 1 FROM ${this.table} WHERE key = ? AND (expires_at IS NULL OR expires_at >= ?)`)
+    this.stmtTouch = this.db.prepare(
+      `UPDATE ${this.table} SET expires_at = ? WHERE key = ? AND (expires_at IS NULL OR expires_at >= ?)`
+    )
     this.stmtSweep = this.db.prepare(`DELETE FROM ${this.table} WHERE expires_at IS NOT NULL AND expires_at < ?`)
-    this.stmtKeys = this.db.prepare(`SELECT key FROM ${this.table}`)
+    this.stmtKeys = this.db.prepare(`SELECT key FROM ${this.table} WHERE expires_at IS NULL OR expires_at >= ?`)
 
     if (options.sweepIntervalMs !== undefined && options.sweepIntervalMs > 0) {
       this.sweepTimer = setInterval(() => this.sweep(), options.sweepIntervalMs)
@@ -120,7 +122,7 @@ export class SqliteStorage<V = unknown> implements TtlStorage<V> {
 
   // eslint-disable-next-line @typescript-eslint/require-await -- KVStorage contract is async
   async has (key: string) {
-    return this.stmtHas.get(key) !== undefined
+    return this.stmtHas.get(key, Date.now()) !== undefined
   }
 
   /** roll the configured ttl forward without rewriting the value */
@@ -130,7 +132,9 @@ export class SqliteStorage<V = unknown> implements TtlStorage<V> {
       return
     }
 
-    this.stmtTouch.run(Date.now() + this.ttlMs, key)
+    const now = Date.now()
+
+    this.stmtTouch.run(now + this.ttlMs, key, now)
   }
 
   /** delete every row whose `expires_at` has elapsed. invoked automatically when `sweepIntervalMs` is set */
@@ -147,7 +151,7 @@ export class SqliteStorage<V = unknown> implements TtlStorage<V> {
 
   // eslint-disable-next-line @typescript-eslint/require-await -- KVStorage iterators are async by contract
   async * keys () {
-    const rows = this.stmtKeys.all() as { key: string }[]
+    const rows = this.stmtKeys.all(Date.now()) as { key: string }[]
 
     for (const row of rows) {
       yield row.key
