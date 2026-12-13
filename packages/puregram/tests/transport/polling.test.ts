@@ -157,4 +157,182 @@ describe('polling', () => {
     expect(offsets.slice(0, 2)).toEqual([42, 43])
     expect(handled).toBe(1)
   })
+
+  it('dropPendingUpdates(false) does not touch the queue', async () => {
+    const tg = new Telegram({ token: 'X' })
+    const getUpdates = vi.fn().mockResolvedValue([{ update_id: 1 }])
+
+    stubApi(tg, { getUpdates })
+
+    expect(await tg.dropPendingUpdates(false)).toBe(0)
+    expect(getUpdates).not.toHaveBeenCalled()
+  })
+
+  const controlled = (tg: Telegram) => {
+    const pending: { params: any, resolve: (value: unknown[]) => void, reject: (error: unknown) => void }[] = []
+    const log: any[] = []
+    let active = 0
+    let maxActive = 0
+
+    stubApi(tg, {
+      getMe: () => ({ id: 0, is_bot: true, first_name: 'bot', username: 'testbot' }),
+      getUpdates: (params: any) => {
+        active++
+        maxActive = Math.max(maxActive, active)
+        log.push(params)
+
+        return new Promise((resolve, reject) => {
+          pending.push({
+            params,
+            resolve: (value) => {
+              active--
+              resolve(value)
+            },
+            reject: (error) => {
+              active--
+              reject(error)
+            }
+          })
+        })
+      }
+    })
+
+    return { pending, log, maxActive: () => maxActive }
+  }
+
+  const tick = () => new Promise(resolve => setTimeout(resolve, 5))
+
+  it('never overlaps getUpdates when dropping while polling', async () => {
+    const tg = new Telegram({ token: 'X' })
+    const stub = controlled(tg)
+    const received: number[] = []
+
+    tg.onMessage((u) => {
+      received.push((u as any).id)
+    })
+
+    await tg.startPolling()
+    await tick()
+    expect(stub.pending).toHaveLength(1)
+
+    const dropping = tg.dropPendingUpdates()
+
+    await tick()
+    expect(stub.pending).toHaveLength(1)
+
+    stub.pending.shift()!.resolve([])
+    await tick()
+    stub.pending.shift()!.resolve([{ update_id: 5 }])
+    await tick()
+    stub.pending.shift()!.resolve([])
+    expect(await dropping).toBe(1)
+    await tick()
+
+    const next = stub.pending.shift()!
+
+    expect(next.params.offset).toBe(6)
+    next.resolve([message(7)])
+    await tick()
+
+    expect(received).toEqual([7])
+    expect(stub.maxActive()).toBe(1)
+
+    tg.stopPolling()
+    stub.pending.shift()?.resolve([])
+  })
+
+  it('keeps the cursor monotonic when an older batch lands after a drop', async () => {
+    const tg = new Telegram({ token: 'X' })
+    const stub = controlled(tg)
+
+    tg.onMessage(() => {})
+    await tg.startPolling({ offset: 100 })
+    await tick()
+
+    stub.pending.shift()!.resolve([message(3)])
+    await tick()
+
+    expect(stub.pending.shift()!.params.offset).toBe(100)
+    tg.stopPolling()
+  })
+
+  it('runs at most one loop after a quick stop and start', async () => {
+    const tg = new Telegram({ token: 'X' })
+    const stub = controlled(tg)
+    const received: number[] = []
+
+    tg.onMessage((u) => {
+      received.push((u as any).id)
+    })
+
+    await tg.startPolling()
+    await tick()
+
+    tg.stopPolling()
+    await tg.startPolling()
+    await tick()
+
+    expect(stub.pending).toHaveLength(1)
+
+    stub.pending.shift()!.resolve([message(1)])
+    await tick()
+
+    expect(received).toEqual([])
+    expect(stub.pending).toHaveLength(1)
+    expect(stub.pending[0]!.params.offset).toBeUndefined()
+
+    stub.pending.shift()!.resolve([message(1)])
+    await tick()
+
+    expect(received).toEqual([1])
+    expect(stub.pending).toHaveLength(1)
+    expect(stub.maxActive()).toBe(1)
+
+    tg.stopPolling()
+    stub.pending.shift()?.resolve([])
+  })
+
+  it('does not stop the new loop when a stale loop fails', async () => {
+    const tg = new Telegram({ token: 'X', apiRetryLimit: 0 })
+    const stub = controlled(tg)
+
+    tg.onMessage(() => {})
+    await tg.startPolling()
+    await tick()
+
+    tg.stopPolling()
+    await tg.startPolling()
+    stub.pending.shift()!.reject(new Error('boom'))
+    await tick()
+    stub.pending.shift()?.resolve([message(1)])
+    await tick()
+
+    expect(stub.pending).toHaveLength(1)
+    tg.stopPolling()
+    stub.pending.shift()?.resolve([])
+  })
+
+  it('resets the retry budget after an empty successful poll', async () => {
+    const tg = new Telegram({ token: 'X', apiRetryLimit: 1, apiWait: 1 })
+    let calls = 0
+
+    stubApi(tg, {
+      getMe: () => ({ id: 0, is_bot: true, first_name: 'bot', username: 'testbot' }),
+      getUpdates: () => {
+        calls++
+
+        if (calls % 2 === 1 && calls < 6) {
+          throw new Error('flaky')
+        }
+
+        return new Promise(resolve => setTimeout(resolve, 2, []))
+      }
+    })
+
+    await tg.startPolling()
+    await new Promise(resolve => setTimeout(resolve, 80))
+
+    expect(calls).toBeGreaterThan(6)
+    tg.stopPolling()
+  })
 })

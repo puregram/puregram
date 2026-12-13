@@ -59,6 +59,8 @@ export class PollingTransport {
   private offset = 0
   private retries = 0
   private isStarted = false
+  private generation = 0
+  private fetchChain: Promise<unknown> = Promise.resolve()
 
   private slots = Infinity
   private slotsInitialized = false
@@ -79,25 +81,40 @@ export class PollingTransport {
       throw new TypeError('token not set')
     }
 
+    this.isStarted = true
+
+    const generation = this.generation
+
     if (options.dropPendingUpdates) {
-      await this.drop(options.dropPendingUpdates)
+      try {
+        await this.drop(options.dropPendingUpdates)
+      } catch (error) {
+        if (generation === this.generation) {
+          this.isStarted = false
+        }
+
+        throw error
+      }
+    }
+
+    if (generation !== this.generation) {
+      return
     }
 
     if (options.offset !== undefined) {
       this.offset = options.offset
     }
 
-    this.isStarted = true
-
     // run the loop in the background — startPolling resolves once polling has started so
     // callers can keep going (the loop's own try/catch handles retries + fatal stops)
-    this.loop(options).catch((error) => {
+    this.loop(options, generation).catch((error) => {
       debug('loop crashed: %O', error)
     })
   }
 
   stop () {
     this.isStarted = false
+    this.generation += 1
     this.retries = 0
     this.slotsInitialized = false
 
@@ -110,34 +127,53 @@ export class PollingTransport {
   }
 
   async drop (value: boolean | string[] = true) {
-    let offset = 0
-    let count = 0
-    const allowed = Array.isArray(value) ? value : []
-
-    while (true) {
-      const updates = await this.deps.tg.api.getUpdates({ offset, allowed_updates: allowed })
-
-      if (!updates || updates.length === 0) {
-        break
-      }
-
-      count += updates.length
-      const last = updates[updates.length - 1]
-
-      if (last) {
-        offset = last.update_id + 1
-        this.offset = Math.max(this.offset, offset)
-      }
+    if (value === false) {
+      return 0
     }
 
-    return count
+    const allowed = Array.isArray(value) ? value : []
+
+    return this.exclusive(async () => {
+      let offset = this.offset
+      let count = 0
+
+      while (true) {
+        const updates = await this.deps.tg.api.getUpdates({ offset, allowed_updates: allowed })
+
+        if (!updates || updates.length === 0) {
+          break
+        }
+
+        count += updates.length
+        const last = updates[updates.length - 1]
+
+        if (last) {
+          offset = last.update_id + 1
+          this.offset = Math.max(this.offset, offset)
+        }
+      }
+
+      return count
+    })
   }
 
-  private async loop (options: StartPollingOptions) {
-    while (this.isStarted) {
+  private exclusive<T> (fn: () => Promise<T>) {
+    const run = this.fetchChain.then(fn)
+
+    this.fetchChain = run.catch(() => {})
+
+    return run
+  }
+
+  private async loop (options: StartPollingOptions, generation: number) {
+    while (generation === this.generation) {
       try {
-        await this.tick(options)
+        await this.tick(options, generation)
       } catch (error) {
+        if (generation !== this.generation) {
+          return
+        }
+
         if (error instanceof ApiError && error.code === 409) {
           if (this.deps.tg.options.apiRetryLimit !== -1) {
             debug('409 — another bot is using getUpdates; stopping')
@@ -161,31 +197,41 @@ export class PollingTransport {
     }
   }
 
-  private async tick (options: StartPollingOptions) {
+  private async tick (options: StartPollingOptions, generation: number) {
     const maxInFlight = options.maxInFlight ?? Infinity
 
     // backpressure — park while saturated; telegram holds the rest until the offset advances
     await this.waitForCapacity(maxInFlight)
 
-    if (!this.isStarted) {
+    const updates = await this.exclusive(async () => {
+      if (generation !== this.generation) {
+        return undefined
+      }
+
+      const params: Record<string, unknown> = {
+        timeout: options.timeout ?? 15,
+        allowed_updates: this.deps.tg.resolveAllowedUpdates(
+          options.allowedUpdates ?? this.deps.tg.options.allowedUpdates
+        )
+      }
+
+      if (maxInFlight !== Infinity) {
+        // fetch only what we can admit so a batch can't overshoot the cap
+        params.limit = Math.max(1, maxInFlight - this.inFlight)
+      }
+
+      if (this.offset) {
+        params.offset = this.offset
+      }
+
+      return this.deps.tg.api.getUpdates(params)
+    })
+
+    if (generation !== this.generation) {
       return
     }
 
-    const params: Record<string, unknown> = {
-      timeout: options.timeout ?? 15,
-      allowed_updates: this.deps.tg.resolveAllowedUpdates(options.allowedUpdates ?? this.deps.tg.options.allowedUpdates)
-    }
-
-    if (maxInFlight !== Infinity) {
-      // fetch only what we can admit so a batch can't overshoot the cap
-      params.limit = Math.max(1, maxInFlight - this.inFlight)
-    }
-
-    if (this.offset) {
-      params.offset = this.offset
-    }
-
-    const updates = await this.deps.tg.api.getUpdates(params)
+    this.retries = 0
 
     if (!updates || updates.length === 0) {
       return
@@ -200,7 +246,7 @@ export class PollingTransport {
     // awaits a future update (e.g. tg.flow.waitFor / prompt called mid-handler). middleware onion
     // semantics still hold per-dispatch; only the cross-update ordering is relaxed
     for (const update of updates) {
-      this.offset = update.update_id + 1
+      this.offset = Math.max(this.offset, update.update_id + 1)
 
       const raw = update as unknown as Record<string, unknown>
       const key = options.sequentializeBy?.(update)
@@ -212,8 +258,6 @@ export class PollingTransport {
         this.onSettled(maxInFlight)
       }))
     }
-
-    this.retries = 0
   }
 
   private scheduleDispatch (
