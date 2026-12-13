@@ -188,6 +188,8 @@ try {
 
 `telegram.flow.cancelAll()` rejects every pending waiter with `WaitForCancelled` — useful in shutdown / hot-reload paths
 
+`telegram.shutdown()` does this for you before it drains in-flight handlers, so a handler parked on `waitFor` / `prompt` ends with `WaitForCancelled` instead of holding the shutdown open. a waiter armed by a handler that is still finishing during the drain is rejected straight away, and `prompt` does not send its question; waiters work again after the next `telegram.start()`
+
 ---
 
 <a name='waitfor-sugar'></a>
