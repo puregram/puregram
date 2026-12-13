@@ -578,3 +578,49 @@ describe('maxInFlight', () => {
     server.wake()
   })
 })
+
+describe('acknowledgement', () => {
+  it('confirms a batch with the next getUpdates while its handlers are still running', async () => {
+    const server = new FakeServer([1, 2])
+    const tg = bot(server)
+    const gate = Promise.withResolvers<void>()
+
+    tg.onMessage(() => gate.promise)
+
+    await tg.startPolling()
+    await flush()
+
+    expect(server.calls.at(-1).offset).toBe(3)
+
+    gate.resolve()
+    tg.stopPolling()
+    server.wake()
+  })
+
+  it('shutdown waits for running handlers and the unconfirmed tail stays on the server', async () => {
+    const server = new FakeServer([1])
+    const tg = bot(server)
+    const gate = Promise.withResolvers<void>()
+    const finished = vi.fn()
+
+    tg.onMessage(async () => {
+      await gate.promise
+      finished()
+    })
+
+    await tg.startPolling()
+    await flush()
+    server.push(2)
+
+    const stopping = tg.shutdown()
+
+    await flush()
+    expect(finished).not.toHaveBeenCalled()
+
+    gate.resolve()
+    await stopping
+
+    expect(finished).toHaveBeenCalledTimes(1)
+    expect(server.calls.at(-1).offset).toBe(2)
+  })
+})
