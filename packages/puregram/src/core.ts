@@ -120,8 +120,8 @@ export abstract class TelegramCore<Ext = unknown> {
       await cleanup()
     }
 
-    await this.hooks.run('onShutdown', { tg: this })
     await this.drainInFlight()
+    await this.hooks.run('onShutdown', { tg: this })
     this.started = false
     this.startPromise = undefined
   }

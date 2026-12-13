@@ -41,6 +41,7 @@ export class Telegram<Ext = unknown> extends TelegramCore<Ext> {
   protected readonly httpClient: HttpClient
   protected readonly seenUpdates = new Set<number>()
   protected polling: PollingTransport | undefined
+  private shutdownEpoch = 0
 
   constructor (input: TelegramOptions) {
     const options = resolveOptions(input)
@@ -58,6 +59,12 @@ export class Telegram<Ext = unknown> extends TelegramCore<Ext> {
   }
 
   async shutdown () {
+    this.shutdownEpoch += 1
+
+    if (this.startPromise !== undefined) {
+      await this.startPromise.catch(() => {})
+    }
+
     if (!this.started && this.cleanups.length === 0) {
       return
     }
@@ -72,14 +79,20 @@ export class Telegram<Ext = unknown> extends TelegramCore<Ext> {
       }
     }
 
-    await this.hooks.run('onShutdown', { tg: this })
     await this.drainInFlight()
+    await this.hooks.run('onShutdown', { tg: this })
     this.started = false
     this.startPromise = undefined
   }
 
   async startPolling (options: StartPollingOptions = {}) {
+    const epoch = this.shutdownEpoch
+
     await this.start()
+
+    if (epoch !== this.shutdownEpoch) {
+      return
+    }
 
     await this.pollingTransport().start(options)
   }
@@ -122,7 +135,13 @@ export class Telegram<Ext = unknown> extends TelegramCore<Ext> {
    * register the webhook and to validate incoming requests
    */
   async startWebhook (options: StartWebhookOptions) {
+    const epoch = this.shutdownEpoch
+
     await this.start()
+
+    if (epoch !== this.shutdownEpoch) {
+      throw new Error('startWebhook cancelled: the client was shut down while starting')
+    }
 
     const { startWebhookListener } = await import('./transport/webhook/listener')
     const startup = await startWebhookListener(this as Telegram, options)
