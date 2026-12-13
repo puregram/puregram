@@ -239,20 +239,12 @@ describe('RedisStorage', () => {
     expect(seen).toEqual(['own'])
   })
 
-  it('keys() escapes every glob metacharacter in the prefix', async () => {
+  it('keys() sends the prefix with every glob metacharacter escaped', async () => {
     const { client } = makeMock()
     const s = new RedisStorage({ client, prefix: 'a*?\\[x]:' })
-    const decoy = new RedisStorage({ client, prefix: 'abc' })
 
-    await s.set('own', 1)
-    await decoy.set('x', 2)
+    await s.keys()[Symbol.asyncIterator]().next()
 
-    const seen: string[] = []
-
-    for await (const k of s.keys()) {
-      seen.push(k)
-    }
-
-    expect(seen).toEqual(['own'])
+    expect(client.keys).toHaveBeenCalledWith('a\\*\\?\\\\\\[x\\]:*')
   })
 })
