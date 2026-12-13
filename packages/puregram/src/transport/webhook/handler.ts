@@ -24,6 +24,8 @@ export interface WebhookHandlerDeps {
   reportError: (err: Error, raw: Record<string, unknown>) => void
   /** identity of the owning client — only its own api calls may claim the reply slot */
   owner?: object
+  /** true while `shutdown()` runs — new deliveries get a 503 so telegram redelivers them later */
+  isShuttingDown?: () => boolean
 }
 
 export type WebhookHandler = (req: ParsedRequest) => Promise<WebhookResponse>
@@ -37,6 +39,10 @@ export function createHandler (
   const handler: WebhookHandler = async (req) => {
     if (req.method !== 'POST') {
       return { status: 405, body: '', contentType: 'text/plain' }
+    }
+
+    if (deps.isShuttingDown?.() === true) {
+      return { status: 503, body: '', contentType: 'text/plain' }
     }
 
     if (options.secretToken !== undefined) {

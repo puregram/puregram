@@ -49,9 +49,14 @@ export abstract class TelegramCore<Ext = unknown> {
   protected readonly inFlight = new Set<Promise<void>>()
   protected readonly cleanups: (() => Promise<void>)[] = []
   protected started = false
+  protected shuttingDown = false
+  protected shutdownEpoch = 0
   protected startPromise: Promise<void> | undefined
   private installPromise: Promise<void> | undefined
-  private readonly installScope = createInstallScope()
+  private readonly installScope = createScope<boolean>()
+  private readonly dispatchScope = createScope<object>()
+  private readonly running = new Map<object, Promise<void>>()
+  private shutdownPromise: Promise<void> | undefined
   private readonly apiCaller: ApiCaller
 
   protected constructor (readonly options: CoreOptions = {}, debug?: (template: string, ...args: unknown[]) => void) {
@@ -77,6 +82,10 @@ export abstract class TelegramCore<Ext = unknown> {
       'error_code' in value
   }
 
+  /**
+   * queue a plugin. api calls made while an async `install` is running wait for it, except calls
+   * made by the install itself. needs `process.getBuiltinModule` (node 22.3+); on 22.0-22.2 they may race it
+   */
   extend<N extends string, Ext2> (
     plugin: Plugin<N, Ext2, this>
   ): this & Ext & { [K in N]: Awaited<Ext2> } {
@@ -112,18 +121,15 @@ export abstract class TelegramCore<Ext = unknown> {
   }
 
   async shutdown () {
-    if (!this.started && this.cleanups.length === 0) {
-      return
+    this.shutdownEpoch += 1
+
+    if (this.shutdownPromise === undefined) {
+      this.shutdownPromise = this.runShutdown().finally(() => {
+        this.shutdownPromise = undefined
+      })
     }
 
-    for (const cleanup of this.cleanups.splice(0)) {
-      await cleanup()
-    }
-
-    await this.drainInFlight()
-    await this.hooks.run('onShutdown', { tg: this })
-    this.started = false
-    this.startPromise = undefined
+    return this.shutdownPromise
   }
 
   /** register a cleanup callback to run on `shutdown()`. userland can hook teardown onto the bot's lifecycle */
@@ -514,19 +520,28 @@ export abstract class TelegramCore<Ext = unknown> {
     })
   }
 
-  protected async handleIncoming (raw: Record<string, unknown>) {
-    await this.runRawUpdateHandlers(raw)
+  protected handleIncoming (raw: Record<string, unknown>) {
+    const token = {}
+    const run = () => this.processIncoming(raw)
+    const promise = this.dispatchScope === undefined ? run() : this.dispatchScope.run(token, run)
 
-    const update = buildUpdate(raw, this) as AnyUpdate
+    this.running.set(token, promise)
 
-    if (this.options.autoAnswerCallbackQuery !== undefined &&
-        this.options.autoAnswerCallbackQuery !== false && update instanceof CallbackQueryUpdate) {
-      await this.dispatchAutoAnswered(update)
-
-      return
+    const settled = () => {
+      this.running.delete(token)
     }
 
-    await this.dispatch(update)
+    promise.then(settled, settled)
+
+    return promise
+  }
+
+  /** stops accepting new work before the drain — transports override this */
+  protected stopIntake () {}
+
+  /** called when a registered cleanup throws during shutdown. rethrows by default */
+  protected onCleanupError (error: unknown) {
+    throw error
   }
 
   // wrap update.answer so a handler call marks it answered; if none did, answer once after dispatch
@@ -598,6 +613,16 @@ export abstract class TelegramCore<Ext = unknown> {
   }
 
   protected async drainInFlight () {
+    const caller = this.dispatchScope?.getStore()
+
+    if (caller !== undefined) {
+      const others = [...this.running].filter(([token]) => token !== caller).map(([, promise]) => promise)
+
+      await Promise.allSettled(others)
+
+      return
+    }
+
     if (this.inFlight.size === 0) {
       return
     }
@@ -627,18 +652,64 @@ export abstract class TelegramCore<Ext = unknown> {
     }
   }
 
+  private async runShutdown () {
+    this.shuttingDown = true
+
+    try {
+      if (this.startPromise !== undefined) {
+        await this.startPromise.catch(() => {})
+      }
+
+      if (!this.started && this.cleanups.length === 0) {
+        return
+      }
+
+      this.stopIntake()
+
+      for (const cleanup of this.cleanups.splice(0)) {
+        try {
+          await cleanup()
+        } catch (error) {
+          this.onCleanupError(error)
+        }
+      }
+
+      await this.drainInFlight()
+      await this.hooks.run('onShutdown', { tg: this })
+      this.started = false
+      this.startPromise = undefined
+    } finally {
+      this.shuttingDown = false
+    }
+  }
+
+  private async processIncoming (raw: Record<string, unknown>) {
+    await this.runRawUpdateHandlers(raw)
+
+    const update = buildUpdate(raw, this) as AnyUpdate
+
+    if (this.options.autoAnswerCallbackQuery !== undefined &&
+        this.options.autoAnswerCallbackQuery !== false && update instanceof CallbackQueryUpdate) {
+      await this.dispatchAutoAnswered(update)
+
+      return
+    }
+
+    await this.dispatch(update)
+  }
+
   protected abstract callApi (method: string, params?: Record<string, unknown>): Promise<unknown>
   protected abstract reportDispatchError (error: Error, raw: Record<string, unknown>): void | Promise<void>
 }
 
-interface InstallScope {
-  getStore: () => boolean | undefined
-  run: <R>(store: boolean, fn: () => R) => R
+interface Scope<T> {
+  getStore: () => T | undefined
+  run: <R>(store: T, fn: () => R) => R
 }
 
-function createInstallScope () {
+function createScope<T> () {
   const load = (globalThis as { process?: { getBuiltinModule?: (id: string) => unknown } }).process?.getBuiltinModule
-  const hooks = load?.('node:async_hooks') as { AsyncLocalStorage?: new () => InstallScope } | undefined
+  const hooks = load?.('node:async_hooks') as { AsyncLocalStorage?: new () => Scope<T> } | undefined
 
   return hooks?.AsyncLocalStorage === undefined ? undefined : new hooks.AsyncLocalStorage()
 }
