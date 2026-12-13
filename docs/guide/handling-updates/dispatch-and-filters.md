@@ -79,6 +79,10 @@ tg.onMessage(filters.hasText, (message) => {
 
 predicates are evaluated lazily, in priority order, when the chain reaches them: a predicate whose handler is never reached (an earlier handler did not call `next()`) does not run, and each handler sees its own `update.match`
 
+a predicate that throws fails the chain at the point it is reached, after earlier handlers already ran; the error goes to `tg.catch` unless a handler wrapping `await next()` in `try`/`catch` swallows it
+
+`HTML` builders escape attribute values (`url`, `mention`, `pre` language, `emoji`), so pass raw values rather than pre-escaped ones like `a&amp;b`, which would be escaped twice
+
 filters use a `kinds` metadata fast-path — the dispatcher skips evaluating the predicate when `update.kind` is outside the filter's declared domain. codegen'd `hasX` filters carry this metadata automatically
 
 ## built-in filters
