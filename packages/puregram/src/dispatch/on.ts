@@ -76,13 +76,12 @@ export class Dispatcher {
     }
 
     // snapshot so registration changes during dispatch don't shift the cursor
-    const snapshot = this.entries.slice()
-    const matched: DispatchEntry[] = []
+    const candidates: DispatchEntry[] = []
 
-    for (const entry of snapshot) {
+    for (const entry of this.entries) {
       if (entry.type === 'kind') {
         if (entry.kind === update.kind) {
-          matched.push(entry)
+          candidates.push(entry)
         }
 
         continue
@@ -96,23 +95,14 @@ export class Dispatcher {
         continue
       }
 
-      // sync predicates stay on the hot path; only thenable returners pay the await cost
-      const result = entry.predicate(update)
-
-      if (typeof result === 'object' && result !== null && 'then' in result) {
-        if (await result) {
-          matched.push(entry)
-        }
-      } else if (result) {
-        matched.push(entry)
-      }
+      candidates.push(entry)
     }
 
-    if (matched.length === 0) {
+    if (candidates.length === 0) {
       return
     }
 
-    matched.sort((a, b) => {
+    candidates.sort((a, b) => {
       const rank = PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority]
 
       if (rank !== 0) {
@@ -125,17 +115,29 @@ export class Dispatcher {
     let i = 0
 
     const next = async (): Promise<void> => {
-      if (i >= matched.length) {
+      while (i < candidates.length) {
+        const entry = candidates[i++]
+
+        if (entry === undefined) {
+          return
+        }
+
+        if (entry.type === 'predicate') {
+          // sync predicates stay on the hot path; only thenable returners pay the await cost
+          const result = entry.predicate(update)
+          const passed = typeof result === 'object' && result !== null && 'then' in result
+            ? await result
+            : result
+
+          if (!passed) {
+            continue
+          }
+        }
+
+        await entry.handler(update, next)
+
         return
       }
-
-      const entry = matched[i++]
-
-      if (entry === undefined) {
-        return
-      }
-
-      await entry.handler(update, next)
     }
 
     await next()
