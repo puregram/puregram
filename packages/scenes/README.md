@@ -107,6 +107,8 @@ active-scene dispatch is **opt-out**: any update from a user with an active scen
 
 bot api 10.4 `widget_query` and `shared_widget_query` also receive `scene`. inline/shared queries are keyed by their sender; session defaults keep these chatless conversations separate from the same user's chat-scoped sessions.
 
+scene state is stored in the session, so the session's keying applies: in a business chat the customer and the business owner share one `business:<connection id>:chat:<chat id>` record, and a message from the owner advances the customer's scene step. pass a `getStorageKey` to the session plugin if you need them apart
+
 ---
 
 <a name='typescript-usage'></a>

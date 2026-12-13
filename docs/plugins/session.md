@@ -264,7 +264,7 @@ an empty or `undefined` key opts that update out of queueing; updates with other
 
 ## storage keys
 
-business updates (messages, edits, deletions, and callback queries on business messages) are keyed per conversation as `business:<connection id>:chat:<chat id>`, so the customer, the business owner and deletion events all share one session, apart from the customer's direct chat with the bot and from other business connections. business sessions written before this change live under the old key (`user:<id>:chat:<id>`) and are not migrated
+business updates (messages, edits, deletions, and callback queries on business messages) are keyed per conversation as `business:<connection id>:chat:<chat id>`, so the customer, the business owner and deletion events all share one session, apart from the customer's direct chat with the bot and from other business connections. changed in the next release: earlier versions keyed business updates `user:<id>:chat:<id>`, the same key as a direct chat with the user, and those records are not migrated or read, so existing business sessions start empty. a record cannot be told apart from a direct-chat one or assigned to a connection automatically
 
 two bots sharing one storage collide on the default keys; namespace them in `getStorageKey`:
 

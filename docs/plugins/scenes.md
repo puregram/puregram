@@ -267,6 +267,8 @@ a scene is any `SceneInterface`: `slug`, `enterHandler`, `leaveHandler` and an o
 
 bot api 10.4 widget queries support scenes. message widget queries keep the user's chat-scoped session, while inline/shared-widget queries use a sender-only session because no chat is available.
 
+scene state is stored in the session, so the session's keying applies: in a business chat the customer and the business owner share one `business:<connection id>:chat:<chat id>` record, and a message from the owner advances the customer's scene step. pass a `getStorageKey` to the session plugin if you need them apart
+
 scope a step scene to a specific update kind by passing it as the second generic:
 
 ```ts
