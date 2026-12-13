@@ -12,7 +12,7 @@ import type { ResolvedTelegramOptions, RetryOnFloodWaitOptions } from '../option
 import { replyAls } from '../transport/webhook/reply'
 
 import { mergeDefaultParams } from './default-params'
-import { redactToken } from './redact'
+import { redactThrown } from './redact'
 
 const debug = createDebug('puregram:api')
 // full request params + raw response body — noisy, lives on its own child namespace
@@ -251,11 +251,9 @@ async function runOnce (
       return json.result
     })
   } catch (error) {
-    redactToken(error, deps.options.token)
+    const wrapped = await deps.hooks.runError(redactThrown(error, deps.options.token) as Error, ctx)
 
-    const wrapped = await deps.hooks.runError(error as Error, ctx)
-
-    throw wrapped
+    throw redactThrown(wrapped, deps.options.token)
   } finally {
     clearTimeout(timeout)
     external?.removeEventListener('abort', forward)

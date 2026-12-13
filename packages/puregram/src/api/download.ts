@@ -4,7 +4,7 @@ import type { HttpClient, HttpDownloadResponse } from '../http/client'
 import type { ResolvedTelegramOptions } from '../options'
 
 import { resolveDownloadTarget, type DownloadTarget } from './download-target'
-import { redactString, redactToken } from './redact'
+import { redactString, redactThrown } from './redact'
 
 export { resolveDownloadTarget, type DownloadTarget } from './download-target'
 
@@ -41,9 +41,7 @@ async function fetchBody (deps: DownloadDeps, url: string) {
   try {
     return await fn(url)
   } catch (error) {
-    redactToken(error, deps.options.token)
-
-    throw error
+    throw redactThrown(error, deps.options.token)
   }
 }
 
@@ -64,7 +62,30 @@ function ensureBody (deps: DownloadDeps, response: HttpDownloadResponse, url: st
     throw new Error(`download failed: GET ${shown} → empty body`)
   }
 
-  return response.body
+  return redactingBody(response.body, deps.options.token)
+}
+
+function redactingBody (body: ReadableStream<Uint8Array>, token: string) {
+  const reader = body.getReader()
+
+  return new ReadableStream<Uint8Array>({
+    async pull (controller) {
+      try {
+        const { done, value } = await reader.read()
+
+        if (done) {
+          controller.close()
+        } else {
+          controller.enqueue(value)
+        }
+      } catch (error) {
+        controller.error(redactThrown(error, token))
+      }
+    },
+    cancel (reason) {
+      return reader.cancel(reason)
+    }
+  })
 }
 
 /** download into a `Buffer` (most common case) */

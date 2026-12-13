@@ -63,3 +63,14 @@ export function redactToken (error: unknown, token: string, depth = 0) {
 export function redactString (value: string, token: string) {
   return token ? mask(value, variants(token)) : value
 }
+
+/** redact the bot token from anything thrown: strings are masked, errors are scrubbed in place */
+export function redactThrown<T> (thrown: T, token: string) {
+  if (typeof thrown === 'string') {
+    return redactString(thrown, token) as T
+  }
+
+  redactToken(thrown, token)
+
+  return thrown
+}
