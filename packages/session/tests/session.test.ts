@@ -685,3 +685,111 @@ describe('session() — persistent field ttl', () => {
     await tg.shutdown()
   })
 })
+
+describe('session() — concurrency', () => {
+  it('overlapping lazy reads share one load and resolve to the same proxy', async () => {
+    const storage = new MemoryStorage()
+    const release = Promise.withResolvers<void>()
+    const realGet = storage.get.bind(storage)
+    const getSpy = vi.spyOn(storage, 'get').mockImplementation(async (key: string) => {
+      await release.promise
+
+      return realGet(key)
+    })
+    const results: unknown[] = []
+
+    const t = new Telegram({ token: 'TEST', bot: STUB_BOT }).extend(session({ storage, lazy: true }))
+
+    await t.start()
+    t.defineUpdate('lazy-read')
+    t.on('lazy-read', async (u: any) => {
+      const pair = Promise.all([u.session, u.session])
+
+      release.resolve()
+      results.push(...await pair)
+    })
+
+    t.emit('lazy-read', { from: { id: 1 } })
+    await immediate()
+    await immediate()
+
+    expect(getSpy).toHaveBeenCalledTimes(1)
+    expect(results).toHaveLength(2)
+    expect(results[0]).toBeDefined()
+    expect(results[0]).toBe(results[1])
+
+    await t.shutdown()
+  })
+
+  it('a failed lazy load is retried by the next read', async () => {
+    const storage = new MemoryStorage()
+    const getSpy = vi.spyOn(storage, 'get').mockRejectedValueOnce(new Error('boom'))
+    const outcomes: string[] = []
+
+    const t = new Telegram({ token: 'TEST', bot: STUB_BOT, swallowDispatchErrors: true } as any)
+      .extend(session({ storage, lazy: true }))
+
+    await t.start()
+    t.defineUpdate('lazy-read')
+    t.on('lazy-read', async (u: any) => {
+      outcomes.push(await Promise.resolve(u.session).then(() => 'ok', () => 'failed'))
+      outcomes.push(await Promise.resolve(u.session).then(() => 'ok', () => 'failed'))
+    })
+
+    t.emit('lazy-read', { from: { id: 1 } })
+    await immediate()
+    await immediate()
+
+    expect(outcomes).toEqual(['failed', 'ok'])
+    expect(getSpy).toHaveBeenCalledTimes(2)
+
+    await t.shutdown()
+  })
+
+  it('a write made while $forceUpdate is pending is persisted by the final flush', async () => {
+    const storage = new MemoryStorage()
+
+    await storage.set('user:1', { counter: 0 })
+
+    const gate = Promise.withResolvers<void>()
+    const snapshotted = Promise.withResolvers<void>()
+    const realSet = storage.set.bind(storage)
+    let first = true
+
+    vi.spyOn(storage, 'set').mockImplementation(async (key: string, value: unknown) => {
+      const snapshot = structuredClone(value)
+
+      if (first) {
+        first = false
+        snapshotted.resolve()
+        await gate.promise
+      }
+
+      await realSet(key, snapshot)
+    })
+
+    const t = new Telegram({ token: 'TEST', bot: STUB_BOT }).extend(session({ storage }))
+
+    await t.start()
+    t.defineUpdate('lazy-mutate')
+    t.on('lazy-mutate', async (u: any) => {
+      u.session.counter = 1
+
+      const saving = u.session.$forceUpdate() as Promise<void>
+
+      await snapshotted.promise
+      u.session.counter = 2
+      gate.resolve()
+      await saving
+    })
+
+    t.emit('lazy-mutate', { from: { id: 1 } })
+    await immediate()
+    await immediate()
+    await immediate()
+
+    expect(await storage.get('user:1')).toMatchObject({ counter: 2 })
+
+    await t.shutdown()
+  })
+})

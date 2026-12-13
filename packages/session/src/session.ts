@@ -110,15 +110,16 @@ export function session (options: SessionOptions = {}) {
         }
 
         let ttlMap = new Map<string, TtlData>()
-        let changed = false
+        let revision = 0
+        let savedRevision = 0
         let touched = false
-        let loaded = false
+        let loading: Promise<SessionContext> | undefined
         let stored: unknown
         let sessionData: Record<string, unknown> | undefined
         let proxy: SessionContext | undefined
 
         const onChange = () => {
-          changed = true
+          revision++
         }
 
         const $forceUpdate = async () => {
@@ -126,37 +127,45 @@ export function session (options: SessionOptions = {}) {
             return
           }
 
-          expireSession(sessionData, ttlMap)
+          if (expireSession(sessionData, ttlMap)) {
+            revision++
+          }
+
+          const captured = revision
 
           if (Object.keys(sessionData).length !== 0) {
             await storage.set(key, writeSession(sessionData, ttlMap))
-            changed = false
-
-            return
+          } else {
+            await storage.delete(key)
           }
 
-          await storage.delete(key)
-          changed = false
+          savedRevision = Math.max(savedRevision, captured)
         }
 
-        const load = async () => {
-          if (loaded) {
-            return proxy as SessionContext
-          }
+        const load = () => {
+          loading ??= (async () => {
+            stored = await storage.get(key)
+            const decoded = readSession(stored)
 
-          loaded = true
-          stored = await storage.get(key)
-          const decoded = readSession(stored)
+            ttlMap = decoded.ttlMap
+            sessionData = decoded.value !== undefined
+              ? decoded.value as Record<string, unknown>
+              : initial(update) as Record<string, unknown>
 
-          ttlMap = decoded.ttlMap
-          sessionData = decoded.value !== undefined
-            ? decoded.value as Record<string, unknown>
-            : initial(update) as Record<string, unknown>
-          changed = expireSession(sessionData, ttlMap)
+            if (expireSession(sessionData, ttlMap)) {
+              revision++
+            }
 
-          proxy = wrap(sessionData, $forceUpdate, ttlMap, onChange) as SessionContext
+            proxy = wrap(sessionData, $forceUpdate, ttlMap, onChange) as SessionContext
 
-          return proxy
+            return proxy
+          })()
+
+          loading.catch(() => {
+            loading = undefined
+          })
+
+          return loading
         }
 
         if (!lazy) {
@@ -193,7 +202,7 @@ export function session (options: SessionOptions = {}) {
         // ensure lazy load resolved before deciding whether to flush/touch
         await load()
 
-        if (changed || stored === undefined) {
+        if (revision !== savedRevision || stored === undefined) {
           await $forceUpdate()
         } else if (isTtlStorage(storage)) {
           await storage.touch(key)
