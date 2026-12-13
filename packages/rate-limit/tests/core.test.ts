@@ -115,3 +115,35 @@ describe('reset()', () => {
     expect(await storage.get('nope')).toBeUndefined()
   })
 })
+
+describe('hit() — concurrency', () => {
+  it('two concurrent same-key hits at limit 1 allow exactly one', async () => {
+    const storage = make()
+    const [a, b] = await Promise.all([
+      hit(storage, 'k', 1, 60, 1_000_000),
+      hit(storage, 'k', 1, 60, 1_000_000)
+    ])
+
+    expect([a, b].filter(o => o.allowed)).toHaveLength(1)
+
+    const blocked = [a, b].find(o => !o.allowed)
+
+    expect(blocked && !blocked.allowed && blocked.retryAfter).toBe(60)
+  })
+
+  it('concurrent reset and hit apply in call order and a failed hit does not wedge the key', async () => {
+    const storage = make()
+
+    await hit(storage, 'k', 1, 60, 1_000_000)
+
+    const [, again] = await Promise.all([reset(storage, 'k'), hit(storage, 'k', 1, 60, 1_000_001)])
+
+    expect(again).toEqual({ allowed: true })
+
+    const failing = Object.create(storage) as typeof storage
+
+    failing.get = () => Promise.reject(new Error('boom'))
+    await expect(hit(failing, 'k', 1, 60, 1)).rejects.toThrow('boom')
+    expect(await hit(storage, 'k', 5, 60, 1_000_002)).toEqual({ allowed: true })
+  })
+})
