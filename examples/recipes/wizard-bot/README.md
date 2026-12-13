@@ -27,6 +27,8 @@ three plugins compose top-to-bottom, in order:
 
 since scenes intercept every update kind (including callback queries) for active-scene users, the wizard handles both message replies and button taps inside the same step body. each step narrows the update with `update.is('message')` / `update.is('callback_query')` and advances via `scene.step.next()`.
 
+the color step remembers the message id of its prompt in scene state and only accepts taps from that message, so a keyboard left over from an earlier signup answers with a notice instead of completing the current one.
+
 the wizard's per-run answers live in `update.scene.state` — scratched on entry, dropped on leave. cross-scene data (like the signup counter) lives in `update.session`.
 
 ## see also
