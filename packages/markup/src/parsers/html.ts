@@ -298,8 +298,14 @@ export function parseHtml (source: string) {
     }
   }
 
-  // collapses runs of horizontal whitespace to a single space; preserves newlines
+  // collapses runs of horizontal whitespace to a single space outside pre/code; preserves newlines
   const appendText = (s: string) => {
+    if (stack.some(open => open.canonical === 'pre' || open.canonical === 'code')) {
+      text += s
+
+      return
+    }
+
     for (const ch of s) {
       if (ch === '\n') {
         if (text.endsWith(' ')) {

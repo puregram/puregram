@@ -309,3 +309,17 @@ describe('html`` tagged-template form', () => {
     })
   })
 })
+
+describe('html() whitespace inside pre and code', () => {
+  it('preserves indentation and runs of spaces in pre and code', () => {
+    const f = html('<pre>def f():\n    return  1</pre>')
+
+    expect(f.text).toBe('def f():\n    return  1')
+    expect(html('<code>a   b</code>').text).toBe('a   b')
+    expect(html('<pre><code class="language-py">a\n  b</code></pre>').text).toBe('a\n  b')
+  })
+
+  it('still collapses whitespace outside pre and code', () => {
+    expect(html('a   b <pre>x  y</pre>  c   d').text).toBe('a b x  y c d')
+  })
+})
