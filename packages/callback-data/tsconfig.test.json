@@ -7,6 +7,6 @@
     "declarationMap": false,
     "sourceMap": false
   },
-  "include": ["src/**/*", "tests/callback-data.test.ts", "tests/narrowing.test-d.ts"],
+  "include": ["src/**/*", "tests/callback-data.test.ts", "tests/narrowing.test-d.ts", "tests/compat.test-d.ts"],
   "exclude": ["lib", "node_modules"]
 }
