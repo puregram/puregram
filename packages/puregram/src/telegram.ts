@@ -75,18 +75,7 @@ export class Telegram<Ext = unknown> extends TelegramCore<Ext> {
   async startPolling (options: StartPollingOptions = {}) {
     await this.start()
 
-    this.polling ??= new PollingTransport({
-      tg: this as Telegram,
-      buildAndDispatch: rawUpdate => this.handleIncoming(rawUpdate),
-      trackInFlight: (p) => {
-        this.trackInFlight(p)
-      },
-      onError: (error, raw) => {
-        this.reportDispatchError(error, raw)
-      }
-    })
-
-    await this.polling.start(options)
+    await this.pollingTransport().start(options)
   }
 
   stopPolling () {
@@ -224,16 +213,22 @@ export class Telegram<Ext = unknown> extends TelegramCore<Ext> {
   }
 
   async dropPendingUpdates (value?: boolean | string[]) {
+    return this.pollingTransport().drop(value)
+  }
+
+  protected pollingTransport () {
     this.polling ??= new PollingTransport({
       tg: this as Telegram,
-      buildAndDispatch: async () => {},
-      trackInFlight: () => {},
+      buildAndDispatch: rawUpdate => this.handleIncoming(rawUpdate),
+      trackInFlight: (p) => {
+        this.trackInFlight(p)
+      },
       onError: (error, raw) => {
         this.reportDispatchError(error, raw)
       }
     })
 
-    return this.polling.drop(value)
+    return this.polling
   }
 
   protected override async handleIncoming (raw: Record<string, unknown>) {

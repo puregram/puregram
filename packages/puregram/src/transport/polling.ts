@@ -83,6 +83,10 @@ export class PollingTransport {
       await this.drop(options.dropPendingUpdates)
     }
 
+    if (options.offset !== undefined) {
+      this.offset = options.offset
+    }
+
     this.isStarted = true
 
     // run the loop in the background — startPolling resolves once polling has started so
@@ -122,6 +126,7 @@ export class PollingTransport {
 
       if (last) {
         offset = last.update_id + 1
+        this.offset = Math.max(this.offset, offset)
       }
     }
 
@@ -178,10 +183,6 @@ export class PollingTransport {
 
     if (this.offset) {
       params.offset = this.offset
-    }
-
-    if (options.offset !== undefined) {
-      params.offset = options.offset
     }
 
     const updates = await this.deps.tg.api.getUpdates(params)
