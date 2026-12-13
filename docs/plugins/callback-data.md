@@ -234,6 +234,8 @@ booleans cost 1 bit, not 1 byte. small telegram user ids (< 127) fit in 2 bytes;
 | `{ id: number }` | `{ id: 1234567890 }` | 11 |
 | 7-boolean schema | all `true` | 7 |
 
+the payload is encoded, not signed or encrypted. treat unpacked values as user input: a button press only tells you what the button carried, so re-check permissions in the handler (for example, that the presser may actually ban `user_id`) instead of trusting the payload
+
 ## errors
 
 | error | when |
