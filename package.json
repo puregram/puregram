@@ -33,7 +33,7 @@
     "lint": "eslint packages/*/src packages/storage/storages/*/src packages/*/scripts",
     "typecheck": "tsc -p tsconfig.typecheck.json",
     "typecheck:examples": "NODE_OPTIONS=--max-old-space-size=8192 yarn workspaces foreach -A --include 'examples' --include 'puregram-example-*' run typecheck",
-    "typecheck:tests": "tsc -p packages/session/tsconfig.test.json && tsc -p packages/scenes/tsconfig.test.json && tsc -p packages/puregram/tsconfig.test.json && tsc -p packages/callback-data/tsconfig.test.json",
+    "typecheck:tests": "tsc -p packages/session/tsconfig.test.json && tsc -p packages/scenes/tsconfig.test.json && tsc -p packages/puregram/tsconfig.test.json && tsc -p packages/callback-data/tsconfig.test.json && tsc -p packages/serverless/tsconfig.test.json",
     "test": "yarn workspaces foreach -A run test",
     "clean": "yarn workspaces foreach -A run clean",
     "regenerate-all": "tsx scripts/regenerate-all.ts",
