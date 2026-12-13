@@ -241,15 +241,7 @@ for (const run of tg.stream.active) {
 | `canStop` | `boolean` | whether the run rendered telegram's stop button |
 | `stopped` | `boolean` | a stop has been requested — by the user, or by `stop` / `stopAll` |
 
-entries disappear as soon as a run settles, so a completed stream never lingers in `active`. a graceful shutdown reads:
-
-```ts
-tg.useHook('onShutdown', (_ctx, next) => {
-  tg.stream.stopAll()
-
-  return next()
-})
-```
+entries disappear as soon as a run settles, so a completed stream never lingers in `active`. a graceful shutdown needs no extra code. on `tg.shutdown()` the plugin calls `stopAll()` itself, before in-flight handlers are drained, so a handler awaiting a long stream finishes promptly. no shutdown hook is needed
 
 ## options
 

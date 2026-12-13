@@ -185,13 +185,7 @@ if (result.stopped) {
 
 `tg.stream.active` lists the runs in flight right now, `update.stream(...)` ones included, each carrying `{ chatId, drafts, canStop, stopped }`. entries drop as soon as a run settles
 
-```ts
-tg.useHook('onShutdown', (_ctx, next) => {
-  tg.stream.stopAll()
-
-  return next()
-})
-```
+on `tg.shutdown()` the plugin calls `stopAll()` itself, before in-flight handlers are drained, so a handler awaiting a long stream finishes promptly. no shutdown hook is needed
 
 ## options
 
