@@ -129,6 +129,7 @@ export function session (options: SessionOptions = {}) {
         let revision = 0
         let savedRevision = 0
         let touched = false
+        let persisted = false
         let loading: Promise<SessionContext> | undefined
         let stored: unknown
         let sessionData: Record<string, unknown> | undefined
@@ -158,6 +159,7 @@ export function session (options: SessionOptions = {}) {
           }
 
           savedRevision = Math.max(savedRevision, captured)
+          persisted = true
         }
 
         const $forceUpdate = () => {
@@ -229,7 +231,7 @@ export function session (options: SessionOptions = {}) {
         await load()
         await saving
 
-        if (revision !== savedRevision || stored === undefined) {
+        if (revision !== savedRevision || (stored === undefined && !persisted)) {
           await $forceUpdate()
         } else if (isTtlStorage(storage)) {
           await storage.touch(key)
