@@ -1016,7 +1016,7 @@ await telegram.startPolling({
 | field | type | default | description |
 |---|---|---|---|
 | `offset` | `number` | none | starting `update_id` offset for the next `getUpdates`. rarely needed — useful for resume-from-checkpoint flows |
-| `timeout` | `number` (sec) | telegram default | long-poll timeout |
+| `timeout` | `number` (sec) | `15` | long-poll timeout |
 | `allowedUpdates` | `string[] \| 'auto'` | `telegram.options.allowedUpdates` | restrict the kinds telegram delivers. `[]` = "everything except opt-in kinds"; `'auto'` derives the set from your handlers |
 | `dropPendingUpdates` | `boolean \| string[]` | `false` | drain the queued backlog before subscribing. `true` drops everything; pass an array to drop only the listed kinds (`['message', 'callback_query']`) |
 

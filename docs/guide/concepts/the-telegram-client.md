@@ -52,8 +52,8 @@ const tg = new Telegram({
 | `allowedUpdates` | `string[]` | `[]` (all) | update kinds to receive from telegram |
 | `apiBaseUrl` | `string` | `https://api.telegram.org/bot` | api base url (local bot api, custom proxy) |
 | `apiTimeout` | `number` | `30_000` | per-request timeout in ms |
-| `apiWait` | `number` | `3000` | getUpdates long-poll window in ms |
-| `apiRetryLimit` | `number` | `-1` (off) | max automatic retries per request |
+| `apiWait` | `number` | `3000` | polling only: ms to wait before retrying after a failed poll |
+| `apiRetryLimit` | `number` | `-1` | polling only: consecutive failed polls before the loop stops, `-1` retries forever |
 | `apiHeaders` | `Record<string, string>` | `{}` | extra headers merged onto every request |
 | `useTestDc` | `boolean` | `false` | route to the telegram test datacenter |
 | `useLocal` | `boolean` | `false` | local bot api server mode |

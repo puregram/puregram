@@ -54,7 +54,7 @@ omit `port` to skip the built-in listener and just register the webhook — usef
 | `certificate` | `TelegramInputFile` | public-key cert for self-signed setups |
 | `ipAddress` | `string` | fixed IP, bypasses telegram's DNS resolution |
 | `maxConnections` | `number` | simultaneous connections cap, 1–100. defaults to 40 |
-| `allowedUpdates` | `string[]` | explicit list of update kinds to subscribe to. defaults to the client's `allowedUpdates` option, sent like polling does: an empty list resets telegram to its default subscription |
+| `allowedUpdates` | `string[] \| 'auto'` | explicit list of update kinds to subscribe to. defaults to the client's `allowedUpdates` option, sent like polling does: an empty list resets telegram to its default subscription |
 | `dropPendingUpdates` | `boolean` | drop the queued backlog before subscribing |
 | `webhookReply` | `boolean` | webhook-reply optimization (default `true`) — see below |
 | `timeoutMilliseconds` | `number` | max wait before the 200 response. default `25000` |

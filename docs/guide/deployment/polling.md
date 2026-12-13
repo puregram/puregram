@@ -26,7 +26,7 @@ all fields are optional:
 | field | type | default | description |
 |---|---|---|---|
 | `offset` | `number` | none | starting `update_id` for the next `getUpdates`. rarely needed — useful for resume-from-checkpoint flows |
-| `timeout` | `number` (sec) | telegram's default | long-poll timeout passed to `getUpdates`. the request's abort deadline is `timeout` plus `apiTimeout`, so a long poll is never cut short by `apiTimeout` |
+| `timeout` | `number` (sec) | `15` | long-poll timeout passed to `getUpdates`. the request's abort deadline is `timeout` plus `apiTimeout`, so a long poll is never cut short by `apiTimeout` |
 | `allowedUpdates` | `string[] \| 'auto'` | `tg.options.allowedUpdates` | restrict which update kinds telegram delivers. `[]` means "everything except opt-in kinds"; `'auto'` derives the set from your registered handlers |
 | `dropPendingUpdates` | `boolean \| string[]` | `false` | drain the queued backlog before subscribing. `true` drops all; pass an array to drop only listed kinds |
 | `concurrency` | `number` | `Infinity` | cap the number of concurrent dispatches |
@@ -118,7 +118,7 @@ process.on('SIGTERM', async () => {
 ```
 
 ::: warning one polling session at a time
-calling `startPolling` twice on the same `Telegram` instance throws. telegram also returns `409` if two processes run `getUpdates` for the same token simultaneously — the loop detects this and stops itself
+calling `startPolling` twice on the same `Telegram` instance throws. telegram also returns `409` if two processes run `getUpdates` for the same token simultaneously — with the default `apiRetryLimit: -1` the loop keeps retrying every `apiWait` ms like after any other error, and with a finite limit it stops at once (see [delivery guarantees](#delivery-guarantees))
 :::
 
 ## delivery guarantees
