@@ -1,5 +1,5 @@
 import { MemoryStorage } from '@puregram/storage'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { hit, reset } from '../src/core'
 import type { RateLimitEntry } from '../src/types'
@@ -140,10 +140,8 @@ describe('hit() — concurrency', () => {
 
     expect(again).toEqual({ allowed: true })
 
-    const failing = Object.create(storage) as typeof storage
-
-    failing.get = () => Promise.reject(new Error('boom'))
-    await expect(hit(failing, 'k', 1, 60, 1)).rejects.toThrow('boom')
+    vi.spyOn(storage, 'get').mockRejectedValueOnce(new Error('boom'))
+    await expect(hit(storage, 'k', 1, 60, 1)).rejects.toThrow('boom')
     expect(await hit(storage, 'k', 5, 60, 1_000_002)).toEqual({ allowed: true })
   })
 })
