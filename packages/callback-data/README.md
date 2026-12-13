@@ -135,7 +135,7 @@ Action.validate(data)
 - missing required field with no default → `CallbackDataInvalid`
 - wrong type (e.g. `'true'` for a boolean) → `CallbackDataInvalid`
 - non-integer / non-safe number → `CallbackDataInvalid`
-- string > 127 code units → `CallbackDataInvalid`
+- string > 127 code units or containing a lone utf-16 surrogate → `CallbackDataInvalid`
 - final payload > 64 bytes → `CallbackDataTooLong`
 
 ### `.button({ text, ...state })`

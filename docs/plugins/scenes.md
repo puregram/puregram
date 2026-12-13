@@ -203,7 +203,7 @@ tg.scenes.all()
 | option | type | default | description |
 |---|---|---|---|
 | `scenes` | `SceneInterface[]` | `[]` | initial scene set. equivalent to calling `tg.scenes.add(scene)` for each at install time |
-| `getStorageKey` | `(update) => string \| undefined` | `from.id ?? senderChat.id ?? chat.id` | how to derive the per-update storage key. `undefined` → no scene attached for that update |
+| `getStorageKey` | `(update) => string \| undefined` | `from.id ?? senderChat.id ?? chat.id` | gate for attaching scenes to an update. `undefined` → no scene attached for that update. scene state lives in `update.session.__scene`, so it is keyed by the session plugin's own `getStorageKey`; `lazy` sessions are awaited and an update without a session gets no scene |
 | `passthrough` | `(update) => boolean` | `() => false` | when this returns `true` for an update from a user with an active scene, the update flows through to subsequent handlers. `update.scene` stays attached so handlers can still call `update.scene.leave()` |
 
 ### `StepScene` options
@@ -213,7 +213,7 @@ tg.scenes.all()
 | option | type | description |
 |---|---|---|
 | `steps` | `StepSceneHandler[]` | required — the ordered step handlers |
-| `enterHandler` | `StepSceneHandler` | fires when the scene is entered |
+| `enterHandler` | `StepSceneHandler` | fires once when the scene is entered (`scene.enter` or an explicit `scene.reenter()`), not on every update that lands on a step |
 | `leaveHandler` | `StepSceneHandler` | fires when the scene is left. `scene.cancelled` is set here when leave was called with `{ cancelled: true }` |
 | `beforeStep` | `StepSceneHandler` | runs before every step body — calling `scene.leave()` or `step.next()` from inside skips the body. natural place for global `/cancel` handling |
 | `afterStep` | `StepSceneHandler` | runs after every step body, only when the step didn't navigate or leave |

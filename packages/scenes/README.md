@@ -200,7 +200,7 @@ await message.scene.leave({ silent: true }) // skip leaveHandler
 
 _returns_: `Promise<void>`
 
-re-runs the current scene's enterHandler. useful when input was invalid and you want to start over
+re-runs the current scene's enterHandler and its current step. useful when input was invalid and you want to start over
 
 ```ts
 await message.scene.reenter()
@@ -313,7 +313,7 @@ telegram.scenes.all()              // every registered scene
 | option | type | description |
 |---|---|---|
 | `scenes` | `SceneInterface[]` | initial scene set. shortcut equivalent to calling `telegram.scenes.add(...)` for each at install time |
-| `getStorageKey` | `(update) => string \| undefined` | how to derive the per-update storage key. default: `from.id ?? senderChat.id ?? chat.id`. return `undefined` to skip scene attachment for that update |
+| `getStorageKey` | `(update) => string \| undefined` | gate for attaching scenes to an update. default: `from.id ?? senderChat.id ?? chat.id`. return `undefined` to skip scene attachment for that update. scene state is stored in `update.session.__scene`, so it is keyed by the session plugin's own `getStorageKey`; `lazy` sessions are awaited and an update without a session gets no scene |
 | `passthrough` | `(update) => boolean` | when this returns `true` for an update from a user with an active scene, the update flows through to subsequent middleware as if no scene were active. `update.scene` stays attached so handlers can still call `update.scene.leave()`. perfect for global `/help`, `/cancel`, `/whoami` |
 
 ```ts

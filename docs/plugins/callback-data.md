@@ -191,7 +191,7 @@ telegram.onCallbackQuery(Action.with({ reason: present }).filter, (q) => {
 telegram.onCallbackQuery(Action.with({ reason: missing }).filter, handler)
 ```
 
-`.with(...)` chains — multiple calls AND together. `.filter` is a standard puregram `Filter`, so `.and` / `.or` / `.not` work:
+`.with(...)` chains — multiple calls AND together, and conditions survive fields added afterwards. a predicate matches when it returns a truthy value. `.filter` is a standard puregram `Filter`, so `.and` / `.or` / `.not` work:
 
 ```ts
 telegram.onCallbackQuery(Ban.filter.or(Kick.filter), handler)
@@ -239,7 +239,7 @@ booleans cost 1 bit, not 1 byte. small telegram user ids (< 127) fit in 2 bytes;
 | error | when |
 |---|---|
 | `CallbackDataTooLong` | `pack()` produces a payload > 64 utf-8 bytes |
-| `CallbackDataInvalid` | `pack()` receives a value that fails field validation (missing required field, wrong type, non-safe integer, string > 127 code units); also thrown by `repack()` when the source doesn't match |
+| `CallbackDataInvalid` | `pack()` receives a value that fails field validation (missing required field, wrong type, non-safe integer, string > 127 code units, lone utf-16 surrogate); also thrown by `repack()` when the source doesn't match |
 | `RangeError` | `slugLength` is outside `[1, 22]`; or `literal` field receives an empty values array |
 | `Error` (slug collision) | thrown by `callbackData([...])` plugin at install when two schemas hash to the same slug |
 
