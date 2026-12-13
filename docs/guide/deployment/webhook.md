@@ -25,7 +25,7 @@ tg.onMessage(async (m) => {
 const { stop } = await tg.startWebhook({
   url: 'https://example.com/webhook',   // public HTTPS url telegram will POST to
   port: 8080,                           // local port to bind the listener to
-  secretToken: 'my-secret',            // shared secret — echoed on every delivery
+  secretToken: process.env.WEBHOOK_SECRET!, // shared secret — echoed on every delivery
   dropPendingUpdates: true             // drain queued backlog before subscribing
 })
 
@@ -34,6 +34,8 @@ process.on('SIGTERM', async () => {
   await tg.shutdown()
 })
 ```
+
+always set `secretToken` in production, read from the environment rather than committed (1-256 characters of `A-Z a-z 0-9 _ -`). without it anyone who finds the url can post fake updates
 
 omit `port` to skip the built-in listener and just register the webhook — useful when you bring your own server
 
@@ -46,12 +48,12 @@ omit `port` to skip the built-in listener and just register the webhook — usef
 | `url` | `string` | *(required)* HTTPS url telegram delivers updates to |
 | `port` | `number` | local port for the built-in `node:http` listener. omit to skip the listener |
 | `host` | `string` | bind address for the listener. defaults to `0.0.0.0` |
-| `path` | `string` | url path the listener answers on. defaults to `/` |
-| `secretToken` | `string` | shared secret echoed in `x-telegram-bot-api-secret-token`; mismatched requests get 401 |
+| `path` | `string` | url path the listener answers on; a query string is ignored. defaults to `/` |
+| `secretToken` | `string` | shared secret echoed in `x-telegram-bot-api-secret-token`; mismatched requests get 401. 1-256 characters of `A-Z a-z 0-9 _ -`, anything else (including an empty string) throws |
 | `certificate` | `TelegramInputFile` | public-key cert for self-signed setups |
 | `ipAddress` | `string` | fixed IP, bypasses telegram's DNS resolution |
 | `maxConnections` | `number` | simultaneous connections cap, 1–100. defaults to 40 |
-| `allowedUpdates` | `string[]` | explicit list of update kinds to subscribe to |
+| `allowedUpdates` | `string[]` | explicit list of update kinds to subscribe to. falls back to the client's `allowedUpdates` option when set |
 | `dropPendingUpdates` | `boolean` | drop the queued backlog before subscribing |
 | `webhookReply` | `boolean` | webhook-reply optimization (default `true`) — see below |
 | `timeoutMilliseconds` | `number` | max wait before the 200 response. default `25000` |
@@ -70,11 +72,11 @@ const tg = Telegram.fromToken(process.env.TOKEN!)
 const app = express()
 
 app.use(express.json())
-app.post('/webhook', expressAdapter(tg.webhookHandler({ secretToken: 'my-secret' })))
+app.post('/webhook', expressAdapter(tg.webhookHandler({ secretToken: process.env.WEBHOOK_SECRET! })))
 
 app.listen(8080)
 
-await tg.setWebhook({ url: 'https://example.com/webhook', secretToken: 'my-secret' })
+await tg.setWebhook({ url: 'https://example.com/webhook', secretToken: process.env.WEBHOOK_SECRET! })
 ```
 
 all supported frameworks:
@@ -108,13 +110,13 @@ tg.onMessage(async (m) => {
   await m.reply('got it via webhook')
 })
 
-const callback = tg.getWebhookCallback({ secretToken: 'my-secret' })
+const callback = tg.getWebhookCallback({ secretToken: process.env.WEBHOOK_SECRET! })
 
 createServer(callback).listen(8080)
 
 await tg.setWebhook({
   url: 'https://example.com/webhook',
-  secretToken: 'my-secret'
+  secretToken: process.env.WEBHOOK_SECRET!
 })
 ```
 
@@ -125,7 +127,7 @@ await tg.setWebhook({
 ```ts
 await tg.setWebhook({
   url: 'https://example.com/webhook',
-  secretToken: 'my-secret',
+  secretToken: process.env.WEBHOOK_SECRET!,
   allowedUpdates: ['message', 'callback_query'],
   maxConnections: 100,
   dropPendingUpdates: true

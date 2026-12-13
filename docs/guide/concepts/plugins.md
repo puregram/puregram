@@ -115,7 +115,7 @@ const myPlugin = createPlugin({
     })
 
     tg.useHook('onShutdown', async () => {
-      // called on tg.shutdown()
+      // called on tg.shutdown(), after in-flight handlers have drained
     })
 
     return { /* plugin surface */ }

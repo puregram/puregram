@@ -31,6 +31,8 @@ const tg = new Telegram({
 })
 ```
 
+retries never replay a `MediaSource.stream(...)` upload — the stream is consumed by the first attempt, so a failed request surfaces its original error instead of re-sending an empty file. use `MediaSource.buffer`, `path` or `url` for uploads you want retried
+
 | field | type | default | description |
 |---|---|---|---|
 | `max` | `number` | `1` | max retries per call before propagating the `ApiError` |

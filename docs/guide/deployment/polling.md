@@ -26,7 +26,7 @@ all fields are optional:
 | field | type | default | description |
 |---|---|---|---|
 | `offset` | `number` | none | starting `update_id` for the next `getUpdates`. rarely needed â€” useful for resume-from-checkpoint flows |
-| `timeout` | `number` (sec) | telegram's default | long-poll timeout passed to `getUpdates` |
+| `timeout` | `number` (sec) | telegram's default | long-poll timeout passed to `getUpdates`. the request's abort deadline is `timeout` plus `apiTimeout`, so a long poll is never cut short by `apiTimeout` |
 | `allowedUpdates` | `string[] \| 'auto'` | `tg.options.allowedUpdates` | restrict which update kinds telegram delivers. `[]` means "everything except opt-in kinds"; `'auto'` derives the set from your registered handlers |
 | `dropPendingUpdates` | `boolean \| string[]` | `false` | drain the queued backlog before subscribing. `true` drops all; pass an array to drop only listed kinds |
 | `concurrency` | `number` | `Infinity` | cap the number of concurrent dispatches |
@@ -98,7 +98,7 @@ if you want the underlying constant: `import { UPDATE_KINDS } from 'puregram'` â
 ```ts
 tg.stopPolling()      // halts the poll loop; in-flight handlers keep running
 
-await tg.shutdown()   // stops polling + fires onShutdown plugin hooks + drains in-flight handlers
+await tg.shutdown()   // stops polling, drains in-flight handlers, then fires onShutdown plugin hooks
 ```
 
 for a graceful SIGTERM handler:

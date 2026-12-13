@@ -97,6 +97,8 @@ interface RequestContext {
 }
 ```
 
+`url` is the real request url, so it contains the bot token (`https://api.telegram.org/bot<token>/…`). hooks that log it or forward it to a tracing backend should mask the token first. errors thrown by the client are scrubbed automatically, but `ctx.url` is not
+
 ## the error hook
 
 `onError` fires between the request and the `onResponseIntercept` stage when a request fails. return a new `Error` to replace it, or return nothing/undefined to re-throw the original:
@@ -125,7 +127,7 @@ tg.useHook('onInit', async ({ tg }, next) => {
 })
 ```
 
-**`onShutdown`** — runs on `tg.shutdown()`, after polling stops but before in-flight updates finish draining. use it for graceful cleanup:
+**`onShutdown`** — runs on `tg.shutdown()`, after polling stops and in-flight handlers have finished draining, so closing a resource here can't pull it out from under a running handler. use it for graceful cleanup:
 
 ```ts
 tg.useHook('onShutdown', async (_ctx, next) => {
