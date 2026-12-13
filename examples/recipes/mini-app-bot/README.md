@@ -45,7 +45,7 @@ then send `/start` to your bot in telegram. tap the persistent "settings" button
 ## how it works
 
 - **`src/server.ts`** runs fastify. `/` and static webapp assets are served from `webapp/`. three api endpoints: `POST /api/initial`, `POST /api/save`, `POST /api/share`. all of them take `initData` in a json body, never in the url, and `/api/initial` replies with `Cache-Control: no-store`
-- **initData verification** — `WebApp.validate({ initData, token })` recomputes the HMAC against the bot token and matches it against the `hash` field. only validated requests proceed; everything else returns 401. **never trust `initDataUnsafe` for anything that touches state**
+- **initData verification** — `WebApp.validate({ initData, token, expiresIn: 3600 })` recomputes the HMAC against the bot token and matches it against the `hash` field. `expiresIn` (seconds) also rejects initData whose `auth_date` is older than an hour, so a captured payload can't be replayed forever. only validated requests proceed; everything else returns 401. **never trust `initDataUnsafe` for anything that touches state**
 - **session save** — uses `tg.session.set(key, value)` directly (not `update.session`, since the http handler isn't inside an update flow). the key matches what the bot-side handler uses for `update.session`, so reading from either path returns the same data
 - **menu button** — `setChatMenuButton({ chat_id, menu_button: { type: 'web_app', text: 'settings', web_app: { url } } })` on every `/start`. this puts a persistent button in the chat composer that launches the mini app
 
@@ -57,6 +57,8 @@ then send `/start` to your bot in telegram. tap the persistent "settings" button
 | **share my settings** | `POST /api/share` | `answerWebAppQuery` | **the user** — inline article posted into the launching chat |
 
 `answerWebAppQuery` requires a `query_id`, which initData carries when the mini app was launched from a menu button, an inline keyboard button, the main mini app, or a named mini app. it is **absent** for reply-keyboard launches — those use `sendData()` from the client side instead. since this recipe launches via the menu button, `query_id` is always present
+
+the entrypoint handles SIGINT / SIGTERM with a single shutdown that closes the fastify server and runs `telegram.shutdown()`.
 
 ## see also
 

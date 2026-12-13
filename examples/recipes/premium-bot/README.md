@@ -66,6 +66,8 @@ user taps "pay" on invoice
 
 `src/store.ts` is a deliberately simple `Map<userId, UserState>` — fine for a demo, but real bots need persistence: lose this map on restart and you lose every charge id, which means no refunds and no cancellations. swap for `@puregram/storage` (or any kv store) in production
 
+the entrypoint handles SIGINT / SIGTERM with a single `shutdown()`, so ctrl-c stops polling and drains in-flight updates before the process exits.
+
 ## see also
 
 - [bot api payments docs](https://core.telegram.org/bots/payments)

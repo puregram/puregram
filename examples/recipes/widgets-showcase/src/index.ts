@@ -19,3 +19,12 @@ await tg.startPolling({
     raw.widget_query === undefined ? undefined : `${raw.widget_query.chat?.id}:${raw.widget_query.message_id}`
   )
 })
+
+let shutdown: Promise<void> | undefined
+
+const handleSignal = () => {
+  shutdown ??= tg.shutdown()
+}
+
+process.once('SIGINT', handleSignal)
+process.once('SIGTERM', handleSignal)

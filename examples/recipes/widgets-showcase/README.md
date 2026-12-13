@@ -108,6 +108,8 @@ the clock ticks client-side with `setInterval` and stops on `deactivated` (resta
 - **storage and concurrency.** poll metadata, votes, games, habits and rsvps live in memory, not a durable database. habit actions are revision-checked and overlapping toggles are refused; production applications should serialize other mutations per message and coalesce shared-state edits to at most one per second. swap the maps for [`@puregram/storage`](../../../packages/storage) to persist them
 - **the wallet.** `request(data, { wallet: true })` and `wallet.sendTransaction` aren't used here
 
+the entrypoint handles SIGINT / SIGTERM with a single `shutdown()`, so ctrl-c stops polling and drains in-flight updates before the process exits.
+
 ## see also
 
 - [`@puregram/widgets`](../../../packages/widgets/README.md)

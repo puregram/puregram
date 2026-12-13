@@ -19,3 +19,12 @@ telegram.onMessage((message) => {
 await telegram.startPolling()
 
 console.log(`@${telegram.bot.username} is taking orders`)
+
+let shutdown: Promise<void> | undefined
+
+const handleSignal = () => {
+  shutdown ??= telegram.shutdown()
+}
+
+process.once('SIGINT', handleSignal)
+process.once('SIGTERM', handleSignal)

@@ -31,6 +31,8 @@ the color step remembers the message id of its prompt in scene state and only ac
 
 the wizard's per-run answers live in `update.scene.state` — scratched on entry, dropped on leave. cross-scene data (like the signup counter) lives in `update.session`.
 
+the entrypoint handles SIGINT / SIGTERM with a single `shutdown()`, so ctrl-c stops polling and drains in-flight updates before the process exits.
+
 ## see also
 
 - [../../src/scenes/linear-wizard.ts](../../src/scenes/linear-wizard.ts)

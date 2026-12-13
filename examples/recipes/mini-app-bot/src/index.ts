@@ -28,3 +28,12 @@ console.log(`[mini-app-bot] logged in as @${telegram.bot.username ?? '<unknown>'
 console.log('[mini-app-bot] send /start to your bot and tap the settings button')
 
 await telegram.startPolling()
+
+let shutdown: Promise<void> | undefined
+
+const handleSignal = () => {
+  shutdown ??= Promise.all([server.close(), telegram.shutdown()]).then(() => undefined)
+}
+
+process.once('SIGINT', handleSignal)
+process.once('SIGTERM', handleSignal)

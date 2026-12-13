@@ -78,6 +78,8 @@ the loading spinner.
   `@puregram/storage`
 - contact ownership validation — left as an exercise (engraving text is capped at 64 characters so the confirmation panel always fits telegram's message limit)
 
+the entrypoint handles SIGINT / SIGTERM with a single `shutdown()`, so ctrl-c stops polling and drains in-flight updates before the process exits.
+
 ## see also
 
 - [../../src/scenes/linear-wizard.ts](../../src/scenes/linear-wizard.ts) — the straight-line counterpart

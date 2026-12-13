@@ -28,6 +28,8 @@ yarn dev
 
 `offset` is telegram's continuation primitive — a free-form string the bot defines. here we pass page numbers as strings (`'1'`, `'2'`, ...); empty / unparseable offsets count as page 0
 
+the entrypoint handles SIGINT / SIGTERM with a single `shutdown()`, so ctrl-c stops polling and drains in-flight updates before the process exits.
+
 ## see also
 
 - [inline query basics](../../src/core/updates/inline-query-basics.ts)

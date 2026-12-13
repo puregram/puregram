@@ -23,3 +23,12 @@ console.log(`[broadcast-bot] logged in as @${telegram.bot.username ?? '<unknown>
 console.log(`[broadcast-bot] admin = ${adminUserId}`)
 
 await telegram.startPolling()
+
+let shutdown: Promise<void> | undefined
+
+const handleSignal = () => {
+  shutdown ??= telegram.shutdown()
+}
+
+process.once('SIGINT', handleSignal)
+process.once('SIGTERM', handleSignal)

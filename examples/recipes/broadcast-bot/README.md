@@ -86,6 +86,8 @@ const subscribers = new SubscriberStore(new RedisStorage({ url: process.env.REDI
 
 the subscriber list persists across restarts, and the cleanup writes during a broadcast also persist — a crash mid-broadcast won't lose the pruned users
 
+the entrypoint handles SIGINT / SIGTERM with a single `shutdown()`, so ctrl-c stops polling and drains in-flight updates before the process exits.
+
 ## see also
 
 - [@puregram/throttler](../../../packages/throttler/README.md)
