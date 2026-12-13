@@ -86,3 +86,23 @@ describe('persistent flow.prompt — record armed before the send', () => {
     await mock.stop()
   })
 })
+
+describe('flow.prompt — pre-aborted signal', () => {
+  it('rejects without sending the prompt message', async () => {
+    const { tg, mock } = await makeTg(t => t.extend(flow()))
+    const send = vi.fn()
+
+    mock.expect('sendMessage', (params: Record<string, unknown>) => {
+      send(params)
+
+      return { ok: true, result: { message_id: 1, date: 0, chat: { id: params.chat_id, type: 'private' }, text: params.text } }
+    })
+
+    await tg.start()
+
+    await expect(tg.flow.prompt(100, 'name?', { signal: AbortSignal.abort() })).rejects.toThrow()
+    expect(send).not.toHaveBeenCalled()
+
+    await mock.stop()
+  })
+})
