@@ -25,17 +25,23 @@ export function registerPaymentHandlers (telegram: Telegram) {
   telegram.onSuccessfulPayment((message) => {
     const payment = message.successfulPayment
 
-    if (payment === undefined || !isKnownPayload(payment.invoicePayload)) {
+    const userId = message.from?.id
+
+    if (userId === undefined || payment === undefined || !isKnownPayload(payment.invoicePayload)) {
       return
     }
 
-    recordCharge(message.from!.id, {
+    const recorded = recordCharge(userId, {
       chargeId: payment.telegramPaymentChargeId,
       payload: payment.invoicePayload,
       amount: payment.totalAmount,
       paidAt: Math.floor(Date.now() / 1000),
       subscriptionExpiresAt: payment.subscriptionExpirationDate
     })
+
+    if (!recorded) {
+      return
+    }
 
     const isFirst = payment.isFirstRecurring === true
     const isRenewal = payment.isRecurring === true && !isFirst

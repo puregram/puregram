@@ -40,11 +40,17 @@ export function recordCharge (
 ) {
   const state = ensure(userId)
 
+  if (state.charges.some(c => c.chargeId === charge.chargeId)) {
+    return false
+  }
+
   state.charges.push({ ...charge, refunded: false })
 
   if (charge.payload === 'unlock-subscription') {
     state.activeSubscriptionChargeId = charge.chargeId
   }
+
+  return true
 }
 
 export function markRefunded (userId: number, chargeId: string) {

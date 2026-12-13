@@ -13,31 +13,37 @@ export function registerCommandHandlers (telegram: Telegram, { adminUserId }: Co
       return next()
     }
 
+    const userId = message.from?.id
+
+    if (userId === undefined) {
+      return next()
+    }
+
     const command = message.text.split(/\s+/, 1)[0]
 
     switch (command) {
       case '/start':
-        return handleStart(message)
+        return handleStart(message, userId)
       case '/unlock':
         return handleUnlock(message, telegram)
       case '/status':
-        return handleStatus(message)
+        return handleStatus(message, userId)
       case '/content':
-        return handleContent(message)
+        return handleContent(message, userId)
       case '/cancel':
-        return handleCancel(message, telegram)
+        return handleCancel(message, userId, telegram)
       case '/refund':
-        return handleRefund(message, telegram, adminUserId)
+        return handleRefund(message, message.text, userId, telegram, adminUserId)
       default:
         return next()
     }
   })
 }
 
-function handleStart (message: MessageUpdate) {
+function handleStart (message: MessageUpdate, userId: number) {
   return message.send(
     'premium-bot demo\n\n'
-    + `your user id: ${message.from!.id}\n\n`
+    + `your user id: ${userId}\n\n`
     + 'commands:\n'
     + '/unlock  — see purchase options (stars)\n'
     + '/status  — check your entitlement\n'
@@ -94,8 +100,8 @@ async function handleUnlock (message: MessageUpdate, telegram: Telegram) {
   })
 }
 
-function handleStatus (message: MessageUpdate) {
-  const state = getState(message.from!.id)
+function handleStatus (message: MessageUpdate, userId: number) {
+  const state = getState(userId)
 
   if (state === undefined || state.charges.length === 0) {
     return message.send('no payments yet. /unlock to start')
@@ -126,16 +132,16 @@ function handleStatus (message: MessageUpdate) {
   return message.send(lines.join('\n'))
 }
 
-function handleContent (message: MessageUpdate) {
-  if (!isPremium(message.from!.id)) {
+function handleContent (message: MessageUpdate, userId: number) {
+  if (!isPremium(userId)) {
     return message.send('🔒 premium content — /unlock to access')
   }
 
   return message.send('🌟 secret premium content goes here.\n\nthanks for supporting the bot!')
 }
 
-async function handleCancel (message: MessageUpdate, telegram: Telegram) {
-  const state = getState(message.from!.id)
+async function handleCancel (message: MessageUpdate, userId: number, telegram: Telegram) {
+  const state = getState(userId)
   const chargeId = state?.activeSubscriptionChargeId
 
   if (chargeId === undefined) {
@@ -143,7 +149,7 @@ async function handleCancel (message: MessageUpdate, telegram: Telegram) {
   }
 
   await telegram.api.editUserStarSubscription({
-    user_id: message.from!.id,
+    user_id: userId,
     telegram_payment_charge_id: chargeId,
     is_canceled: true
   })
@@ -153,12 +159,12 @@ async function handleCancel (message: MessageUpdate, telegram: Telegram) {
   return message.send('subscription cancelled — premium stays active until the current period ends, no renewal will occur')
 }
 
-async function handleRefund (message: MessageUpdate, telegram: Telegram, adminUserId: number) {
-  if (message.from!.id !== adminUserId) {
+async function handleRefund (message: MessageUpdate, text: string, userId: number, telegram: Telegram, adminUserId: number) {
+  if (userId !== adminUserId) {
     return message.send('not authorized')
   }
 
-  const parts = message.text!.split(/\s+/)
+  const parts = text.split(/\s+/)
   const chargeId = parts[1]
 
   if (chargeId === undefined) {
