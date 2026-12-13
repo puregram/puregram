@@ -282,3 +282,15 @@ describe('deepLink.videoChat', () => {
       .toBe('https://t.me/mychannel?livestream=abc123')
   })
 })
+
+describe('deepLink.videoChat validation', () => {
+  it('rejects a hash that would inject url parameters', () => {
+    expect(() => deepLink.videoChat({ username: 'mychannel', hash: 'x&admin=1' })).toThrow('video chat hash')
+  })
+})
+
+describe('deepLink.startApp mode validation', () => {
+  it('rejects an unknown mode', () => {
+    expect(() => deepLink.startApp({ bot: 'my_bot', mode: 'x&admin=1' as 'compact' })).toThrow('invalid mode')
+  })
+})

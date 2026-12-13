@@ -273,6 +273,10 @@ export const deepLink = {
       ensurePayload(payload, 'startapp payload')
     }
 
+    if (mode !== undefined && mode !== 'compact' && mode !== 'fullscreen') {
+      throw new Error(`invalid mode: ${JSON.stringify(mode)}`)
+    }
+
     const base = app === undefined ? `https://t.me/${bot}` : `https://t.me/${bot}/${app}`
     const head = payload === undefined ? '?startapp' : `?startapp=${payload}`
     const tail = mode === undefined ? '' : `&mode=${mode}`
@@ -343,6 +347,10 @@ export const deepLink = {
   /** `t.me/<username>?videochat[=<hash>]` or `?livestream[=<hash>]` — join a video chat or livestream */
   videoChat ({ username, hash, live }: VideoChatOpts) {
     ensureUsername(username, 'chat')
+
+    if (hash !== undefined) {
+      ensurePayload(hash, 'video chat hash')
+    }
 
     const key = live === true ? 'livestream' : 'videochat'
     const tail = hash === undefined ? '' : `=${hash}`
