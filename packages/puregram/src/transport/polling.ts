@@ -243,7 +243,9 @@ export class PollingTransport {
         params.offset = this.offset
       }
 
-      return this.deps.tg.api.getUpdates(Object.assign(params, { [abortSignalKey]: signal }))
+      ;(params as { [abortSignalKey]?: AbortSignal })[abortSignalKey] = signal
+
+      return this.deps.tg.api.getUpdates(params)
     })
 
     if (generation !== this.generation) {
