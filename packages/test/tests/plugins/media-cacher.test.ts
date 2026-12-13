@@ -1,4 +1,5 @@
 import { mediaCacher } from '@puregram/media-cacher'
+import { MemoryStorage } from '@puregram/storage'
 import { MediaSource, Telegram } from 'puregram'
 import { afterEach, describe, expect, it } from 'vitest'
 
@@ -62,9 +63,12 @@ describe('@puregram/test/media-cacher', () => {
 
     cleanup = () => env.shutdown()
 
-    const key = '["sendPhoto","42","https://x/seeded.jpg"]'
+    await tg.api.sendPhoto({ chat_id: 42, photo: MediaSource.url('https://x/seeded.jpg') })
 
-    env.mediaCache!.seed(key, 'pre_fid')
+    const [key] = [...env.mediaCache!.entries().keys()]
+
+    await env.mediaCache!.clear()
+    await env.mediaCache!.seed(key!, 'pre_fid')
 
     const entries = env.mediaCache!.entries()
 
@@ -73,8 +77,8 @@ describe('@puregram/test/media-cacher', () => {
     await tg.api.sendPhoto({ chat_id: 42, photo: MediaSource.url('https://x/seeded.jpg') })
 
     expect(env.mediaCache!.hits).toBe(1)
-    expect(env.mediaCache!.misses).toBe(0)
-    expect(env.mediaCache!.entries().get(key)).toBe('pre_fid')
+    expect(env.mediaCache!.misses).toBe(1)
+    expect(env.mediaCache!.entries().get(key!)).toBe('pre_fid')
   })
 
   it('clear() empties the cache', () => {
@@ -119,5 +123,37 @@ describe('@puregram/test/media-cacher', () => {
 
     expect(env.mediaCache!.misses).toBe(2)
     expect(env.mediaCache!.hits).toBe(1)
+  })
+
+  it('shutdown restores a reused storage so counters do not stack', async () => {
+    const storage = new MemoryStorage<string>()
+    const first = new Telegram({ token: 'TEST', bot: STUB_BOT }).extend(mediaCacher({ storage }))
+    const firstEnv = createTestEnv(first)
+
+    await firstEnv.shutdown()
+
+    const second = new Telegram({ token: 'TEST', bot: STUB_BOT }).extend(mediaCacher({ storage }))
+    const secondEnv = createTestEnv(second)
+
+    cleanup = () => secondEnv.shutdown()
+
+    await second.api.sendPhoto({ chat_id: 42, photo: MediaSource.url('https://x/a.jpg') })
+
+    expect(secondEnv.mediaCache!.misses).toBe(1)
+    expect(firstEnv.mediaCache!.misses).toBe(0)
+  })
+
+  it('seed and clear resolve once the storage is written', async () => {
+    const storage = new MemoryStorage<string>()
+    const tg = new Telegram({ token: 'TEST', bot: STUB_BOT }).extend(mediaCacher({ storage }))
+    const env = createTestEnv(tg)
+
+    cleanup = () => env.shutdown()
+
+    await env.mediaCache!.seed('k', 'fid')
+    await expect(storage.get('k')).resolves.toBe('fid')
+
+    await env.mediaCache!.clear()
+    await expect(storage.get('k')).resolves.toBeUndefined()
   })
 })

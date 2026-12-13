@@ -8,9 +8,9 @@ interface MediaCacheHandle {
   /** snapshot of the cache as a sync map of `cacheKey -> file_id` */
   entries: () => Map<string, string>
   /** pre-populate the cache with `(cacheKey, file_id)`, mirrored into runtime storage */
-  seed: (key: string, fileId: string) => void
+  seed: (key: string, fileId: string) => Promise<void>
   /** drop every cached entry, both in the mirror and in runtime storage */
-  clear: () => void
+  clear: () => Promise<void>
   /** count of cache hits observed since env creation */
   readonly hits: number
   /** count of cache misses observed since env creation */
@@ -51,6 +51,9 @@ registerPack({
     let misses = 0
 
     const storage = runtime.storage
+    const originalGetRaw = storage.get
+    const originalSetRaw = storage.set
+    const originalDeleteRaw = storage.delete
     const originalGet = storage.get.bind(storage)
     const originalSet = storage.set.bind(storage)
     const originalDelete = storage.delete.bind(storage)
@@ -82,20 +85,16 @@ registerPack({
       entries () {
         return new Map(mirror)
       },
-      seed (key: string, fileId: string) {
+      async seed (key: string, fileId: string) {
         mirror.set(key, fileId)
-        // eslint-disable-next-line @typescript-eslint/no-floating-promises -- fire-and-forget kv mirror
-        originalSet(key, fileId)
+        await originalSet(key, fileId)
       },
-      clear () {
+      async clear () {
         const keys = [...mirror.keys()]
 
         mirror.clear()
 
-        for (const key of keys) {
-          // eslint-disable-next-line @typescript-eslint/no-floating-promises -- fire-and-forget kv mirror
-          originalDelete(key)
-        }
+        await Promise.all(keys.map(key => originalDelete(key)))
       },
       get hits () {
         return hits
@@ -104,6 +103,14 @@ registerPack({
         return misses
       }
     } as MediaCacheHandle
+
+    tg.registerCleanup(() => {
+      storage.get = originalGetRaw
+      storage.set = originalSetRaw
+      storage.delete = originalDeleteRaw
+
+      return Promise.resolve()
+    })
 
     ;(env as unknown as { mediaCache: MediaCacheHandle }).mediaCache = handle
   }
