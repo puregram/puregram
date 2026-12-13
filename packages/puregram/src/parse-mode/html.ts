@@ -50,12 +50,12 @@ export class HTML {
 
   /** uRL with text */
   static url (source: string, link: string, escape = true) {
-    return `<a href="${link}">${escape ? HTML.escape(source) : source}</a>`
+    return `<a href="${escapeHtml(link)}">${escape ? HTML.escape(source) : source}</a>`
   }
 
   /** mention the user */
   static mention (source: string, id: number | string, escape = true) {
-    return `<a href="tg://user?id=${id}">${escape ? HTML.escape(source) : source}</a>`
+    return `<a href="tg://user?id=${escapeHtml(String(id))}">${escape ? HTML.escape(source) : source}</a>`
   }
 
   /** preformatted code */
@@ -68,7 +68,7 @@ export class HTML {
     const string = escape ? HTML.escape(source) : source
 
     if (language !== undefined) {
-      return `<pre><code class="language-${language}">${string}</code></pre>`
+      return `<pre><code class="language-${escapeHtml(language)}">${string}</code></pre>`
     }
 
     return `<pre>${string}</pre>`
@@ -81,6 +81,6 @@ export class HTML {
 
   /** custom emoji */
   static emoji (emoji: string, id: string) {
-    return `<tg-emoji emoji-id="${id}">${emoji}</tg-emoji>`
+    return `<tg-emoji emoji-id="${escapeHtml(id)}">${escapeHtml(emoji)}</tg-emoji>`
   }
 }
