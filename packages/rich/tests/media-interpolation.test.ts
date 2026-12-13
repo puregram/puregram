@@ -93,3 +93,19 @@ describe('interpolated tg:// media urls', () => {
     expect(blocksOf(rich.html.lenient`<img src="${'tg://photo?id=1'}"/>`)).toEqual(blocksOf(rich.html.lenient('<img src="tg://photo?id=1"/>')))
   })
 })
+
+describe('interpolated tg:// urls holding placeholder characters', () => {
+  const evil = 'tg://emoji?id=\u00011\u0001'
+  const emojiId = (blocks: unknown[]) =>
+    ((blocks[0] as { text: { custom_emoji_id: string } }).text).custom_emoji_id
+
+  it('never resolve against other interpolations in markdown', () => {
+    expect(emojiId(blocksOf(rich.md.lenient`![a](${evil})
+
+${'SECRET'}`))).toBe('\u00011\u0001')
+  })
+
+  it('never resolve against other interpolations in html', () => {
+    expect(emojiId(blocksOf(rich.html.lenient`<img src="${evil}" alt="x"/>${'SECRET'}`))).toBe('\u00011\u0001')
+  })
+})

@@ -283,15 +283,19 @@ export function expandBlocks (blocks: readonly TelegramInputRichBlock[], slots: 
 
     if (label !== undefined) {
       const inner = (block as unknown as Record<string, { media: string }>)[block.type] as { media: string }
-      const media = expandString(inner.media, slots)
+      const expandedMedia = expandString(inner.media, slots)
+      const marker = `pg${Math.random().toString(36).slice(2)}${Math.random().toString(36).slice(2)}x`
+      const media = expandedMedia.split(SENTINEL_DELIM).join(marker)
 
       if (media.startsWith('tg://')) {
+        const reparsed = (blocks: readonly TelegramInputRichBlock[]) =>
+          JSON.parse(JSON.stringify(expandBlocks(blocks, slots)).split(marker).join('\\u0001')) as TelegramInputRichBlock[]
+
         if (label.dialect === 'markdown') {
           const title = label.title === undefined ? '' : ` "${label.title}"`
 
-          out.push(...expandBlocks(
-            parseMarkdown(`![${label.alt ?? ''}](${escapeMarkdownUrl(media)}${title})`, { lenient: label.lenient }),
-            slots
+          out.push(...reparsed(
+            parseMarkdown(`![${label.alt ?? ''}](${escapeMarkdownUrl(media)}${title})`, { lenient: label.lenient })
           ))
           continue
         }
@@ -299,15 +303,12 @@ export function expandBlocks (blocks: readonly TelegramInputRichBlock[], slots: 
         if (label.tag === 'img') {
           const alt = label.alt === undefined ? '' : ` alt="${escapeHtml(label.alt)}"`
 
-          out.push(...expandBlocks(
-            parseHtml(`<img src="${escapeHtml(media)}"${alt}/>`, { lenient: label.lenient }),
-            slots
-          ))
+          out.push(...reparsed(parseHtml(`<img src="${escapeHtml(media)}"${alt}/>`, { lenient: label.lenient })))
           continue
         }
 
         if (!label.lenient) {
-          throw new RichParseError('tg:// media links only work in raw dialect with media entries', 0, media)
+          throw new RichParseError('tg:// media links only work in raw dialect with media entries', 0, expandedMedia)
         }
       }
     }
