@@ -76,7 +76,7 @@ the loading spinner.
 
 - persistence — this uses the default in-memory session; production would add
   `@puregram/storage`
-- validation (engraving length, contact ownership) — left as an exercise
+- contact ownership validation — left as an exercise (engraving text is capped at 64 characters so the confirmation panel always fits telegram's message limit)
 
 ## see also
 

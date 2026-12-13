@@ -11,6 +11,8 @@ export enum Step {
 // the literal values are also the display labels, so there's no separate label map
 export const BRACELET_TYPES = ['leather', 'beaded', 'silver'] as const
 
+export const MAX_ENGRAVING_LENGTH = 64
+
 export type BraceletType = typeof BRACELET_TYPES[number]
 
 export interface OrderState {
