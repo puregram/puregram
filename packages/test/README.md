@@ -371,9 +371,11 @@ with `mutateWorld: true`, the world adopts the `message_id` (and `date`) of an o
 
 ### what the auto-stubs validate
 
+**behavior change:** the auto-stubs are stricter than they used to be. cases that used to return `true` or throw a plain `Error` now return telegram's 400/403 errors (empty or too-long text, unknown messages for edit/delete/forward/copy, unknown non-numeric chat ids, blocked users on every send). length limits are skipped when `parse_mode` is set, because telegram counts after entity parsing; a non-string `text` is stringified first
+
 the stubs answer like telegram does for the common mistakes, as a real `ApiError` (code 400 unless noted):
 
-- `sendMessage` / `editMessageText` with empty text: `message text is empty`; over 4096 chars: `message is too long`. captions over 1024 chars: `message caption is too long`
+- `sendMessage` / `editMessageText` with empty text: `message text is empty`; over 4096 chars (without `parse_mode`): `message is too long`. captions over 1024 chars (also checked per `sendMediaGroup` item): `message caption is too long`
 - a send, forward or copy without `chat_id`: `chat_id is empty`; a non-numeric `chat_id` that is no known chat username: `chat not found`
 - edits, forwards, copies and `deleteMessage` of a message that is not in the world: `message to edit|forward|copy|delete not found`. edits with `inline_message_id` resolve to `true`
 - sending to a user who called `user.block()` fails with 403 for every send method, not just `sendMessage`
