@@ -3,7 +3,7 @@ import { Telegram } from 'puregram'
 const secretToken = process.env.WEBHOOK_SECRET
 
 if (secretToken === undefined || secretToken === '') {
-  console.error('set WEBHOOK_SECRET= in .env (any random string, sent back by telegram in x-telegram-bot-api-secret-token)')
+  console.error('set WEBHOOK_SECRET= in .env (1-256 characters of A-Z a-z 0-9 _ -, sent back by telegram in x-telegram-bot-api-secret-token)')
   process.exit(1)
 }
 
