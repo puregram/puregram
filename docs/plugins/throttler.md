@@ -54,10 +54,11 @@ await telegram.startPolling()
 
 `throttler()` registers a single `onBeforeRequest` hook at `'high'` priority. for every outbound api call:
 
-1. the **global** bucket is acquired (`globalPerSec` slots per second across the whole bot)
-2. if the call targets a chat (`params.chat_id`), either the **per-chat** (private) or **per-group** bucket is acquired next
-3. each acquire is serialised behind a per-bucket fifo mutex — concurrent callers get fair, deterministic ordering
-4. on acquire, a timestamp is recorded; expired stamps are pruned on every check
+1. the per-chat (private) or per-group bucket is taken first when the call targets a chat (`params.chat_id`), then the **global** bucket (`globalPerSec` slots per second across the whole bot)
+2. each bucket is serialised behind a per-bucket fifo mutex — concurrent callers get fair, deterministic ordering
+3. slots are recorded only once every bucket has room, so a recorded slot is a send that happens right then: a flooded chat never burns global capacity, and the caps hold for the sends telegram actually sees
+4. expired stamps are pruned on every check
+5. a request whose abort signal fires while it waits (core aborts every request after `apiTimeout`, counted from the start of the call, queue time included) is rejected at once with the signal's reason and keeps no slot
 
 methods in `excludeMethods` skip the whole pipeline. the default set covers control-plane calls that don't count toward send budgets: `getMe`, `getUpdates`, `getWebhookInfo`, `logOut`, `close`
 
@@ -159,7 +160,7 @@ for (const id of userIds) {
 | `perMethod` | `Record<string, { perChatPerSec?, perGroupPerMin? }>` | `{}` | per-method overrides — methods listed here get isolated buckets |
 | `extractChatId` | `(method, params) => number \| undefined` | tries `params.chat_id` | derive the target chat id. return `undefined` to skip per-chat / per-group bucketing |
 | `extractIsGroup` | `(chatId: number) => boolean` | `chatId < 0` | classify a chat as a group/supergroup (telegram convention: negative ids) |
-| `maxQueueDepth` | `number` | `Infinity` | per-bucket queue depth before backpressure — counted independently per bucket |
+| `maxQueueDepth` | `number` | `Infinity` | per-bucket queue depth before backpressure — counted independently per bucket. must be positive (`0`/negative/`NaN` throw `RangeError`) |
 | `mode` | `'queue' \| 'drop'` | `'queue'` | what to do when `maxQueueDepth` is reached |
 | `excludeMethods` | `readonly string[]` | `['getMe', 'getUpdates', 'getWebhookInfo', 'logOut', 'close']` | methods that bypass throttling entirely |
 
