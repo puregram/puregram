@@ -236,6 +236,8 @@ try {
 
 `tg.flow.cancelAll()` rejects every pending in-memory waiter with `WaitForCancelled` — useful in shutdown or hot-reload paths
 
+`tg.shutdown()` does this for you before it drains in-flight handlers, so a handler parked on `waitFor` / `prompt` ends with `WaitForCancelled` instead of holding the shutdown open. a waiter armed by a handler that is still finishing during the drain is rejected straight away, and `prompt` does not send its question; waiters work again after the next `tg.start()`
+
 ## see also
 
 - [prompt](/plugins/flow/prompt) — `prompt` wraps `waitFor` and sends the question for you
