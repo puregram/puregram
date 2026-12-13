@@ -49,6 +49,7 @@ export class SqliteStorage<V = unknown> implements TtlStorage<V> {
   private readonly stmtGet: SqliteLikeStatement
   private readonly stmtSet: SqliteLikeStatement
   private readonly stmtDelete: SqliteLikeStatement
+  private readonly stmtEvict: SqliteLikeStatement
   private readonly stmtHas: SqliteLikeStatement
   private readonly stmtTouch: SqliteLikeStatement
   private readonly stmtSweep: SqliteLikeStatement
@@ -79,6 +80,7 @@ export class SqliteStorage<V = unknown> implements TtlStorage<V> {
       'ON CONFLICT(key) DO UPDATE SET value = excluded.value, expires_at = excluded.expires_at'
     )
     this.stmtDelete = this.db.prepare(`DELETE FROM ${this.table} WHERE key = ?`)
+    this.stmtEvict = this.db.prepare(`DELETE FROM ${this.table} WHERE key = ? AND expires_at IS NOT NULL AND expires_at < ?`)
     this.stmtHas = this.db.prepare(`SELECT 1 FROM ${this.table} WHERE key = ? AND (expires_at IS NULL OR expires_at >= ?)`)
     this.stmtTouch = this.db.prepare(
       `UPDATE ${this.table} SET expires_at = ? WHERE key = ? AND (expires_at IS NULL OR expires_at >= ?)`
@@ -105,8 +107,10 @@ export class SqliteStorage<V = unknown> implements TtlStorage<V> {
       return undefined
     }
 
-    if (row.expires_at !== null && Date.now() > row.expires_at) {
-      this.stmtDelete.run(key)
+    const now = Date.now()
+
+    if (row.expires_at !== null && now > row.expires_at) {
+      this.stmtEvict.run(key, now)
 
       return undefined
     }
