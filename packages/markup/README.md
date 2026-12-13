@@ -371,7 +371,7 @@ await message.send(html`
 
 ![`html` result](assets/html.png)
 
-`htmlb` is the same thing but with `<br>` for explicit newlines (regular `html` collapses whitespace). pick `htmlb` when your html arrives without the conventional `\n` newline-as-significant model:
+`htmlb` is the same thing but with `<br>` for explicit newlines (regular `html` collapses runs of spaces and tabs outside `<pre>` and `<code>`, and keeps newlines). pick `htmlb` when your html arrives without the conventional `\n` newline-as-significant model:
 
 ```ts
 htmlb`

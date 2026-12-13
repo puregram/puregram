@@ -97,7 +97,7 @@ await message.send(html`
 `)
 ```
 
-`htmlb` is the same parser but treats `<br>` as an explicit newline (regular `html` collapses runs of whitespace, including newlines, to a single space). pick `htmlb` when your html arrives without the conventional newline-as-significant model:
+`htmlb` is the same parser but treats `<br>` as an explicit newline (regular `html` collapses runs of spaces and tabs to a single space and keeps newlines; whitespace inside `<pre>` and `<code>` is always preserved). pick `htmlb` when your html arrives without the conventional newline-as-significant model:
 
 ```ts
 htmlb`
@@ -157,7 +157,7 @@ await message.send(md`
 `)
 ```
 
-`markdown` is an alias of `md`. the same literal-text rule applies to interpolations — user input in `tg://user?id=${userId}` and similar can't break the syntax, because the interpolated value is never re-parsed
+`markdown` is an alias of `md`. the same literal-text rule applies to interpolations — user input in `tg://user?id=${userId}` and similar can't break the syntax, because the interpolated value is never re-parsed. a url that is interpolated whole (`[a](${url})`) always stays a `text_link`, even when it equals `tg://user?id=N`; only a template that spells the `tg://user?id=` / `tg://emoji?` / `tg://time?` prefix literally produces mentions, custom emoji and dates
 
 ## output
 
