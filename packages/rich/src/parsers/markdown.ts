@@ -53,7 +53,7 @@ function isLineTerminator (ch: string) {
 }
 
 // right-to-left tables so every link/image/footnote probe is an O(1) lookup instead of a rescan to the end of the text
-function buildScanTables (text: string): ScanTables {
+function buildScanTables (text: string) {
   const n = text.length
   const close = new Int32Array(n + 2).fill(-1)
   const dest = new Int32Array(n + 2).fill(n)
@@ -739,13 +739,13 @@ class MarkdownParser {
         const image = this.matchInlineImage(text, pos)
 
         if (image !== null) {
-          const url = unescape(image[2]!)
+          const url = unescape(image[2])
 
           if (url.startsWith('tg://emoji?id=')) {
             push({
               type: 'custom_emoji',
               custom_emoji_id: url.slice('tg://emoji?id='.length),
-              alternative_text: this.plainText(image[1]!, base + pos + 2)
+              alternative_text: this.plainText(image[1], base + pos + 2)
             })
             pos += image[0].length
             continue
@@ -762,7 +762,7 @@ class MarkdownParser {
             } else {
               push({
                 type: 'date_time',
-                text: this.parseInline(image[1]!, base + pos + 2),
+                text: this.parseInline(image[1], base + pos + 2),
                 unix_time: Number(unix[1]),
                 date_time_format: format === null ? '' : decodeURIComponent(format[1]!)
               })
