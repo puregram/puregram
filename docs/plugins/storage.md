@@ -143,13 +143,13 @@ const storage = enhanceStorage<SessionV3>(new MemoryStorage(), {
 | option | type | description |
 |---|---|---|
 | `migrations` | `Record<number, (data: unknown) => unknown>` | keyed by target version. `migrations[1]` upgrades v0 → v1, `migrations[2]` runs next to upgrade v1 → v2. the latest key wins as the current version stamped on every `set` |
-| `millisecondPrecision` | `boolean` | when `true`, `set` keeps a still-future `__exp` (unix ms) already on the stored envelope instead of dropping it (an expired one is never carried over), and `keys()` skips entries whose `__exp` has passed |
+| `millisecondPrecision` | `boolean` | when `true`, `set` keeps a still-future `__exp` (unix ms) already on the stored envelope instead of dropping it (an expired one is never carried over) |
 
 semantics:
 
 - legacy unversioned values are treated as **v0** and migrated forward on first read
 - expired entries (`__exp < Date.now()`) return `undefined` and are deleted from the base storage
-- `has` agrees with `get` about expiry: an expired entry reports `false` and is deleted
+- `has` agrees with `get` about expiry: an expired entry reports `false` and is deleted. `keys()` skips expired entries too, but listing reads every entry (one `get` per key) and can be stale under concurrent writes
 - `touch` is forwarded when the base is a `TtlStorage`, so `enhanceStorage(redisStorage)` is still a `TtlStorage` and sliding ttl keeps working
 - migrated envelopes are written back at the current version — subsequent reads skip the upgrade
 - concurrent reads converge (last write wins)
@@ -270,7 +270,7 @@ const telegram = Telegram.fromToken(TOKEN)
 | `prefix` | `string` | `'puregram:'` | namespace prepended to every key |
 | `ttlMs` | `number` | `undefined` | default ttl in ms applied on every `set`. `touch` rolls it forward. positive finite, fractions rounded up |
 
-`keys()` pages through `SCAN MATCH <escaped prefix>* COUNT 100` when the client provides an ioredis-shaped `scan` (`(cursor, 'MATCH', pattern, 'COUNT', count) => Promise<[cursor, keys[]]>`), and falls back to the blocking `KEYS` otherwise. ioredis satisfies `scan` as is; node-redis needs a one-line adapter mapping `{ cursor, keys }` to `[cursor, keys]`. keys are deduplicated, since `SCAN` may repeat them
+`keys()` pages through `SCAN MATCH <escaped prefix>* COUNT 100` when the client provides an ioredis-shaped `scan` (`(cursor, 'MATCH', pattern, 'COUNT', count) => Promise<[cursor, keys[]]>`), and falls back to the blocking `KEYS` otherwise. ioredis satisfies `scan` as is. `RedisLikeClient` matches ioredis; any other client (node-redis included) needs a full adapter object implementing every member of the interface. keys are deduplicated, since `SCAN` may repeat them
 
 `set(key, undefined)` (or any value `JSON.stringify` can't represent) throws a `TypeError` for both adapters, and `ttlMs` must be a positive finite number or the constructor throws a `TypeError`. redis rounds fractional `ttlMs` up to a whole millisecond (`PX` takes integers)
 

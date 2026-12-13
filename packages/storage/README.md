@@ -263,13 +263,13 @@ const storage = enhanceStorage<SessionV3>(new MemoryStorage(), {
 | option | type | description |
 |---|---|---|
 | `migrations` | `Record<number, (data) => V \| Promise<V>>` | keyed by target version. `migrations[1]` runs to upgrade v0 → v1, `migrations[2]` runs after to upgrade v1 → v2, and so on. the latest key wins as the "current version" stamped on every `set` |
-| `millisecondPrecision` | `boolean` | when `true`, `set` keeps a still-future `__exp` (unix ms) already on the stored envelope instead of dropping it (an expired one is never carried over), and `keys()` skips entries whose `__exp` has passed |
+| `millisecondPrecision` | `boolean` | when `true`, `set` keeps a still-future `__exp` (unix ms) already on the stored envelope instead of dropping it (an expired one is never carried over) |
 
 semantics:
 
 - legacy unversioned values are treated as **v0** and migrated forward on first read
 - expired entries (`__exp < Date.now()`) return `undefined` and are deleted from the base storage on read
-- `has` agrees with `get` about expiry: an expired entry reports `false` and is deleted
+- `has` agrees with `get` about expiry: an expired entry reports `false` and is deleted. `keys()` skips expired entries too, but listing reads every entry (one `get` per key) and can be stale under concurrent writes
 - `touch` is forwarded when the base is a `TtlStorage`, so `enhanceStorage(redisStorage)` is still a `TtlStorage` and sliding ttl keeps working
 - migrated envelopes are written back at the current version, so subsequent reads skip the upgrade
 - concurrent reads converge on the same migrated payload (last write wins)

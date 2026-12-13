@@ -14,9 +14,7 @@ export interface RedisLikeClient {
   keys: (pattern: string) => Promise<string[]>
   /**
    * optional cursor scan in the ioredis shape. when present, `keys()` pages through it instead of
-   * blocking the server with `KEYS`. node-redis needs a small adapter:
-   * `(cursor, _m, match, _c, count) => client.scan(cursor, { MATCH: match, COUNT: count })`
-   * mapped to `[reply.cursor, reply.keys]`
+   * blocking the server with `KEYS`
    */
   scan?: (cursor: string, matchToken: 'MATCH', pattern: string, countToken: 'COUNT', count: number) => Promise<[string, string[]]>
 }

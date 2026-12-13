@@ -67,17 +67,7 @@ leaving `ttlMs` unset stores keys without expiry and turns `touch` into a no-op
 
 ## key listing
 
-`keys()` pages through `SCAN MATCH <prefix>* COUNT 100` when the client has an ioredis-shaped `scan` (`(cursor, 'MATCH', pattern, 'COUNT', count) => Promise<[nextCursor, keys[]]>`) — ioredis satisfies it as is. node-redis needs a small adapter:
-
-```ts
-const client = Object.assign(nodeRedis, {
-  scan: async (cursor, _match, pattern, _count, count) => {
-    const reply = await nodeRedis.scan(cursor, { MATCH: pattern, COUNT: count })
-
-    return [String(reply.cursor), reply.keys]
-  }
-})
-```
+`keys()` pages through `SCAN MATCH <prefix>* COUNT 100` when the client has an ioredis-shaped `scan` (`(cursor, 'MATCH', pattern, 'COUNT', count) => Promise<[nextCursor, keys[]]>`) — ioredis satisfies it as is. `RedisLikeClient` matches ioredis; any other client (node-redis included) needs a full adapter object implementing every member of the interface
 
 without `scan` it falls back to `KEYS <prefix>*`, which blocks redis and walks the entire keyspace — fine for development, avoid on large deployments
 
