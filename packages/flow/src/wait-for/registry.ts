@@ -12,7 +12,17 @@ export class WaiterRegistry {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- intentional erasure across update kinds
   private readonly queues = new Map<string, Waiter<any>[]>()
 
+  private closed = false
+
   register<K extends keyof UpdateKindMap, T> (waiter: Waiter<K, T>) {
+    if (this.closed) {
+      waiter.cancel()
+    }
+
+    if (waiter.settled) {
+      return
+    }
+
     const queue = this.queues.get(waiter.kind as string)
 
     if (queue) {
@@ -20,42 +30,24 @@ export class WaiterRegistry {
     } else {
       this.queues.set(waiter.kind as string, [waiter])
     }
+
+    waiter.onSettle(() => {
+      this.remove(waiter)
+    })
   }
 
   match<K extends keyof UpdateKindMap> (kind: K, update: UpdateKindMap[K]): Waiter<K> | undefined {
     const queue = this.queues.get(kind as string)
 
-    if (!queue || queue.length === 0) {
+    if (!queue) {
       return undefined
     }
 
-    this.evictSettled(kind as string)
+    for (const candidate of [...queue] as Waiter<K>[]) {
+      if (candidate.match(update)) {
+        this.remove(candidate)
 
-    const live = this.queues.get(kind as string)
-
-    if (!live || live.length === 0) {
-      return undefined
-    }
-
-    for (let i = 0; i < live.length; i++) {
-      const candidate = live[i] as Waiter<K>
-
-      const matched = candidate.match(update)
-
-      if (matched || candidate.settled) {
-        live.splice(i, 1)
-
-        if (live.length === 0) {
-          this.queues.delete(kind as string)
-        }
-      }
-
-      if (matched) {
         return candidate
-      }
-
-      if (candidate.settled) {
-        i--
       }
     }
 
@@ -67,45 +59,25 @@ export class WaiterRegistry {
   matchOrPeek<K extends keyof UpdateKindMap> (kind: K, update: UpdateKindMap[K]): MatchOutcome<K> {
     const queue = this.queues.get(kind as string)
 
-    if (!queue || queue.length === 0) {
-      return { outcome: 'none' }
-    }
-
-    this.evictSettled(kind as string)
-
-    const live = this.queues.get(kind as string)
-
-    if (!live || live.length === 0) {
+    if (!queue) {
       return { outcome: 'none' }
     }
 
     let feedback: string | undefined
 
-    for (let i = 0; i < live.length; i++) {
-      const candidate = live[i] as Waiter<K>
+    for (const candidate of [...queue] as Waiter<K>[]) {
+      if (candidate.match(update)) {
+        this.remove(candidate)
 
-      const matched = candidate.match(update)
-
-      if (matched || candidate.settled) {
-        live.splice(i, 1)
-
-        if (live.length === 0) {
-          this.queues.delete(kind as string)
-        }
-      }
-
-      if (matched) {
         return { outcome: 'matched', waiter: candidate }
       }
 
-      if (candidate.settled) {
-        i--
-      } else {
+      if (!candidate.settled) {
         feedback ??= candidate.lastValidationFeedback
       }
     }
 
-    return { outcome: 'rejected', feedback }
+    return this.queues.has(kind as string) ? { outcome: 'rejected', feedback } : { outcome: 'none' }
   }
 
   size (kind: string) {
@@ -113,29 +85,40 @@ export class WaiterRegistry {
   }
 
   cancelAll () {
-    for (const queue of this.queues.values()) {
-      for (const waiter of queue) {
-        waiter.cancel()
-      }
-    }
+    const waiters = [...this.queues.values()].flat()
 
     this.queues.clear()
+
+    for (const waiter of waiters) {
+      waiter.cancel()
+    }
   }
 
-  // strip settled waiters (timed out / cancelled) from the kind's queue
-  private evictSettled (kind: string) {
-    const queue = this.queues.get(kind)
+  /** cancels every waiter and cancels any registered afterwards, until `open()` */
+  close () {
+    this.closed = true
+    this.cancelAll()
+  }
+
+  open () {
+    this.closed = false
+  }
+
+  private remove (waiter: { kind: keyof UpdateKindMap }) {
+    const queue = this.queues.get(waiter.kind as string)
 
     if (!queue) {
       return
     }
 
-    const live = queue.filter(w => !w.settled)
+    const index = queue.indexOf(waiter as Waiter<keyof UpdateKindMap>)
 
-    if (live.length === 0) {
-      this.queues.delete(kind)
-    } else if (live.length !== queue.length) {
-      this.queues.set(kind, live)
+    if (index !== -1) {
+      queue.splice(index, 1)
+    }
+
+    if (queue.length === 0) {
+      this.queues.delete(waiter.kind as string)
     }
   }
 }

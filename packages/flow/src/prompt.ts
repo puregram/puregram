@@ -86,12 +86,12 @@ export function createPrompt (tg: Telegram, registry: WaiterRegistry) {
 
     const waiter = new Waiter<K, T>(kind, waiterOptions)
 
+    // registering after the send would drop a reply that lands while it is still in flight
+    registry.register(waiter)
+
     if (waiter.settled) {
       return waiter.promise
     }
-
-    // registering after the send would drop a reply that lands while it is still in flight
-    registry.register(waiter)
 
     // a cancelAll inside the send window rejects this before the caller ever awaits it
     waiter.promise.catch(() => {})

@@ -19,6 +19,7 @@ export class Waiter<K extends keyof UpdateKindMap, T = UpdateKindMap[K]> {
   private rejectFn!: (reason: unknown) => void
   private timer: ReturnType<typeof setTimeout> | undefined
   private settledFlag = false
+  private onSettled: (() => void) | undefined
   private signal: AbortSignal | undefined
   private abortHandler: (() => void) | undefined
 
@@ -47,6 +48,11 @@ export class Waiter<K extends keyof UpdateKindMap, T = UpdateKindMap[K]> {
     return this.settledFlag
   }
 
+  /** called once when the waiter settles, whichever way; the registry uses it to drop the waiter */
+  onSettle (callback: () => void) {
+    this.onSettled = callback
+  }
+
   armTimeout (ms: number, nullOnTimeout: boolean) {
     if (this.settledFlag || this.timer !== undefined) {
       return
@@ -57,8 +63,7 @@ export class Waiter<K extends keyof UpdateKindMap, T = UpdateKindMap[K]> {
         return
       }
 
-      this.settledFlag = true
-      this.detachSignal()
+      this.settle()
 
       if (nullOnTimeout) {
         this.resolveFn(null)
@@ -83,13 +88,7 @@ export class Waiter<K extends keyof UpdateKindMap, T = UpdateKindMap[K]> {
       return
     }
 
-    this.settledFlag = true
-
-    if (this.timer !== undefined) {
-      clearTimeout(this.timer)
-    }
-
-    this.detachSignal()
+    this.settle()
 
     try {
       const value = this.transformFn !== undefined
@@ -107,6 +106,12 @@ export class Waiter<K extends keyof UpdateKindMap, T = UpdateKindMap[K]> {
       return
     }
 
+    this.settle()
+
+    this.rejectFn(new WaitForCancelled(this.kind))
+  }
+
+  private settle () {
     this.settledFlag = true
 
     if (this.timer !== undefined) {
@@ -114,8 +119,8 @@ export class Waiter<K extends keyof UpdateKindMap, T = UpdateKindMap[K]> {
     }
 
     this.detachSignal()
-
-    this.rejectFn(new WaitForCancelled(this.kind))
+    this.onSettled?.()
+    this.onSettled = undefined
   }
 
   private test (update: UpdateKindMap[K]) {
@@ -151,13 +156,7 @@ export class Waiter<K extends keyof UpdateKindMap, T = UpdateKindMap[K]> {
       return
     }
 
-    this.settledFlag = true
-
-    if (this.timer !== undefined) {
-      clearTimeout(this.timer)
-    }
-
-    this.detachSignal()
+    this.settle()
 
     this.rejectFn(error)
   }
@@ -167,11 +166,7 @@ export class Waiter<K extends keyof UpdateKindMap, T = UpdateKindMap[K]> {
 
     if (signal.aborted) {
       // settle synchronously so the caller's await sees the rejection immediately
-      this.settledFlag = true
-
-      if (this.timer !== undefined) {
-        clearTimeout(this.timer)
-      }
+      this.settle()
 
       this.rejectFn(new WaiterAbortedError(this.kind, signal.reason))
 
@@ -183,13 +178,7 @@ export class Waiter<K extends keyof UpdateKindMap, T = UpdateKindMap[K]> {
         return
       }
 
-      this.settledFlag = true
-
-      if (this.timer !== undefined) {
-        clearTimeout(this.timer)
-      }
-
-      this.detachSignal()
+      this.settle()
 
       this.rejectFn(new WaiterAbortedError(this.kind, signal.reason))
     }
