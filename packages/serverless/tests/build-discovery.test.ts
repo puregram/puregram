@@ -171,6 +171,8 @@ describe('serverless update discovery', () => {
       await build({ entry, root, updates: ['message'], tasks: ['nightly'] })
       expect(await readdir(join(root, 'tgcloud/tasks'))).toEqual(['nightly.js'])
       await expect(build({ entry, root, updates: ['message'], tasks: ['bad-name'] })).rejects.toThrow(/Invalid task/)
+      await expect(build({ entry, root, updates: ['message'], tasks: ['Remind', 'remind'] })).rejects.toThrow(/'Remind' and 'remind' differ only by case/)
+      await expect(build({ entry, root, updates: ['message'], endpoints: ['getProfile', 'getprofile'] })).rejects.toThrow(/'getProfile' and 'getprofile' differ only by case/)
 
       await writeFile(entry, `
         import { createBot } from ${botImport}

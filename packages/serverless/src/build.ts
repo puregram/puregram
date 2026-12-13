@@ -443,6 +443,20 @@ export async function build (options: BuildOptions) {
     throw new Error(`Invalid task name(s): ${invalidTasks.join(', ')}. Use letters, digits, and _, not starting with a digit.`)
   }
 
+  for (const [kind, names] of [['endpoint', endpoints], ['task', tasks]] as const) {
+    const seen = new Map<string, string>()
+
+    for (const name of names) {
+      const earlier = seen.get(name.toLowerCase())
+
+      if (earlier !== undefined) {
+        throw new Error(`${kind[0]!.toUpperCase()}${kind.slice(1)} names '${earlier}' and '${name}' differ only by case and would write the same file on case-insensitive filesystems.`)
+      }
+
+      seen.set(name.toLowerCase(), name)
+    }
+  }
+
   if (updates.length === 0 && endpoints.length === 0 && tasks.length === 0) {
     throw new Error('Select at least one update kind, endpoint, or task (--updates message,callback_query, --endpoints getProfile, or --tasks remind).')
   }
