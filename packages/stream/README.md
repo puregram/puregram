@@ -240,7 +240,7 @@ interface StreamResult {
 | chat is not private                       | throws synchronously **before** consuming the source                                      |
 | `maxEditBackoff` exceeded on a draft      | drop the draft, `skipped` += 1, continue                                                  |
 | any finalizing `sendMessage` fails        | `onError` called, the source is cancelled, the error bubbles up                           |
-| text exceeds the window                   | split at a newline (or whitespace without `parseMode`) near the limit, never inside a surrogate pair; with `parseMode` a split can still land inside a markup span when no newline is close |
+| text exceeds the window                   | split at a newline (or whitespace without `parseMode`/`rich`) near the limit, never inside a surrogate pair; with `parseMode` or `rich` a split can still land inside a markup span when no newline is close |
 | strict-parse failure on finalize          | falls back to raw text, `onError` called                                                  |
 
 ## auto-detect vs named adapters
