@@ -52,9 +52,9 @@ await telegram.startPolling()
 
 | option | type | description |
 |---|---|---|
-| `client` | `RedisLikeClient` | ioredis (or compatible) instance. structurally typed against the methods we use: `get`, `set`, `del`, `exists`, `expire`, `pexpire`, `keys` |
+| `client` | `RedisLikeClient` | ioredis (or compatible) instance. structurally typed against the methods we use: `get`, `set`, `del`, `exists`, `expire`, `pexpire`, `keys`, and optionally `scan` |
 | `prefix` | `string` | namespace prepended to every key. default `puregram:` |
-| `ttlMs` | `number` | default ttl applied on every `set`, in milliseconds. omit for keys that never expire |
+| `ttlMs` | `number` | default ttl applied on every `set`, in milliseconds. omit for keys that never expire. must be a positive finite number; fractions are rounded up because `PX` takes whole milliseconds |
 
 ## native ttl
 
@@ -67,7 +67,23 @@ leaving `ttlMs` unset stores keys without expiry and turns `touch` into a no-op
 
 ## key listing
 
-`keys()` walks `KEYS <prefix>*`. this is fine for development / small key spaces but **scans the entire keyspace** — for large deployments wrap an ioredis `SCAN` iterator yourself
+`keys()` pages through `SCAN MATCH <prefix>* COUNT 100` when the client has an ioredis-shaped `scan` (`(cursor, 'MATCH', pattern, 'COUNT', count) => Promise<[nextCursor, keys[]]>`) — ioredis satisfies it as is. node-redis needs a small adapter:
+
+```ts
+const client = Object.assign(nodeRedis, {
+  scan: async (cursor, _match, pattern, _count, count) => {
+    const reply = await nodeRedis.scan(cursor, { MATCH: pattern, COUNT: count })
+
+    return [String(reply.cursor), reply.keys]
+  }
+})
+```
+
+without `scan` it falls back to `KEYS <prefix>*`, which blocks redis and walks the entire keyspace — fine for development, avoid on large deployments
+
+## values
+
+`set(key, undefined)` (or any value `JSON.stringify` cannot represent) throws a `TypeError`
 
 ## license
 

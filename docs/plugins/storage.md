@@ -143,12 +143,14 @@ const storage = enhanceStorage<SessionV3>(new MemoryStorage(), {
 | option | type | description |
 |---|---|---|
 | `migrations` | `Record<number, (data: unknown) => unknown>` | keyed by target version. `migrations[1]` upgrades v0 → v1, `migrations[2]` runs next to upgrade v1 → v2. the latest key wins as the current version stamped on every `set` |
-| `millisecondPrecision` | `boolean` | when `true`, preserves any `__exp` (unix ms) carried on the envelope across re-writes |
+| `millisecondPrecision` | `boolean` | when `true`, `set` keeps a still-future `__exp` (unix ms) already on the stored envelope instead of dropping it (an expired one is never carried over), and `keys()` skips entries whose `__exp` has passed |
 
 semantics:
 
 - legacy unversioned values are treated as **v0** and migrated forward on first read
 - expired entries (`__exp < Date.now()`) return `undefined` and are deleted from the base storage
+- `has` agrees with `get` about expiry: an expired entry reports `false` and is deleted
+- `touch` is forwarded when the base is a `TtlStorage`, so `enhanceStorage(redisStorage)` is still a `TtlStorage` and sliding ttl keeps working
 - migrated envelopes are written back at the current version — subsequent reads skip the upgrade
 - concurrent reads converge (last write wins)
 
@@ -213,13 +215,15 @@ implement the three optional iterator methods when your backend can iterate chea
 
 ```ts
 async * keys () {
-  for (const k of await this.redis.keys(this.prefix + '*')) {
+  const pattern = this.prefix.replace(/[\\*?[\]]/g, '\\$&') + '*'
+
+  for (const k of await this.redis.keys(pattern)) {
     yield k.slice(this.prefix.length)
   }
 }
 ```
 
-consumers guard defensively — `for await (const k of storage.keys?.() ?? []) ...` — so leaving them off is always safe
+glob metacharacters in the prefix (`*`, `?`, `[`, `]`, `\`) must be escaped or the pattern matches foreign keys. consumers guard defensively — `for await (const k of storage.keys?.() ?? []) ...` — so leaving them off is always safe
 
 ## bundled adapters
 
@@ -264,7 +268,11 @@ const telegram = Telegram.fromToken(TOKEN)
 |---|---|---|---|
 | `client` | `RedisLikeClient` | required | ioredis (or compatible) client instance |
 | `prefix` | `string` | `'puregram:'` | namespace prepended to every key |
-| `ttlMs` | `number` | `undefined` | default ttl in ms applied on every `set`. `touch` rolls it forward |
+| `ttlMs` | `number` | `undefined` | default ttl in ms applied on every `set`. `touch` rolls it forward. positive finite, fractions rounded up |
+
+`keys()` pages through `SCAN MATCH <escaped prefix>* COUNT 100` when the client provides an ioredis-shaped `scan` (`(cursor, 'MATCH', pattern, 'COUNT', count) => Promise<[cursor, keys[]]>`), and falls back to the blocking `KEYS` otherwise. ioredis satisfies `scan` as is; node-redis needs a one-line adapter mapping `{ cursor, keys }` to `[cursor, keys]`. keys are deduplicated, since `SCAN` may repeat them
+
+`set(key, undefined)` (or any value `JSON.stringify` can't represent) throws a `TypeError` for both adapters, and `ttlMs` must be a positive finite number or the constructor throws a `TypeError`. redis rounds fractional `ttlMs` up to a whole millisecond (`PX` takes integers)
 
 ### `@puregram/storage-sqlite`
 

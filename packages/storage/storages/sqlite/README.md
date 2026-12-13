@@ -55,8 +55,10 @@ await telegram.startPolling()
 |---|---|---|
 | `db` | `SqliteLikeDatabase` | better-sqlite3 (or compatible) instance. structurally typed against the methods we use: `exec`, `prepare` |
 | `table` | `string` | table name. default `puregram_kv`. created via `CREATE TABLE IF NOT EXISTS` on construction |
-| `ttlMs` | `number` | default ttl applied on every `set`, in milliseconds. omit for keys that never expire |
+| `ttlMs` | `number` | default ttl applied on every `set`, in milliseconds. omit for keys that never expire. must be a positive finite number, otherwise the constructor throws a `TypeError` |
 | `sweepIntervalMs` | `number` | optional batch-eviction interval. when set, a background timer fires `DELETE FROM <table> WHERE expires_at < now()` |
+
+`set(key, undefined)` (or any value `JSON.stringify` cannot represent) throws a `TypeError`
 
 ## native ttl
 
