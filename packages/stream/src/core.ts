@@ -87,7 +87,7 @@ function normalizeDraftId (offset: number, counter: number) {
   return ((offset + counter) >>> 0) % (DRAFT_ID_MAX - 1) + 1
 }
 
-function splitPoint (text: string, room: number, maxChunk: number, parseMode: ParseMode | undefined) {
+function splitPoint (text: string, room: number, maxChunk: number, markup: boolean) {
   if (text.length <= room) {
     return text.length
   }
@@ -100,7 +100,7 @@ function splitPoint (text: string, room: number, maxChunk: number, parseMode: Pa
     return newline + 1
   }
 
-  if (parseMode === undefined) {
+  if (!markup) {
     const space = Math.max(window.lastIndexOf(' '), window.lastIndexOf('\t'))
 
     if (space + 1 >= floor) {
@@ -306,7 +306,7 @@ export async function runStream (api: StreamApi, opts: RunStreamOptions) {
           if (remaining.length <= room) {
             slot.text += remaining; remaining = ''
           } else {
-            const cut = splitPoint(remaining, room, mode.maxChunk, opts.parseMode)
+            const cut = splitPoint(remaining, room, mode.maxChunk, mode.rich || opts.parseMode !== undefined)
 
             slot.text += remaining.slice(0, cut)
             slot.finalized = true

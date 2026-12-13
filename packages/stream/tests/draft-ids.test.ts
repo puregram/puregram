@@ -42,3 +42,41 @@ it('concurrent update.stream calls on one update own disjoint draft ids', async 
 
   expect(stopped).toEqual([true, false])
 })
+
+it('an explicit draftIdOffset pushes a derived claim aside', async () => {
+  const tg = new Telegram({ token: 'X' }).extend(stream())
+  const env = createTestEnv(tg)
+  const gate = Promise.withResolvers<void>()
+  const drafts: number[] = []
+
+  tg.useHook('onBeforeRequest', (ctx) => {
+    if (ctx.method === 'sendMessageDraft') {
+      drafts.push((ctx.params as { draft_id: number } | undefined)?.draft_id ?? -1)
+    }
+  })
+
+  const source = () => (async function * () {
+    yield 'hello'
+
+    await gate.promise
+  })()
+
+  tg.onMessage(async (update) => {
+    const runs = [
+      update.stream(source(), { editIntervalMs: 0, thinkingPlaceholder: false, draftIdOffset: 5 * 256 }),
+      update.stream(source(), { editIntervalMs: 0, thinkingPlaceholder: false })
+    ]
+
+    await new Promise(resolve => setTimeout(resolve, 50))
+
+    gate.resolve()
+    await Promise.all(runs)
+  })
+
+  await env.inject({
+    update_id: 1,
+    message: { message_id: 5, date: 0, chat: { id: 7, type: 'private' as const, first_name: 'u' }, from: { id: 7, is_bot: false, first_name: 'u' }, text: 'hi' }
+  })
+
+  expect(new Set(drafts).size).toBe(2)
+})
