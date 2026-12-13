@@ -11,6 +11,7 @@ interface KeyResolvable {
   chat?: { id?: number | string }
   chatId?: number | string
   businessConnectionId?: string
+  message?: { businessConnectionId?: string, chat?: { id?: number | string } }
   messageThreadId?: number | string
 }
 
@@ -23,11 +24,17 @@ const defaultGetStorageKey = (update: AnyUpdate) => {
     return undefined
   }
 
-  const descriptor: StorageKeyDescriptor = {}
+  const businessId = u.businessConnectionId ?? u.message?.businessConnectionId
 
-  if (typeof u.businessConnectionId === 'string' && u.businessConnectionId.length !== 0) {
-    descriptor.business = u.businessConnectionId
+  if (typeof businessId === 'string' && businessId.length !== 0) {
+    const businessChatId = chatId ?? u.message?.chat?.id
+
+    if (businessChatId !== undefined) {
+      return { business: businessId, chat: businessChatId }
+    }
   }
+
+  const descriptor: StorageKeyDescriptor = {}
 
   if (typeof chatId === 'number') {
     descriptor.chat = chatId

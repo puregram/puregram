@@ -548,7 +548,7 @@ describe('session() — business isolation', () => {
     await run(storage, { from: { id: 5 }, chat: { id: 5 }, businessConnectionId: 'A' })
 
     expect(await storage.get('user:5:chat:5')).toEqual({ hits: 1 })
-    expect(await storage.get('business:A:user:5:chat:5')).toEqual({ hits: 1 })
+    expect(await storage.get('business:A:chat:5')).toEqual({ hits: 1 })
   })
 
   it('keeps two business connections of one customer apart', async () => {
@@ -557,8 +557,44 @@ describe('session() — business isolation', () => {
     await run(storage, { from: { id: 5 }, chat: { id: 5 }, businessConnectionId: 'A' })
     await run(storage, { from: { id: 5 }, chat: { id: 5 }, businessConnectionId: 'B' })
 
-    expect(await storage.get('business:A:user:5:chat:5')).toEqual({ hits: 1 })
-    expect(await storage.get('business:B:user:5:chat:5')).toEqual({ hits: 1 })
+    expect(await storage.get('business:A:chat:5')).toEqual({ hits: 1 })
+    expect(await storage.get('business:B:chat:5')).toEqual({ hits: 1 })
+  })
+})
+
+describe('session() — business conversation sessions', () => {
+  const run = async (storage: MemoryStorage, update: Record<string, unknown>) => {
+    const t = makeTg(storage)
+
+    await t.start()
+    t.defineUpdate('biz')
+    t.on('biz', async (u: any) => {
+      const s = await u.session
+
+      s.hits = ((s.hits as number | undefined) ?? 0) + 1
+    })
+    t.emit('biz', update)
+    await new Promise(resolve => setImmediate(resolve))
+    await t.shutdown()
+  }
+
+  it('shares one session across customer, owner, deletions and callback taps', async () => {
+    const storage = new MemoryStorage()
+
+    await run(storage, { from: { id: 5 }, chat: { id: 5 }, businessConnectionId: 'A' })
+    await run(storage, { from: { id: 99 }, chat: { id: 5 }, businessConnectionId: 'A' })
+    await run(storage, { chat: { id: 5 }, businessConnectionId: 'A' })
+    await run(storage, { from: { id: 5 }, message: { businessConnectionId: 'A', chat: { id: 5 } } })
+
+    expect(await storage.get('business:A:chat:5')).toEqual({ hits: 4 })
+  })
+
+  it('keeps non-business keys byte-identical', async () => {
+    const storage = new MemoryStorage()
+
+    await run(storage, { from: { id: 5 }, chat: { id: 5 }, message: { chat: { id: 5 } } })
+
+    expect(await storage.get('user:5:chat:5')).toEqual({ hits: 1 })
   })
 })
 
