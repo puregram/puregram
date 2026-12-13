@@ -19,8 +19,6 @@ export interface UserState {
   charges: ChargeRecord[]
   /** chargeId of the active (non-cancelled) subscription, when one exists */
   activeSubscriptionChargeId: string | undefined
-  /** true if the user previously paid the one-time unlock and hasn't been refunded */
-  hasOneTime: boolean
 }
 
 const store = new Map<number, UserState>()
@@ -29,7 +27,7 @@ function ensure (userId: number): UserState {
   let state = store.get(userId)
 
   if (state === undefined) {
-    state = { userId, charges: [], activeSubscriptionChargeId: undefined, hasOneTime: false }
+    state = { userId, charges: [], activeSubscriptionChargeId: undefined }
     store.set(userId, state)
   }
 
@@ -43,10 +41,6 @@ export function recordCharge (
   const state = ensure(userId)
 
   state.charges.push({ ...charge, refunded: false })
-
-  if (charge.payload === 'unlock-onetime') {
-    state.hasOneTime = true
-  }
 
   if (charge.payload === 'unlock-subscription') {
     state.activeSubscriptionChargeId = charge.chargeId
@@ -68,13 +62,14 @@ export function markRefunded (userId: number, chargeId: string) {
 
   charge.refunded = true
 
-  if (charge.payload === 'unlock-onetime') {
-    state.hasOneTime = false
-  }
-
   if (charge.payload === 'unlock-subscription' && state.activeSubscriptionChargeId === chargeId) {
     state.activeSubscriptionChargeId = undefined
   }
+}
+
+/** true while at least one one-time unlock charge is still paid */
+export function hasOneTimePass (state: UserState) {
+  return state.charges.some(c => c.payload === 'unlock-onetime' && !c.refunded)
 }
 
 export function getState (userId: number) {
@@ -102,7 +97,7 @@ export function isPremium (userId: number) {
     return false
   }
 
-  if (state.hasOneTime) {
+  if (hasOneTimePass(state)) {
     return true
   }
 

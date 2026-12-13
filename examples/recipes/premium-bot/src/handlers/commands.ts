@@ -1,7 +1,7 @@
 import { InlineKeyboard, type MessageUpdate, type Telegram } from 'puregram'
 
 import { PAYLOAD, products } from '../products'
-import { getState, isPremium, listAllCharges, markRefunded } from '../store'
+import { getState, hasOneTimePass, isPremium, listAllCharges, markRefunded } from '../store'
 
 interface CommandsConfig {
   adminUserId: number
@@ -103,7 +103,7 @@ function handleStatus (message: MessageUpdate) {
 
   const lines: string[] = []
 
-  if (state.hasOneTime) {
+  if (hasOneTimePass(state)) {
     lines.push('✅ one-time premium pass active')
   }
 
