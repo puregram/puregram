@@ -2,7 +2,7 @@ import type { TelegramInputRichBlock, TelegramInputRichBlockListItem, TelegramRi
 
 import { MAX_NESTING_DEPTH, TABLE_CELL_VALIGN } from '../constants'
 import { RichParseError } from '../error'
-import { inferMediaKind } from '../media'
+import { deferredMediaKind, inferMediaKind } from '../media'
 
 import { NAMED_ENTITIES } from './entities'
 import { type HostParsers, blockOnlyTagAt, parseHtmlFragment } from './html'
@@ -487,11 +487,17 @@ class MarkdownParser {
         const kind = inferMediaKind(url)
         const title = media[3]
 
-        blocks.push({
+        const mediaBlock = {
           type: kind,
           [kind]: { type: kind, media: url },
           ...(title === undefined || title === '' ? {} : { caption: { text: this.parseInline(title, offsets[i]!) } })
-        } as unknown as TelegramInputRichBlock)
+        } as unknown as TelegramInputRichBlock
+
+        if (url.includes('\u0001')) {
+          deferredMediaKind.add(mediaBlock)
+        }
+
+        blocks.push(mediaBlock)
         i += 1
         continue
       }

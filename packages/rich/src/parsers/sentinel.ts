@@ -5,6 +5,7 @@ import type {
 
 import { type RichContent, emitBlocks, emitText } from '../emit'
 import { RichError } from '../error'
+import { deferredMediaKind, inferMediaKind } from '../media'
 import { isRichNode } from '../node'
 import { Rich } from '../rich'
 
@@ -280,7 +281,23 @@ export function expandBlocks (blocks: readonly TelegramInputRichBlock[], slots: 
   return out
 }
 
+function expandDeferredMedia (block: TelegramInputRichBlock, slots: readonly RichContent[]) {
+  const inner = (block as unknown as Record<string, { media: string }>)[block.type] as { media: string }
+  const media = expandString(inner.media, slots)
+  const kind = inferMediaKind(media)
+
+  return {
+    type: kind,
+    [kind]: { ...inner, type: kind, media },
+    ...expandCaptionField((block as { caption?: TelegramRichBlockCaption }).caption, slots)
+  } as unknown as TelegramInputRichBlock
+}
+
 function expandBlock (block: TelegramInputRichBlock, slots: readonly RichContent[]) {
+  if (deferredMediaKind.has(block)) {
+    return expandDeferredMedia(block, slots)
+  }
+
   switch (block.type) {
     case 'paragraph':
     case 'footer':
