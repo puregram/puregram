@@ -307,6 +307,8 @@ const last = env.lastApiCall('sendMessage')
 expect(last?.params).toMatchObject({ chat_id: alice.pmChat.id, text: 'echo: hello' })
 ```
 
+`params` is what the bot passed to `tg.api.*`, untouched: a keyboard builder stays a builder object there. the message the world stores (and `msg.replyMarkup`) holds the wire json, so `clickByText` works with builders. concurrent calls are recorded independently
+
 ### `env.callsTo(method)`
 
 every call to a specific method, oldest first. useful for "did this fire exactly once" assertions:
@@ -359,6 +361,26 @@ env.onApi('sendMessage', { message_id: 1, date: 0, chat: { id: 1, type: 'private
 
 `opts.mutateWorld: true` keeps the world-state mutations (e.g. appending the synthetic message to chat history) even when the reply is overridden; it defaults to `false`, so an overridden call leaves the world untouched
 
+an array reply is a **sequence** of replies, one per call. to return an array as a single result (`getChatAdministrators`, `sendMediaGroup`) wrap it once more:
+
+```ts
+env.onApi('getChatAdministrators', [[{ status: 'creator', user: { id: 1 } }]])
+```
+
+with `mutateWorld: true`, the world adopts the `message_id` (and `date`) of an overriding reply that looks like a message, so later edits against that id work
+
+### what the auto-stubs validate
+
+the stubs answer like telegram does for the common mistakes, as a real `ApiError` (code 400 unless noted):
+
+- `sendMessage` / `editMessageText` with empty text: `message text is empty`; over 4096 chars: `message is too long`. captions over 1024 chars: `message caption is too long`
+- a send, forward or copy without `chat_id`: `chat_id is empty`; a non-numeric `chat_id` that is no known chat username: `chat not found`
+- edits, forwards, copies and `deleteMessage` of a message that is not in the world: `message to edit|forward|copy|delete not found`. edits with `inline_message_id` resolve to `true`
+- sending to a user who called `user.block()` fails with 403 for every send method, not just `sendMessage`
+- `editMessageText`, `editMessageCaption`, `editMessageMedia` and the live-location edits replace `reply_markup`; an edit without one removes the keyboard
+- a chat id the world has never seen is created on first send: positive ids as `private`, ids `<= -1000000000000` as `supergroup`, other negative ids as `group`. use `env.createChat` for anything else
+- messages sent by the bot carry the bot user in `from` (`msg.from` on the actor stays `undefined`; use `msg.toRaw().from`)
+
 ### `apiError(code, description, parameters?)` — error sentinels
 
 returning an `apiError(...)` from a stub makes the bot see a real bot-api error response:
@@ -399,6 +421,12 @@ env.offApi()                // drop every override
 | `strictDispatch` | `boolean` | when `true`, actor calls fail if no `tg.on*` handler matches the dispatched update — catches "i forgot to register the handler" bugs. default `false` |
 
 ---
+
+## limitations
+
+- user and chat id counters are module-level: ids keep increasing across envs in one process
+- `advanceTime` patches the process-wide `Date.now`, `setTimeout` and `setInterval`; two envs advancing time at once interfere
+- the media-cacher pack wraps the cacher's storage while the env lives and restores it on `shutdown()`; `env.mediaCache.seed` / `clear` return promises. cache keys are scoped per bot, so seed with a key read from `env.mediaCache.entries()`
 
 ## plugin packs
 
