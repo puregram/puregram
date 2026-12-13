@@ -142,7 +142,7 @@ export function defineFilter<Base = unknown, Mod = unknown> (
   predicate: (update: AnyUpdate) => boolean,
   meta: DefineMeta = {}
 ) {
-  return attachMethods<Base, Mod>(predicate, name, meta.kinds, false)
+  return attachMethods<Base, Mod>(update => predicate(update), name, meta.kinds, false)
 }
 
 /**
@@ -154,7 +154,9 @@ export function defineAsyncFilter<Base = unknown, Mod = unknown> (
   predicate: (update: AnyUpdate) => Promise<boolean>,
   meta: DefineMeta = {}
 ) {
-  return attachMethods<Base, Mod>(predicate, name, meta.kinds, true) as unknown as AsyncFilter<Base, Mod>
+  const wrapped = (update: AnyUpdate) => predicate(update)
+
+  return attachMethods<Base, Mod>(wrapped, name, meta.kinds, true) as unknown as AsyncFilter<Base, Mod>
 }
 
 type AnyFilter = Filter | AsyncFilter

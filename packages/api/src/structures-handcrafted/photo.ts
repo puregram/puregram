@@ -36,14 +36,14 @@ export class Photo {
     return this.raw.length
   }
 
-  /** largest size by file_size, falling back to width × height */
+  /** largest size by width × height, ties broken by file_size. throws on an empty payload */
   get biggest () {
-    return this.sizes.reduce((acc, cur) => (sizeKey(cur.raw) > sizeKey(acc.raw) ? cur : acc))
+    return this.sizes.reduce((acc, cur) => (compareSizes(cur.raw, acc.raw) > 0 ? cur : acc))
   }
 
-  /** smallest size by file_size, falling back to width × height */
+  /** smallest size by width × height, ties broken by file_size. throws on an empty payload */
   get smallest () {
-    return this.sizes.reduce((acc, cur) => (sizeKey(cur.raw) < sizeKey(acc.raw) ? cur : acc))
+    return this.sizes.reduce((acc, cur) => (compareSizes(cur.raw, acc.raw) < 0 ? cur : acc))
   }
 
   /** wrap a raw `PhotoSize[]` payload in a `Photo` */
@@ -77,6 +77,6 @@ export class Photo {
   }
 }
 
-function sizeKey (raw: TelegramPhotoSize) {
-  return raw.file_size ?? raw.width * raw.height
+function compareSizes (a: TelegramPhotoSize, b: TelegramPhotoSize) {
+  return (a.width * a.height - b.width * b.height) || ((a.file_size ?? 0) - (b.file_size ?? 0))
 }

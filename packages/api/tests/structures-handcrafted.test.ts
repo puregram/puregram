@@ -50,6 +50,27 @@ describe('Photo', () => {
     expect(photo.biggest.fileId).toBe('x')
   })
 
+  it('compares by area when file_size is missing on some sizes', () => {
+    const photo = new Photo([
+      { file_id: 'a', file_unique_id: 'a', width: 90, height: 90, file_size: 99999 },
+      { file_id: 'b', file_unique_id: 'b', width: 800, height: 800 },
+      { file_id: 'c', file_unique_id: 'c', width: 320, height: 320, file_size: 5 }
+    ])
+
+    expect(photo.biggest.fileId).toBe('b')
+    expect(photo.smallest.fileId).toBe('a')
+  })
+
+  it('breaks area ties by file_size', () => {
+    const photo = new Photo([
+      { file_id: 'a', file_unique_id: 'a', width: 100, height: 100, file_size: 10 },
+      { file_id: 'b', file_unique_id: 'b', width: 100, height: 100, file_size: 20 }
+    ])
+
+    expect(photo.biggest.fileId).toBe('b')
+    expect(photo.smallest.fileId).toBe('a')
+  })
+
   it('smallest picks the smallest by file_size', () => {
     const photo = new Photo(PHOTO_SIZES)
 
