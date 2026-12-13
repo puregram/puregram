@@ -33,8 +33,8 @@ const logLines = (range) => {
 
   try {
     out = git('log', '--no-merges', '--format=%h%x09%H%x09%s', range)
-  } catch {
-    return []
+  } catch (error) {
+    throw new Error(`git log failed for range ${range}: ${error.stderr?.toString().trim() || error.message}`, { cause: error })
   }
 
   if (!out) {
