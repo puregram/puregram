@@ -44,25 +44,34 @@ function scrub (error: Error, key: string, tokens: string[]) {
 }
 
 /** replace the bot token with `<token>` in an error's message, stack, causes and aggregate members */
-export function redactToken (error: unknown, token: string, depth = 0) {
-  if (!token || !(error instanceof Error) || depth > 5) {
+export function redactToken (error: unknown, token: string) {
+  if (!token) {
     return
   }
 
   const tokens = variants(token)
+  const seen = new Set<Error>()
+  const pending: unknown[] = [error]
 
-  scrub(error, 'message', tokens)
-  scrub(error, 'stack', tokens)
+  while (pending.length > 0) {
+    const current = pending.pop()
 
-  for (const key of Object.keys(error)) {
-    scrub(error, key, tokens)
-  }
+    if (!(current instanceof Error) || seen.has(current)) {
+      continue
+    }
 
-  redactToken(error.cause, token, depth + 1)
+    seen.add(current)
+    scrub(current, 'message', tokens)
+    scrub(current, 'stack', tokens)
 
-  if (error instanceof AggregateError && Array.isArray(error.errors)) {
-    for (const inner of error.errors as unknown[]) {
-      redactToken(inner, token, depth + 1)
+    for (const key of Object.keys(current)) {
+      scrub(current, key, tokens)
+    }
+
+    pending.push(current.cause)
+
+    if (current instanceof AggregateError && Array.isArray(current.errors)) {
+      pending.push(...(current.errors as unknown[]))
     }
   }
 }

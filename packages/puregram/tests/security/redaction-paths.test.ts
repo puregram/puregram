@@ -74,6 +74,38 @@ describe('token redaction on less common error paths', () => {
   })
 })
 
+describe('deep error chains', () => {
+  it('redacts every cause in a long chain and survives a cycle', async () => {
+    let inner: Error = new Error(`root cause ${TOKEN}`)
+
+    for (let i = 0; i < 8; i++) {
+      inner = new Error(`wrapper ${i}`, { cause: inner })
+    }
+
+    const looped = new Error(`loop ${TOKEN}`)
+
+    looped.cause = looped
+
+    const outer = new AggregateError([inner, looped], 'both')
+    const tg = new Telegram({
+      token: TOKEN,
+      bot: STUB_BOT,
+      httpClient: { request: () => Promise.reject(outer) }
+    })
+
+    await tg.api.getMe().catch(() => undefined)
+
+    let cursor: unknown = inner
+
+    while (cursor instanceof Error) {
+      expect(cursor.message).not.toContain(TOKEN)
+      cursor = cursor.cause
+    }
+
+    expect(looped.message).not.toContain(TOKEN)
+  })
+})
+
 describe('raw debug output', () => {
   const previous = process.env.PUREGRAM_DEBUG
 
