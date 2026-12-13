@@ -49,6 +49,13 @@ jobs:
       - name: verify generated code
         run: yarn workspace @puregram/api verify
 
+      - name: verify plugin augmentations
+        run: |
+          yarn workspace @puregram/flow generate:augmentations
+          yarn workspace @puregram/session generate:augmentations
+          yarn workspace @puregram/scenes generate:augmentations
+          git diff --exit-code -- 'packages/*/src/generated'
+
       - name: lint
         run: yarn lint
 

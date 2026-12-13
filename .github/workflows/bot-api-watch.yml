@@ -122,7 +122,7 @@ jobs:
         uses: peter-evans/create-pull-request@v8
         with:
           branch: bot-api/${{ steps.detect.outputs.version }}
-          base: ${{ github.ref_name }}
+          base: v3
           commit-message: '${{ steps.bump.outputs.title }}'
           title: '${{ steps.bump.outputs.title }}'
           body: |
