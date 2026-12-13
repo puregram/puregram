@@ -19,6 +19,7 @@ async function main () {
   const generatedDir = resolve(here, '..', 'src', 'generated')
 
   let drifted = 0
+  let stale = 0
 
   for (const [name, content] of expected) {
     const path = resolve(generatedDir, name)
@@ -42,13 +43,16 @@ async function main () {
 
   for (const name of await readdir(generatedDir)) {
     if (name.endsWith('.ts') && !known.has(name)) {
-      console.error(`[verify] stale file not in manifest: ${name}`)
-      drifted++
+      console.error(`[verify] stale file not in manifest: ${name} (yarn emit never deletes files, remove it by hand)`)
+      stale++
     }
   }
 
   if (drifted > 0) {
     console.error(`[verify] ${drifted} file(s) drifted. run "yarn emit" to regenerate, then commit.`)
+  }
+
+  if (drifted > 0 || stale > 0) {
     process.exit(1)
   }
 
