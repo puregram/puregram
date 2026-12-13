@@ -67,7 +67,15 @@ export interface WaitForCommandOptions
 export interface FlowExtension {
   waitFor: <K extends keyof UpdateKindMap, T = UpdateKindMap[K]> (
     kind: K,
-    options?: WaitForOptions<K, T> & { id?: string, payload?: unknown, ttl?: number, chatId?: number, fromId?: number }
+    options?: WaitForOptions<K, T> & {
+      id?: string
+      payload?: unknown
+      ttl?: number
+      chatId?: number
+      fromId?: number
+      threadId?: number
+      businessConnectionId?: string
+    }
   ) => Promise<T | null>
   /**
    * sugar over `waitFor('callback_query', { filter })`. `predicate` is matched
@@ -143,6 +151,8 @@ export function flow (options: FlowOptions = {}) {
             ttl?: number
             chatId?: number
             fromId?: number
+            threadId?: number
+            businessConnectionId?: string
           } = {}
         ) => {
           if (opts.id !== undefined) {
@@ -166,6 +176,14 @@ export function flow (options: FlowOptions = {}) {
 
             if (opts.fromId !== undefined) {
               waitForOpts.fromId = opts.fromId
+            }
+
+            if (opts.threadId !== undefined) {
+              waitForOpts.threadId = opts.threadId
+            }
+
+            if (opts.businessConnectionId !== undefined) {
+              waitForOpts.businessConnectionId = opts.businessConnectionId
             }
 
             await persistentWaitFor(
@@ -232,6 +250,14 @@ export function flow (options: FlowOptions = {}) {
 
             if (opts.from !== undefined) {
               promptOpts.from = opts.from
+            }
+
+            if (opts.threadId !== undefined) {
+              promptOpts.threadId = opts.threadId
+            }
+
+            if (opts.businessConnectionId !== undefined) {
+              promptOpts.businessConnectionId = opts.businessConnectionId
             }
 
             if (opts.reply_markup !== undefined) {

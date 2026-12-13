@@ -3,14 +3,14 @@ import { isTtlStorage, type KVStorage } from '@puregram/storage'
 import type { Telegram } from 'puregram'
 import type { Middleware } from 'puregram/runtime'
 
-import { scopeOf } from '../augment/extractors'
+import { scopeOf, type ExtractedScope } from '../augment/extractors'
 import { FlowHandlerMissing } from '../errors'
 
 import { persistentPrompt, persistentWaitFor } from './dispatch'
 import type { HandlerRegistry } from './handlers'
 import { KeyLock } from './key-lock'
 import { bumpAttempts, deleteRecord, isExpired, readRecord } from './persist'
-import { buildKey } from './storage-keys'
+import { buildKey, routingParams, type RoutingScope } from './storage-keys'
 import type { FlowHandleConfig, FlowHandleContext, PersistedFlow } from './types'
 
 interface KindLike {
@@ -66,24 +66,17 @@ export function createPersistentMiddleware (deps: MiddlewareDeps): Middleware<un
 
     // eslint-disable-next-line local-rules/no-redundant-return-type -- Claim union documents the contract
     const claim = await lock.run(`${chatRaw}:${kind}`, async (): Promise<Claim> => {
-      const fromIdNum = scope.from
+      const found = await findRecord(deps.storage, chatRaw, kind, scope)
 
-      let record = await readRecord(deps.storage, chatRaw, fromIdNum, kind)
-      let recordFromId: number | undefined = fromIdNum
-
-      if (record === undefined && fromIdNum !== undefined) {
-        record = await readRecord(deps.storage, chatRaw, undefined, kind)
-        recordFromId = undefined
-      }
-
-      if (record === undefined) {
+      if (found === undefined) {
         return { action: 'pass' }
       }
 
+      const { record, recordFromId, recordRouting } = found
       const cfg = deps.handlers.get(record.id)
 
       if (isExpired(record, now())) {
-        await deleteRecord(deps.storage, chatRaw, recordFromId, kind)
+        await deleteRecord(deps.storage, chatRaw, recordFromId, kind, recordRouting)
 
         return { action: 'timeout', record, recordFromId, cfg }
       }
@@ -112,7 +105,7 @@ export function createPersistentMiddleware (deps: MiddlewareDeps): Middleware<un
             await bumpAttempts(deps.storage, record)
 
             if (isTtlStorage(deps.storage)) {
-              await deps.storage.touch(buildKey(chatRaw, recordFromId, kind))
+              await deps.storage.touch(buildKey(chatRaw, recordFromId, kind, recordRouting))
             }
 
             return typeof result === 'string' ? { action: 'feedback', text: result } : { action: 'consumed' }
@@ -121,12 +114,12 @@ export function createPersistentMiddleware (deps: MiddlewareDeps): Middleware<un
 
         value = cfg.transform !== undefined ? cfg.transform(typedUpdate) : typedUpdate
       } catch (error) {
-        await deleteRecord(deps.storage, chatRaw, recordFromId, kind)
+        await deleteRecord(deps.storage, chatRaw, recordFromId, kind, recordRouting)
 
         throw error
       }
 
-      await deleteRecord(deps.storage, chatRaw, recordFromId, kind)
+      await deleteRecord(deps.storage, chatRaw, recordFromId, kind, recordRouting)
 
       return { action: 'answer', record, recordFromId, cfg, value }
     })
@@ -139,7 +132,7 @@ export function createPersistentMiddleware (deps: MiddlewareDeps): Middleware<un
       case 'consumed':
         return
       case 'feedback':
-        await deps.tg.send(chatRaw, claim.text)
+        await sendFeedback(deps.tg, chatRaw, claim.text, scope)
 
         return
       case 'timeout':
@@ -156,6 +149,55 @@ export function createPersistentMiddleware (deps: MiddlewareDeps): Middleware<un
   }
 }
 
+async function findRecord (
+  storage: KVStorage<PersistedFlow>,
+  chatId: number,
+  kind: keyof UpdateKindMap,
+  scope: ExtractedScope
+) {
+  for (const fromId of scope.from === undefined ? [undefined] : [scope.from, undefined]) {
+    for (const routing of routingCandidates(scope)) {
+      const record = await readRecord(storage, chatId, fromId, kind, routing)
+
+      if (record !== undefined) {
+        return { record, recordFromId: fromId, recordRouting: routing }
+      }
+    }
+  }
+
+  return undefined
+}
+
+function routingCandidates (scope: ExtractedScope) {
+  const candidates: RoutingScope[] = []
+
+  if (scope.thread !== undefined && scope.businessConnectionId !== undefined) {
+    candidates.push({ threadId: scope.thread, businessConnectionId: scope.businessConnectionId })
+  }
+
+  if (scope.thread !== undefined) {
+    candidates.push({ threadId: scope.thread })
+  }
+
+  if (scope.businessConnectionId !== undefined) {
+    candidates.push({ businessConnectionId: scope.businessConnectionId })
+  }
+
+  candidates.push({})
+
+  return candidates
+}
+
+async function sendFeedback (tg: Telegram, chatId: number, text: string, scope: ExtractedScope) {
+  const params = routingParams({ threadId: scope.thread, businessConnectionId: scope.businessConnectionId })
+
+  if (Object.keys(params).length > 0) {
+    await tg.send(chatId, text, params)
+  } else {
+    await tg.send(chatId, text)
+  }
+}
+
 function makeContext (
   deps: MiddlewareDeps,
   record: PersistedFlow,
@@ -166,6 +208,8 @@ function makeContext (
     id: record.id,
     chatId: record.chatId,
     fromId: recordFromId,
+    threadId: record.threadId,
+    businessConnectionId: record.businessConnectionId,
     payload: record.payload,
     update,
     open: async (id, openOptions = {}) => {
@@ -195,6 +239,14 @@ function makeContext (
           promptOpts.from = recordFromId
         }
 
+        if (record.threadId !== undefined) {
+          promptOpts.threadId = record.threadId
+        }
+
+        if (record.businessConnectionId !== undefined) {
+          promptOpts.businessConnectionId = record.businessConnectionId
+        }
+
         if (openOptions.reply_markup !== undefined) {
           // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
           promptOpts.reply_markup = openOptions.reply_markup
@@ -221,10 +273,18 @@ function makeContext (
         waitForOpts.fromId = recordFromId
       }
 
+      if (record.threadId !== undefined) {
+        waitForOpts.threadId = record.threadId
+      }
+
+      if (record.businessConnectionId !== undefined) {
+        waitForOpts.businessConnectionId = record.businessConnectionId
+      }
+
       await persistentWaitFor(persistDeps, openOptions.kind ?? 'message', waitForOpts)
     },
     close: async () => {
-      await deleteRecord(deps.storage, record.chatId, recordFromId, record.kind)
+      await deleteRecord(deps.storage, record.chatId, recordFromId, record.kind, record)
     },
     send: deps.tg.send.bind(deps.tg)
   }

@@ -3,6 +3,7 @@ import type { Telegram } from 'puregram'
 import type { Middleware } from 'puregram/runtime'
 
 import { scopeOf } from '../augment/extractors'
+import { routingParams } from '../persistent/storage-keys'
 
 import type { WaiterRegistry } from './registry'
 
@@ -37,11 +38,18 @@ export function createWaitForMiddleware (registry: WaiterRegistry, tg?: Telegram
       let sendError: unknown
 
       if (matched.feedback !== undefined && tg !== undefined) {
-        const chatId = scopeOf(update).chat
+        const scope = scopeOf(update)
+        const chatId = scope.chat
 
         if (chatId !== undefined) {
+          const params = routingParams({ threadId: scope.thread, businessConnectionId: scope.businessConnectionId })
+
           try {
-            await tg.send(chatId, matched.feedback)
+            if (Object.keys(params).length > 0) {
+              await tg.send(chatId, matched.feedback, params)
+            } else {
+              await tg.send(chatId, matched.feedback)
+            }
           } catch (error) {
             sendError = error
           }

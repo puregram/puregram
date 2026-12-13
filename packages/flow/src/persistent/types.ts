@@ -9,6 +9,10 @@ export interface PersistedFlow {
   kind: keyof UpdateKindMap
   chatId: number
   fromId: number | undefined
+  /** forum topic the record is pinned to; absent matches any topic */
+  threadId?: number | undefined
+  /** business connection the record is pinned to; absent matches any connection */
+  businessConnectionId?: string | undefined
   payload: unknown
   expiresAt?: number
   attempts?: number
@@ -61,6 +65,10 @@ export interface FlowHandleContext<K extends keyof UpdateKindMap = keyof UpdateK
   chatId: number
   /** scoped user id, undefined when the prompt accepted any user in chat */
   fromId: number | undefined
+  /** forum topic the prompt was pinned to */
+  threadId?: number | undefined
+  /** business connection the prompt was pinned to */
+  businessConnectionId?: string | undefined
   /** verbatim payload from the prompt call site */
   payload: unknown
   /** raw matched update — for onTimeout, the update whose lazy-eviction triggered the timeout */

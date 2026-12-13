@@ -7,6 +7,7 @@ import type { PromptOptions } from '../prompt'
 
 import type { HandlerRegistry } from './handlers'
 import { deleteRecord, writeRecord } from './persist'
+import { routingParams, type RoutingScope } from './storage-keys'
 import type { PersistedFlow } from './types'
 
 export interface PersistDeps {
@@ -22,6 +23,8 @@ export interface PersistentWaitForOptions {
   ttl?: number
   chatId?: number
   fromId?: number
+  threadId?: number
+  businessConnectionId?: string
 }
 
 export async function persistentWaitFor<K extends keyof UpdateKindMap> (
@@ -46,6 +49,7 @@ export async function persistentWaitFor<K extends keyof UpdateKindMap> (
     kind,
     chatId: options.chatId,
     fromId: options.fromId,
+    ...routingOf(options),
     payload: options.payload,
     createdAt: now
   }
@@ -59,7 +63,7 @@ export async function persistentWaitFor<K extends keyof UpdateKindMap> (
 
 /** subset of PromptOptions accepted on the persistent path — validate/transform live on the handle */
 export interface PersistentPromptOptions<K extends keyof UpdateKindMap = 'message'>
-  extends Pick<PromptOptions<K>, 'kind' | 'from' | 'reply_markup'> {
+  extends Pick<PromptOptions<K>, 'kind' | 'from' | 'reply_markup' | 'threadId' | 'businessConnectionId'> {
   id: string
   payload?: unknown
   ttl?: number
@@ -90,6 +94,7 @@ export async function persistentPrompt<K extends keyof UpdateKindMap = 'message'
     kind,
     chatId: chat,
     fromId: options.from,
+    ...routingOf(options),
     payload: options.payload,
     createdAt: now
   }
@@ -102,18 +107,35 @@ export async function persistentPrompt<K extends keyof UpdateKindMap = 'message'
   await writeRecord(deps.storage, record)
 
   try {
-    if (options.reply_markup !== undefined) {
-      // bot api markup shape uses snake_case keys
-      // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment, @typescript-eslint/naming-convention
-      const sendParams: Record<string, unknown> = { reply_markup: options.reply_markup }
+    const sendParams = routingParams(options)
 
+    if (options.reply_markup !== undefined) {
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
+      sendParams.reply_markup = options.reply_markup
+    }
+
+    if (Object.keys(sendParams).length > 0) {
       await tg.send(chat, text, sendParams)
     } else {
       await tg.send(chat, text)
     }
   } catch (error) {
-    await deleteRecord(deps.storage, chat, options.from, kind)
+    await deleteRecord(deps.storage, chat, options.from, kind, routingOf(options))
 
     throw error
   }
+}
+
+function routingOf (options: RoutingScope) {
+  const routing: RoutingScope = {}
+
+  if (options.threadId !== undefined) {
+    routing.threadId = options.threadId
+  }
+
+  if (options.businessConnectionId !== undefined) {
+    routing.businessConnectionId = options.businessConnectionId
+  }
+
+  return routing
 }

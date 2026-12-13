@@ -73,6 +73,16 @@ function createUpdateFlowExtension (flow: FlowApi, scope: ExtractedScope) {
     prompt: (text, options = {}) => {
       const { chat, from, ...rest } = options
       const chatId = chat ?? scope.chat
+      const sameChat = chatId === scope.chat
+      const routed: { threadId?: number, businessConnectionId?: string } = {}
+
+      if (sameChat && scope.thread !== undefined && !('threadId' in rest)) {
+        routed.threadId = scope.thread
+      }
+
+      if (sameChat && scope.businessConnectionId !== undefined && !('businessConnectionId' in rest)) {
+        routed.businessConnectionId = scope.businessConnectionId
+      }
 
       if (chatId === undefined) {
         throw new Error('update.flow.prompt: no chat available on this update')
@@ -83,8 +93,8 @@ function createUpdateFlowExtension (flow: FlowApi, scope: ExtractedScope) {
       const resolvedFrom = 'from' in options ? from : scope.from
 
       return resolvedFrom === undefined
-        ? flow.prompt(chatId, text, rest)
-        : flow.prompt(chatId, text, { ...rest, from: resolvedFrom })
+        ? flow.prompt(chatId, text, { ...routed, ...rest })
+        : flow.prompt(chatId, text, { ...routed, ...rest, from: resolvedFrom })
     },
 
     waitFor: <K extends keyof UpdateKindMap> (kind: K, options: AugmentedWaitForOptions<K> = {}) => {
@@ -158,6 +168,10 @@ function wrapFilter<K extends keyof UpdateKindMap> (
     const candScope = ext(candKindRaw)
 
     if (match !== 'from' && candScope.chat !== scope.chat) {
+      return false
+    }
+
+    if (match !== 'from' && (candScope.thread !== scope.thread || candScope.businessConnectionId !== scope.businessConnectionId)) {
       return false
     }
 
