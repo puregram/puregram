@@ -92,7 +92,7 @@ the upload method is part of the cache key: a photo ID cannot be reused to send 
 
 `storageKey` is what `getStorageKey(ctx)` returned (default: `String(ctx.params.chat_id)`). `sourceValue` is the raw string the `MediaSource` carried — `'./cat.png'` for path, `'https://…'` for url
 
-the key also carries a bot scope: the bot id from the token, or a token hash when it has no numeric prefix, appended as a fourth element. bots sharing one storage never exchange `file_id`s, and `get` / `invalidate` address the scoped key automatically. entries written by earlier versions are ignored, so caches repopulate once after upgrading
+the key also carries a bot scope: the bot id from the token, or a token hash when it has no numeric prefix, appended as a fourth element. bots sharing one storage never exchange `file_id`s, and `get` / `invalidate` address the scoped key automatically. entries written by earlier versions are ignored, so caches repopulate once after upgrading; when no token is visible to the plugin (e.g. a serverless bot or a mock), the key has no bot scope, so set `namespace` when several token-less bots share a storage
 
 ### custom storage
 

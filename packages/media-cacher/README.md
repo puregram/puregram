@@ -138,7 +138,7 @@ await telegram.mediaCacher.storage.set(JSON.stringify(['sendPhoto', '100', './ca
 
 the key also carries a bot scope: the bot id from the token, or a token hash when it has no numeric prefix, appended as a fourth element. bots sharing one storage never exchange `file_id`s, and `get` / `invalidate` address the scoped key automatically. entries written by earlier versions are ignored, so caches repopulate once after upgrading
 
-storage keys are JSON arrays `[method, storageKey, sourceValue, botScope]` serialized as strings. older keys are ignored, so existing caches repopulate once after upgrading.
+storage keys are JSON arrays `[method, storageKey, sourceValue, botScope]` serialized as strings. older keys are ignored, so existing caches repopulate once after upgrading. when no token is visible to the plugin (e.g. a serverless bot or a mock), the key has no bot scope: set `namespace` when several token-less bots share a storage.
 
 ---
 
