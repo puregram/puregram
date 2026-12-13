@@ -159,7 +159,7 @@ async function runOnce (
     if (slot !== undefined && !slot.consumed && !suppress &&
         WEBHOOK_REPLY_SAFE_METHODS.has(method) &&
         richFiles === undefined && !('media' in params) && !needsMultipart(params)) {
-      if (slot.tryClaim(method, params)) {
+      if (slot.tryClaim(method, params, deps.hooks)) {
         return true
       }
     }

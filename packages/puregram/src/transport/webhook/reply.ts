@@ -17,14 +17,14 @@ export class ReplySlot {
 
   private resolveClaimed: (() => void) | undefined
 
-  constructor () {
+  constructor (readonly owner?: object) {
     this.claimed = new Promise<void>((resolve) => {
       this.resolveClaimed = resolve
     })
   }
 
-  tryClaim (method: string, params: Record<string, unknown>) {
-    if (this.consumed) {
+  tryClaim (method: string, params: Record<string, unknown>, owner?: object) {
+    if (this.consumed || (this.owner !== undefined && this.owner !== owner)) {
       return false
     }
 

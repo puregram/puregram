@@ -22,6 +22,8 @@ export interface WebhookHandlerDeps {
   ensureStarted: () => Promise<void>
   /** routes uncaught dispatch errors through the configured funnel */
   reportError: (err: Error, raw: Record<string, unknown>) => void
+  /** identity of the owning client — only its own api calls may claim the reply slot */
+  owner?: object
 }
 
 export type WebhookHandler = (req: ParsedRequest) => Promise<WebhookResponse>
@@ -74,7 +76,7 @@ async function runWithReplySlot (
   options: ResolvedWebhookOptions,
   deps: WebhookHandlerDeps
 ) {
-  const slot = new ReplySlot()
+  const slot = new ReplySlot(deps.owner)
   // ALS propagation lets `runRequest` claim `slot` from inside any handler-driven api call
   const dispatchPromise = replyAls.run(slot, () => deps.dispatch(raw))
     .catch((error: unknown) => {

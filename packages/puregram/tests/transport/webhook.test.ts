@@ -429,3 +429,36 @@ describe('webhook reply (transparent)', () => {
     await tg.shutdown()
   })
 })
+
+describe('webhook reply across clients', () => {
+  it('another client in the same process cannot claim the reply slot', async () => {
+    const callsB: string[] = []
+    const ok = { status: 200, json: () => Promise.resolve({ ok: true, result: true }) }
+    const tgA = new Telegram({ token: 'A', bot: STUB_BOT, httpClient: { request: () => Promise.resolve(ok) } })
+    const tgB = new Telegram({
+      token: 'B',
+      bot: STUB_BOT,
+      httpClient: {
+        request (input: { url: string }) {
+          callsB.push(input.url.split('?')[0]?.split('/').pop() ?? '')
+
+          return Promise.resolve(ok)
+        }
+      }
+    })
+    const cb = tgA.getWebhookCallback()
+
+    tgA.onMessage(async (update) => {
+      await tgB.api.sendChatAction({ chat_id: update.raw.chat.id, action: 'typing' })
+    })
+
+    const body = JSON.stringify({ update_id: 1, message: { message_id: 1, date: 0, chat: { id: 99, type: 'private' }, text: 'x' } })
+    const res = fakeRes()
+
+    await cb(fakeReq(body), res)
+    await new Promise(resolve => setImmediate(resolve))
+
+    expect(callsB).toEqual(['sendChatAction'])
+    expect(res.body).toBe('')
+  })
+})

@@ -99,6 +99,7 @@ export class Telegram<Ext = unknown> extends TelegramCore<Ext> {
         this.trackInFlight(p)
       },
       ensureStarted: () => this.start(),
+      owner: this.hooks,
       reportError: (error, raw) => {
         this.reportDispatchError(error, raw)
       }
