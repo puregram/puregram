@@ -32,6 +32,7 @@
     "build": "yarn workspaces foreach -Ap --topological-dev run build",
     "lint": "eslint packages/*/src packages/storage/storages/*/src packages/*/scripts",
     "typecheck": "tsc -p tsconfig.typecheck.json",
+    "typecheck:tests": "for p in session scenes puregram callback-data; do tsc -p packages/$p/tsconfig.test.json || exit 1; done",
     "test": "yarn workspaces foreach -A run test",
     "clean": "yarn workspaces foreach -A run clean",
     "regenerate-all": "tsx scripts/regenerate-all.ts",

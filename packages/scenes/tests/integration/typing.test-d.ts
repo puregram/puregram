@@ -2,10 +2,10 @@ import type { CallbackQueryUpdate, MessageUpdate } from '@puregram/api'
 import { session } from '@puregram/session'
 import type { Telegram } from 'puregram'
 
-import { scenes, StepScene } from '../../src'
+import { scenes, StepScene } from '@puregram/scenes'
 
 // inside the package; declaration-merge against the local source
-declare module '../../src/types' {
+declare module '@puregram/scenes' {
   interface SceneState {
     answers: string[]
     name: string
@@ -26,7 +26,7 @@ const wizard = new StepScene('wizard', {
 
 tg.extend(session()).extend(scenes({ scenes: [wizard] }))
 
-tg.on('message', async (u: MessageUpdate) => {
+tg.onMessage(async (u: MessageUpdate) => {
   await u.scene.enter('wizard')
   await u.scene.leave()
   const _answers: string[] = u.scene.state.answers
@@ -34,7 +34,7 @@ tg.on('message', async (u: MessageUpdate) => {
   return _answers
 })
 
-tg.on('callback_query', (u: CallbackQueryUpdate) => {
+tg.onCallbackQuery((u: CallbackQueryUpdate) => {
   const _current = u.scene.current
   const _name = u.scene.state.name
 

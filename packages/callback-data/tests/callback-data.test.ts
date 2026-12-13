@@ -47,9 +47,9 @@ describe('defineCallbackData', () => {
     const cd = defineCallbackData('x').number('a').string('b', { optional: true })
 
     expect(cd.fields.length).toBe(2)
-    expect(cd.fields[0].key).toBe('a')
-    expect(cd.fields[1].key).toBe('b')
-    expect(cd.fields[1].optional).toBe(true)
+    expect(cd.fields[0]!.key).toBe('a')
+    expect(cd.fields[1]!.key).toBe('b')
+    expect(cd.fields[1]!.optional).toBe(true)
     expect(() => {
       (cd.fields[0] as { key: string }).key = 'changed'
     }).toThrow()
