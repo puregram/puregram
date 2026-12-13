@@ -1,5 +1,6 @@
 import type { TelegramUpdate } from '@puregram/api'
 
+import { abortSignalKey } from '../api/lifecycle'
 import type { IncomingDispatch } from '../core'
 import { createDebug } from '../debug'
 import { ApiError } from '../errors'
@@ -56,11 +57,27 @@ interface KeyQueue {
   pending: number
 }
 
+function sleep (ms: number, signal: AbortSignal) {
+  return new Promise<void>((resolve) => {
+    const timer = setTimeout(() => {
+      signal.removeEventListener('abort', onAbort)
+      resolve()
+    }, ms)
+    const onAbort = () => {
+      clearTimeout(timer)
+      resolve()
+    }
+
+    signal.addEventListener('abort', onAbort, { once: true })
+  })
+}
+
 export class PollingTransport {
   private offset = 0
   private retries = 0
   private isStarted = false
   private generation = 0
+  private controller = new AbortController()
   private fetchChain: Promise<unknown> = Promise.resolve()
 
   private cap = Infinity
@@ -108,7 +125,7 @@ export class PollingTransport {
 
     // run the loop in the background — startPolling resolves once polling has started so
     // callers can keep going (the loop's own try/catch handles retries + fatal stops)
-    this.loop(options, generation).catch((error) => {
+    this.loop(options, generation, this.controller.signal).catch((error) => {
       debug('loop crashed: %O', error)
     })
   }
@@ -117,6 +134,8 @@ export class PollingTransport {
     this.isStarted = false
     this.generation += 1
     this.retries = 0
+    this.controller.abort()
+    this.controller = new AbortController()
 
     // release any tick parked on backpressure so the loop can observe the stop
     while (this.capacityWaiters.length > 0) {
@@ -165,10 +184,10 @@ export class PollingTransport {
     return run
   }
 
-  private async loop (options: StartPollingOptions, generation: number) {
+  private async loop (options: StartPollingOptions, generation: number, signal: AbortSignal) {
     while (generation === this.generation) {
       try {
-        await this.tick(options, generation)
+        await this.tick(options, generation, signal)
       } catch (error) {
         if (generation !== this.generation) {
           return
@@ -192,12 +211,12 @@ export class PollingTransport {
 
         this.retries += 1
         debug('retry %d: %s', this.retries, error instanceof Error ? error.message : error)
-        await new Promise(resolve => setTimeout(resolve, this.deps.tg.options.apiWait))
+        await sleep(this.deps.tg.options.apiWait, signal)
       }
     }
   }
 
-  private async tick (options: StartPollingOptions, generation: number) {
+  private async tick (options: StartPollingOptions, generation: number, signal: AbortSignal) {
     const maxInFlight = options.maxInFlight ?? Infinity
 
     // backpressure — park while saturated; telegram holds the rest until the offset advances
@@ -208,7 +227,8 @@ export class PollingTransport {
         return undefined
       }
 
-      const params: Record<string, unknown> = {
+      const params: Record<string, unknown> & { [abortSignalKey]?: AbortSignal } = {
+        [abortSignalKey]: signal,
         timeout: options.timeout ?? 15,
         allowed_updates: this.deps.tg.resolveAllowedUpdates(
           options.allowedUpdates ?? this.deps.tg.options.allowedUpdates

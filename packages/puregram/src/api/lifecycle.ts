@@ -37,21 +37,31 @@ interface ApiResponseErr {
 }
 type ApiResponseUnion = ApiResponseOk | ApiResponseErr
 
+export const abortSignalKey = Symbol('puregram.abortSignal')
+
 export async function runRequest (
   deps: RunRequestDeps,
   method: string,
-  rawParams: Record<string, unknown> | undefined
+  rawParams: (Record<string, unknown> & { [abortSignalKey]?: AbortSignal }) | undefined
 ) {
-  const params = mergeDefaultParams(deps.options.defaultParams, method, rawParams, METHOD_PARAMS[method])
+  const signal = rawParams?.[abortSignalKey]
+  let callParams: Record<string, unknown> | undefined = rawParams
+
+  if (signal !== undefined && rawParams !== undefined) {
+    callParams = { ...rawParams }
+    delete (callParams as { [abortSignalKey]?: AbortSignal })[abortSignalKey]
+  }
+
+  const params = mergeDefaultParams(deps.options.defaultParams, method, callParams, METHOD_PARAMS[method])
   const retry = hasStreamSource(params) ? undefined : resolveRetry(deps.options.retryOnFloodWait)
   let attempt = 0
 
   // eslint-disable-next-line no-constant-condition
   while (true) {
     try {
-      return await runOnce(deps, method, params)
+      return await runOnce(deps, method, params, signal)
     } catch (error) {
-      if (retry === undefined || attempt >= retry.max) {
+      if (signal?.aborted === true || retry === undefined || attempt >= retry.max) {
         throw error
       }
 
@@ -64,7 +74,7 @@ export async function runRequest (
       attempt += 1
 
       debug('retry %d for %s in %dms', attempt, method, waitMs)
-      await sleep(waitMs)
+      await sleep(waitMs, signal)
     }
   }
 }
@@ -119,14 +129,26 @@ function retryWaitMs (error: unknown, retry: ResolvedRetry, attempt: number) {
   return retry.network ? backoffMs(retry, attempt) : undefined
 }
 
-function sleep (ms: number) {
-  return new Promise<void>(resolve => setTimeout(resolve, ms))
+function sleep (ms: number, signal: AbortSignal | undefined) {
+  return new Promise<void>((resolve, reject) => {
+    const onAbort = () => {
+      clearTimeout(timer)
+      reject(signal?.reason)
+    }
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort)
+      resolve()
+    }, ms)
+
+    signal?.addEventListener('abort', onAbort, { once: true })
+  })
 }
 
 async function runOnce (
   deps: RunRequestDeps,
   method: string,
-  rawParams: Record<string, unknown> | undefined
+  rawParams: Record<string, unknown> | undefined,
+  external: AbortSignal | undefined
 ) {
   let params = { ...(rawParams ?? {}) }
   const suppress = params.suppress === true
@@ -134,6 +156,14 @@ async function runOnce (
   delete params.suppress
 
   const controller = new AbortController()
+  const forward = () => controller.abort(external?.reason)
+
+  if (external?.aborted === true) {
+    forward()
+  } else {
+    external?.addEventListener('abort', forward, { once: true })
+  }
+
   const longPollMs = method === 'getUpdates' && typeof params.timeout === 'number' ? params.timeout * 1000 : 0
   const timeout = setTimeout(() => controller.abort(), deps.options.apiTimeout + longPollMs)
 
@@ -228,6 +258,7 @@ async function runOnce (
     throw wrapped
   } finally {
     clearTimeout(timeout)
+    external?.removeEventListener('abort', forward)
   }
 }
 
