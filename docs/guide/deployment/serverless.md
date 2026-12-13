@@ -174,7 +174,7 @@ const tg = createBot().extend(session({
 }))
 ```
 
-`TelegramKvStorage` keeps each value under `<prefix>:<key>`, so stores with different prefixes never collide. `ttlMs` becomes the store's `ttl`, rounded up to whole seconds and capped at 30 days. omit it or use `0` to keep values until they are deleted. `touch` renews a live entry with an atomic `compareAndSwap`. pass `store: cache` from `@puregram/serverless` for data that can be fetched again, such as `@puregram/media-cacher` entries: `cache` is faster but may drop a value at any moment
+`TelegramKvStorage` keeps each value under `<prefix>:<key>`, so stores with different prefixes never collide. `ttlMs` becomes the store's `ttl`, rounded up to whole seconds and capped at 30 days. omit it or use `0` to keep values until they are deleted. reads from `kv` are consistent (`{ consistent: true }`), so a session sees its own writes; a custom `store` reads normally unless you pass `consistent: true`. `touch` renews a live entry with an atomic `compareAndSwap`, re-reading and retrying up to 3 times on a conflict. pass `store: cache` from `@puregram/serverless` for data that can be fetched again, such as `@puregram/media-cacher` entries: `cache` is faster but may drop a value at any moment
 
 the platform caps keys at 128 characters from `A–Z a–z 0–9 _ - . : /` and values at 64 KB of JSON. a refused write throws the platform's `KvError` (`LIMIT_EXCEEDED`, `INVALID_REQUEST`, …). default session keys such as `user:1:chat:-100` fit that alphabet. a custom `getStorageKey` must as well
 
