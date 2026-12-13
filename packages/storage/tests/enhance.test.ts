@@ -136,6 +136,101 @@ describe('enhanceStorage()', () => {
     expect(raw.data).toEqual({ name: 'legacy', upgraded: true })
   })
 
+  it('a set during a paused migration survives the write-back', async () => {
+    const base = new MemoryStorage()
+
+    await base.set('k', { name: 'legacy' })
+
+    let release!: () => void
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const entered = vi.fn()
+
+    const s = enhanceStorage<any>(base, {
+      migrations: {
+        1: async (d: any) => {
+          entered()
+          await gate
+
+          return { ...d, upgraded: true }
+        }
+      }
+    })
+
+    const read = s.get('k')
+
+    await vi.waitFor(() => expect(entered).toHaveBeenCalled())
+
+    const write = s.set('k', { name: 'fresh' })
+
+    release()
+    await Promise.all([read, write])
+
+    expect(await s.get('k')).toEqual({ name: 'fresh' })
+  })
+
+  it('a delete during a paused migration keeps the key absent', async () => {
+    const base = new MemoryStorage()
+
+    await base.set('k', { name: 'legacy' })
+
+    let release!: () => void
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const entered = vi.fn()
+
+    const s = enhanceStorage<any>(base, {
+      migrations: {
+        1: async (d: any) => {
+          entered()
+          await gate
+
+          return { ...d, upgraded: true }
+        }
+      }
+    })
+
+    const read = s.get('k')
+
+    await vi.waitFor(() => expect(entered).toHaveBeenCalled())
+
+    const removal = s.delete('k')
+
+    release()
+    await Promise.all([read, removal])
+
+    expect(await s.get('k')).toBeUndefined()
+    expect(await base.has('k')).toBe(false)
+  })
+
+  it('a failed operation does not block later ones on the same key', async () => {
+    const base = new MemoryStorage()
+
+    await base.set('k', { name: 'legacy' })
+
+    let fail = true
+
+    const s = enhanceStorage<any>(base, {
+      migrations: {
+        1: (d: any) => {
+          if (fail) {
+            throw new Error('boom')
+          }
+
+          return d
+        }
+      }
+    })
+
+    await expect(s.get('k')).rejects.toThrow('boom')
+
+    fail = false
+
+    expect(await s.get('k')).toEqual({ name: 'legacy' })
+  })
+
   it('forwards delete and has to the base storage', async () => {
     const base = new MemoryStorage()
     const s = enhanceStorage<number>(base)

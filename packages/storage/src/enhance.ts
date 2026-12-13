@@ -66,8 +66,25 @@ export function enhanceStorage<V> (base: KVStorage<unknown>, opts: EnhanceStorag
     return current as V
   }
 
+  const tails = new Map<string, Promise<void>>()
+
+  const exclusive = <T>(key: string, task: () => Promise<T>) => {
+    const run = (tails.get(key) ?? Promise.resolve()).then(task)
+    const tail = run.then(() => {}, () => {})
+
+    tails.set(key, tail)
+
+    tail.then(() => {
+      if (tails.get(key) === tail) {
+        tails.delete(key)
+      }
+    }).catch(() => {})
+
+    return run
+  }
+
   const enhanced: KVStorage<V> = {
-    get: async (key: string) => {
+    get: (key: string) => exclusive(key, async () => {
       const raw = await base.get(key)
 
       if (raw === undefined) {
@@ -104,9 +121,9 @@ export function enhanceStorage<V> (base: KVStorage<unknown>, opts: EnhanceStorag
       await base.set(key, envelope)
 
       return migrated
-    },
+    }),
 
-    set: async (key: string, value: V) => {
+    set: (key: string, value: V) => exclusive(key, async () => {
       const envelope: Envelope<V> = { __v: target, data: value }
 
       // preserve existing __exp via touch-style read-modify-write so callers can layer
@@ -120,9 +137,9 @@ export function enhanceStorage<V> (base: KVStorage<unknown>, opts: EnhanceStorag
       }
 
       await base.set(key, envelope)
-    },
+    }),
 
-    delete: (key: string) => base.delete(key),
+    delete: (key: string) => exclusive(key, () => Promise.resolve(base.delete(key))),
     has: (key: string) => base.has(key)
   }
 
