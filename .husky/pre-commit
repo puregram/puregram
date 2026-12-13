@@ -1,4 +1,8 @@
 #!/usr/bin/env sh
 . "$(dirname -- "$0")/_/husky.sh"
 
-npx --no -- lint-staged
+git diff --cached --name-only -z --diff-filter=ACMR -- \
+  ':(glob)packages/*/src/**/*.ts' \
+  ':(glob)packages/storage/storages/*/src/**/*.ts' \
+  ':(glob)packages/*/scripts/**/*.ts' |
+  xargs -0 -r npx --no -- eslint
