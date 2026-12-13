@@ -16,9 +16,15 @@ const app = Fastify()
 
 app.post('/webhook', handler)
 
-await telegram.api.setWebhook({
-  url: process.env.WEBHOOK_URL!,
-  ...(process.env.WEBHOOK_SECRET !== undefined && { secret_token: process.env.WEBHOOK_SECRET })
-})
-
 await app.listen({ port: Number(process.env.PORT ?? 3000), host: '0.0.0.0' })
+
+try {
+  await telegram.api.setWebhook({
+    url: process.env.WEBHOOK_URL!,
+    ...(process.env.WEBHOOK_SECRET !== undefined && { secret_token: process.env.WEBHOOK_SECRET })
+  })
+} catch (error) {
+  await app.close()
+
+  throw error
+}

@@ -16,7 +16,7 @@ yarn install
 yarn dev
 ```
 
-the bot calls `tg.api.setWebhook(...)` on boot, then fastify routes incoming `POST /webhook` requests through puregram's `fastifyAdapter`.
+fastify binds its port first, then the bot calls `telegram.api.setWebhook(...)`, so telegram never gets a webhook url that nothing is listening on. if registration fails, the listener is closed and the error is rethrown. incoming `POST /webhook` requests go through puregram's `fastifyAdapter`.
 
 ## how it works
 
