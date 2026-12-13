@@ -50,20 +50,26 @@ function resolveChat (world: World, chatId: unknown) {
   return byUsername ?? apiError(400, 'Bad Request: chat not found')
 }
 
-function checkText (text: unknown) {
+function coerceText (value: unknown) {
+  return typeof value === 'number' || typeof value === 'boolean' ? String(value) : value
+}
+
+function checkText (params: Record<string, unknown>) {
+  const text = coerceText(params.text)
+
   if (typeof text !== 'string' || text.length === 0) {
     return apiError(400, 'Bad Request: message text is empty')
   }
 
-  if (text.length > MAX_TEXT_LENGTH) {
+  if (text.length > MAX_TEXT_LENGTH && params.parse_mode === undefined) {
     return apiError(400, 'Bad Request: message is too long')
   }
 
   return undefined
 }
 
-function checkCaption (caption: unknown) {
-  if (typeof caption === 'string' && caption.length > MAX_CAPTION_LENGTH) {
+function checkCaption (caption: unknown, parseMode: unknown) {
+  if (typeof caption === 'string' && caption.length > MAX_CAPTION_LENGTH && parseMode === undefined) {
     return apiError(400, 'Bad Request: message caption is too long')
   }
 
@@ -171,7 +177,7 @@ function attachMedia (raw: Record<string, unknown>, field: string, handle: FileH
 
 function makeMediaVerb (field: string) {
   return (world: World, params: Record<string, unknown>) => {
-    const invalid = checkCaption(params.caption)
+    const invalid = checkCaption(params.caption, params.parse_mode)
 
     if (invalid !== undefined) {
       return invalid
@@ -197,14 +203,14 @@ function makeMediaVerb (field: string) {
 }
 
 export function sendMessage (world: World, params: Record<string, unknown>) {
-  const invalid = checkText(params.text)
+  const invalid = checkText(params)
 
   if (invalid !== undefined) {
     return invalid
   }
 
   const msg = buildAndAppend(world, params, (m) => {
-    m.text = params.text as string
+    m.text = coerceText(params.text) as string
   })
 
   return isApiErrorSentinel(msg) ? msg : msg.toRaw()
@@ -329,6 +335,12 @@ export function sendMediaGroup (world: World, params: Record<string, unknown>) {
   const out: Record<string, unknown>[] = []
 
   for (const item of media) {
+    const invalid = checkCaption(item.caption, (item as { parse_mode?: unknown }).parse_mode)
+
+    if (invalid !== undefined) {
+      return invalid
+    }
+
     const handle = resolveMediaParam(world, item.media)
     const msg = buildAndAppend(world, params, (m) => {
       if (item.caption !== undefined) {
@@ -350,7 +362,7 @@ export function sendMediaGroup (world: World, params: Record<string, unknown>) {
 }
 
 export function editMessageText (world: World, params: Record<string, unknown>) {
-  const invalid = checkText(params.text)
+  const invalid = checkText(params)
 
   if (invalid !== undefined) {
     return invalid
@@ -362,14 +374,14 @@ export function editMessageText (world: World, params: Record<string, unknown>) 
     return found
   }
 
-  found.msg.text = params.text as string
+  found.msg.text = coerceText(params.text) as string
   found.msg.replyMarkup = wireJson(params.reply_markup)
 
   return found.msg.toRaw()
 }
 
 export function editMessageCaption (world: World, params: Record<string, unknown>) {
-  const invalid = checkCaption(params.caption)
+  const invalid = checkCaption(params.caption, params.parse_mode)
 
   if (invalid !== undefined) {
     return invalid

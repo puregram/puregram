@@ -1,4 +1,4 @@
-import { ApiError, InlineKeyboard, Telegram } from 'puregram'
+import { ApiError, InlineKeyboard, MediaSource, Telegram } from 'puregram'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { createTestEnv } from '../src'
@@ -222,5 +222,66 @@ describe('mutateWorld overrides', () => {
       text: 'edited'
     })).resolves.toBeDefined()
     expect(user.pmChat.lastBotMessage!.text).toBe('edited')
+  })
+})
+
+describe('validation edge cases', () => {
+  it('skips the length limit when parse_mode is set', async () => {
+    const { tg, user } = setup()
+
+    await expect(tg.api.sendMessage({
+      chat_id: user.pmChat.id,
+      text: '<b>' + 'a'.repeat(4090) + '</b>',
+      parse_mode: 'HTML'
+    })).resolves.toBeDefined()
+    await expect(tg.api.sendPhoto({
+      chat_id: user.pmChat.id,
+      photo: 'AgACfile',
+      caption: '<b>' + 'a'.repeat(1020) + '</b>',
+      parse_mode: 'HTML'
+    })).resolves.toBeDefined()
+  })
+
+  it('stringifies non-string text', async () => {
+    const { tg, user } = setup()
+
+    await tg.api.sendMessage({ chat_id: user.pmChat.id, text: 42 as never })
+
+    expect(user.pmChat.lastBotMessage!.text).toBe('42')
+  })
+
+  it('checks every sendMediaGroup caption', async () => {
+    const { tg, user } = setup()
+    const error = await tg.api.sendMediaGroup({
+      chat_id: user.pmChat.id,
+      media: [
+        { type: 'photo', media: 'AgACa' },
+        { type: 'photo', media: 'AgACb', caption: 'x'.repeat(1025) }
+      ]
+    }).then(() => undefined, (e: unknown) => e)
+
+    expect(error).toBeInstanceOf(ApiError)
+    expect((error as ApiError).message).toContain('caption is too long')
+  })
+
+  it('records params for multipart uploads', async () => {
+    const { tg, env, user } = setup()
+
+    await tg.api.sendPhoto({
+      chat_id: user.pmChat.id,
+      photo: MediaSource.buffer(Buffer.from('png'), { filename: 'a.png' })
+    })
+
+    expect(env.lastApiCall('sendPhoto')!.params.chat_id).toBe(user.pmChat.id)
+    expect(user.pmChat.lastBotMessage).toBeDefined()
+  })
+
+  it('mutateWorld override for a message the stub did not create is ignored safely', async () => {
+    const { tg, env, user } = setup()
+
+    env.onApi('getMe', { id: 1, message_id: 5 }, { mutateWorld: true })
+
+    await expect(tg.api.getMe()).resolves.toBeDefined()
+    expect(user.pmChat.messages).toHaveLength(0)
   })
 })
