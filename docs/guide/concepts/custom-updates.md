@@ -9,43 +9,42 @@ puregram's dispatch pipeline isn't limited to updates that come from telegram. y
 
 ```ts
 import { Telegram } from 'puregram'
-
-type JobDone = { jobId: string, result: unknown }
+import { CustomUpdate } from '@puregram/api'
 
 const tg = Telegram.fromToken(process.env.TOKEN!)
 
-tg.defineUpdate<'job_done', JobDone>('job_done')
+tg.defineUpdate('job_done')
 
 setInterval(() => {
-  tg.emit('job_done', { jobId: 'abc', result: { ok: true } })
+  void tg.emit('job_done', { jobId: 'abc', result: { ok: true } })
 }, 5000)
 
 tg.onUpdate((update) => {
-  if (update.kind === 'job_done') {
-    console.log(update.jobId)   // string — typed
-    console.log(update.result)  // unknown
+  if (update instanceof CustomUpdate && update.kind === 'job_done') {
+    console.log(update.raw.jobId)
+    console.log(update.raw.result)
   }
 })
 ```
 
 ## the api
 
-### `tg.defineUpdate<Name, Payload>(name)`
+### `tg.defineUpdate(name)`
 
 registers a new update kind. must be called before the first `emit` with that name — emitting an undeclared kind throws at runtime
 
-the generic parameters set the kind's name and payload shape:
-
 ```ts
-tg.defineUpdate<'payment_received', { amount: number, currency: string }>('payment_received')
+tg.defineUpdate('payment_received')
 ```
+
+payloads are untyped (`Record<string, unknown>`) — read fields through `update.raw`
 
 ### `tg.emit(name, payload)`
 
-constructs a `CustomUpdate` from the registered kind and payload, then routes it through the dispatch pipeline. the payload fields are spread onto the update instance, so `update.amount` works directly — `update.raw.amount` also works if you prefer
+constructs a `CustomUpdate` from the registered kind and payload, then routes it through the dispatch pipeline. the payload is available as `update.raw`, and its fields are also copied onto the update instance at runtime (not reflected in the types, so prefer `update.raw.amount`)
 
 ::: tip emit is fire-and-forget
-`tg.emit(...)` is synchronous — it queues the dispatch and returns `void`. errors thrown inside handlers are reported via the same `tg.catch` / `swallowDispatchErrors` path as bot-api update errors
+`tg.emit(...)` returns a promise that resolves once dispatch finishes (it rejects only for a kind that wasn't defined). errors thrown inside handlers are reported via the same `tg.catch` / `swallowDispatchErrors` path as bot-api update errors
 :::
 
 ## the `CustomUpdate` class
@@ -55,8 +54,7 @@ a custom update carries:
 | field | type | description |
 | --- | --- | --- |
 | `kind` | `string` (your name) | the update kind discriminant |
-| `raw` | `Payload` | the original payload object |
-| `...payload` | spread fields | each payload field is also a direct property |
+| `raw` | `Record<string, unknown>` | the original payload object |
 
 `update.is(kind)` works the same as on bot-api updates — it's a type predicate. custom kinds don't match bot-api kind checks and vice versa
 
@@ -68,17 +66,19 @@ custom updates flow through the same `onUpdate` path:
 // cross-kind handler — sees everything
 tg.onUpdate((update) => {
   if (update.kind === 'job_done') {
-    // narrowed to CustomUpdate<'job_done', JobDone>
+    // a CustomUpdate — read the payload from update.raw
   }
 })
 
 // kind-specific handler
 tg.on('job_done', (update) => {
-  console.log(update.jobId)
+  if (update instanceof CustomUpdate) {
+    console.log(update.raw.jobId)
+  }
 })
 ```
 
-`tg.on('job_done', handler)` is fully typechecked — `tg.on('not_a_real_kind', ...)` is a compile error for bot-api kinds (and a runtime throw for custom kinds that haven't been defined)
+`tg.on(kind, handler)` accepts any string and hands you `AnyUpdate`, so narrow with `instanceof CustomUpdate` before reading `update.raw`
 
 ## when to use custom updates
 

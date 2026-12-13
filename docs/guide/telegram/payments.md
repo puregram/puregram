@@ -212,13 +212,13 @@ tg.on('successful_payment', (message) => {
 `shippingPayload`, `preCheckoutPayload`, and `successfulPaymentPayload` filters let you register handlers for a specific `invoice_payload` value without a manual equality check:
 
 ```ts
-import { shippingPayload, preCheckoutPayload } from 'puregram'
+import { filters } from 'puregram'
 
-tg.on(shippingPayload('sub_1m'), async (query) => { /* ... */ })
-tg.on(preCheckoutPayload('sub_1m'), async (query) => { /* ... */ })
+tg.on(filters.shippingPayload('sub_1m'), async (query) => { /* ... */ })
+tg.on(filters.preCheckoutPayload('sub_1m'), async (query) => { /* ... */ })
 ```
 
-import these from `'puregram'` — they live in `packages/puregram/src/filters/payments.ts`
+they are exported under the `filters` namespace
 :::
 
 ## paid media

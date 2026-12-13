@@ -46,7 +46,7 @@ the code does three things:
 
 **`tg.onMessage(message => message.send('hello!'))`** registers a handler for the `message` update kind. `message.send(...)` is a shortcut that fills in the `chat_id` from the incoming message automatically — you don't specify it
 
-**`await tg.startPolling()`** starts long-polling `getUpdates`, dispatches each update through your handlers, and loops forever. it resolves only when you call `tg.stopPolling()`
+**`await tg.startPolling()`** starts long-polling `getUpdates` and dispatches each update through your handlers. it resolves as soon as polling has started; the process stays alive because the poll loop keeps running until you call `tg.stopPolling()`
 
 ::: tip what to do next
 - swap `message.send('hello!')` for `message.send(message.text ?? '')` to build a real echo bot
