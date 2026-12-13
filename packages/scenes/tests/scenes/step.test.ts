@@ -90,15 +90,15 @@ describe('StepScene', () => {
   it('does not run the old afterStep after a step body enters another scene', async () => {
     const log: string[] = []
     const b = new StepScene('b', {
-      steps: [() => { log.push('b.step0') }],
-      afterStep: () => { log.push('b.after') }
+      steps: [() => log.push('b.step0')],
+      afterStep: () => log.push('b.after')
     })
     const a = new StepScene('a', {
       steps: [async (p) => {
         log.push('a.step0')
         await p.scene.enter('b')
       }],
-      afterStep: () => { log.push('a.afterStep') }
+      afterStep: () => log.push('a.afterStep')
     })
     const manager = new SceneManager({ scenes: [a, b] })
     const payload: { session: Record<string, unknown>, scene?: SceneContext } = { session: {} }
@@ -151,5 +151,58 @@ describe('StepScene', () => {
     await payload.scene.reenter()
 
     expect(enter).toHaveBeenCalledTimes(2)
+  })
+
+  it('a custom scene without dispatchHandler still gets enterHandler per update', async () => {
+    const enter = vi.fn()
+    const custom = { slug: 'custom', enterHandler: enter, leaveHandler: () => {} }
+    const manager = new SceneManager({ scenes: [custom] })
+    const payload: { session: Record<string, unknown>, scene?: SceneContext } = { session: {} }
+
+    payload.scene = new SceneContext({ payload: payload as never, manager })
+    await payload.scene.enter('custom')
+
+    for (let i = 0; i < 2; i++) {
+      payload.scene = new SceneContext({ payload: payload as never, manager })
+      await payload.scene.dispatch()
+    }
+
+    expect(enter).toHaveBeenCalledTimes(3)
+  })
+
+  it('leave() from afterStep ends the scene without clearing firstTime afterwards', async () => {
+    const leave = vi.fn()
+    const scene = new StepScene('wizard', {
+      steps: [() => {}],
+      leaveHandler: leave,
+      afterStep: p => p.scene.leave()
+    })
+    const manager = new SceneManager({ scenes: [scene] })
+    const payload: { session: Record<string, unknown>, scene?: SceneContext } = { session: {} }
+
+    payload.scene = new SceneContext({ payload: payload as never, manager })
+    await payload.scene.enter('wizard')
+
+    expect(leave).toHaveBeenCalledTimes(1)
+    expect(payload.session.__scene).toBeUndefined()
+  })
+
+  it('enter(other) from enterHandler skips the entering scene steps', async () => {
+    const aStep = vi.fn()
+    const bStep = vi.fn()
+    const b = new StepScene('b', [bStep])
+    const a = new StepScene('a', {
+      enterHandler: p => p.scene.enter('b'),
+      steps: [aStep]
+    })
+    const manager = new SceneManager({ scenes: [a, b] })
+    const payload: { session: Record<string, unknown>, scene?: SceneContext } = { session: {} }
+
+    payload.scene = new SceneContext({ payload: payload as never, manager })
+    await payload.scene.enter('a')
+
+    expect(aStep).not.toHaveBeenCalled()
+    expect(bStep).toHaveBeenCalledTimes(1)
+    expect((payload.session.__scene as { current?: string }).current).toBe('b')
   })
 })

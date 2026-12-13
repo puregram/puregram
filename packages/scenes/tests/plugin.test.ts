@@ -23,6 +23,12 @@ declare module '@puregram/api' {
   }
 }
 
+const until = async (condition: () => boolean) => {
+  for (let i = 0; i < 200 && !condition(); i++) {
+    await new Promise(resolve => setTimeout(resolve, 10))
+  }
+}
+
 const STUB_BOT = { id: 1, is_bot: true as const, first_name: 'bot', username: 'testbot' }
 
 const makeTg = () => new Telegram({ token: 'TEST', bot: STUB_BOT })
@@ -244,7 +250,7 @@ describe('scenes() — onUpdate middleware', () => {
     })
 
     t.emit('probe', { from: { id: 7 } })
-    await new Promise(resolve => setTimeout(resolve, 20))
+    await until(() => step.mock.calls.length >= 1)
 
     const stored = await t.session.get('user:7') as { __scene?: { current?: string } } | undefined
 
@@ -252,7 +258,7 @@ describe('scenes() — onUpdate middleware', () => {
     expect(stored?.__scene?.current).toBe('wizard')
 
     t.emit('probe', { from: { id: 7 } })
-    await new Promise(resolve => setTimeout(resolve, 20))
+    await until(() => step.mock.calls.length >= 2)
 
     expect(step).toHaveBeenCalledTimes(2)
     await t.shutdown()
