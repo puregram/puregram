@@ -1,5 +1,6 @@
 import type { Middleware, TelegramCore } from 'puregram/runtime'
 
+import { assertBudget } from './core'
 import type { AnyUpdate, RateLimitCheckOptions } from './types'
 
 interface TgWithRateLimit {
@@ -22,6 +23,8 @@ interface TgWithRateLimit {
  * ```
  */
 export function rateLimitMiddleware (tg: TelegramCore, opts: RateLimitCheckOptions) {
+  assertBudget(opts.limit, opts.window)
+
   const target = tg as unknown as TgWithRateLimit
 
   const middleware: Middleware<AnyUpdate> = async (update, next) => {

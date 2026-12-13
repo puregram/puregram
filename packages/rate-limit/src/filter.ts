@@ -1,6 +1,7 @@
 import { defineAsyncFilter } from '@puregram/api'
 import type { TelegramCore } from 'puregram/runtime'
 
+import { assertBudget } from './core'
 import type { RateLimitCheckOptions } from './types'
 
 interface TgWithRateLimit {
@@ -28,6 +29,8 @@ const formatName = (opts: RateLimitCheckOptions) =>
  * ```
  */
 export function rateLimitFilter (tg: TelegramCore, opts: RateLimitCheckOptions) {
+  assertBudget(opts.limit, opts.window)
+
   const target = tg as unknown as TgWithRateLimit
 
   return defineAsyncFilter(formatName(opts), async (update) => {

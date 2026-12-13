@@ -27,6 +27,17 @@ const serialize = <T>(storage: object, key: string, task: () => Promise<T>) => {
 
 const ALLOWED: RateLimitOutcome = { allowed: true }
 
+/** limit is a count that may be zero or infinite; window is a finite number of seconds above zero */
+export function assertBudget (limit: number, window: number) {
+  if (Number.isNaN(limit) || limit < 0) {
+    throw new RangeError(`rate-limit: limit must be a number >= 0, got ${limit}`)
+  }
+
+  if (!Number.isFinite(window) || window <= 0) {
+    throw new RangeError(`rate-limit: window must be a finite number of seconds > 0, got ${window}`)
+  }
+}
+
 /**
  * fixed-window hit — start a new window if absent/expired, increment if under budget,
  * return retry-after at the cap
@@ -39,6 +50,8 @@ export function hit (
   window: number,
   now: number
 ) {
+  assertBudget(limit, window)
+
   return serialize(storage, key, () => hitUnlocked(storage, key, limit, window, now))
 }
 
