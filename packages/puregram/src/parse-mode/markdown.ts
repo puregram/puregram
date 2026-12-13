@@ -15,7 +15,7 @@ export class Markdown {
 
   /** escape all the danger characters */
   static escape (source: string) {
-    return replaceChars(source, ['\\', '*', '_', '[', ']', '`'])
+    return replaceChars(source, ['*', '_', '[', ']', '`'])
   }
 
   /** bold text */
@@ -30,7 +30,7 @@ export class Markdown {
 
   /** uRL with text */
   static url (source: string, link: string, escape = true) {
-    return `[${escape ? replaceChars(source, '[]') : source}](${link})`
+    return `[${escape ? replaceChars(source, '[]') : source}](${escape ? link.replace(/\)/g, '%29') : link})`
   }
 
   /** mention the user */
