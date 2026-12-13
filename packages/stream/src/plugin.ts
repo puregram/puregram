@@ -90,6 +90,54 @@ declare module '@puregram/api' {
 
 interface PrivateGuardSource {
   raw: { chat: { id: number, type: string }, message_id: number }
+  tg: object
+}
+
+type RunFromUpdate = (
+  chatId: number,
+  options: StreamCallOptions,
+  source: StreamSource,
+  offset: number
+) => Promise<StreamResult>
+
+const runtimes = new WeakMap<object, RunFromUpdate>()
+
+const targets = [
+  MessageUpdate,
+  EditedMessageUpdate,
+  ChannelPostUpdate,
+  EditedChannelPostUpdate,
+  BusinessMessageUpdate,
+  EditedBusinessMessageUpdate
+]
+
+let patched = false
+
+function patchPrototypes () {
+  if (patched) {
+    return
+  }
+
+  patched = true
+
+  for (const target of targets) {
+    Object.defineProperty(target.prototype, 'stream', {
+      value: function (this: PrivateGuardSource, source: StreamSource, options: StreamCallOptions = {}) {
+        assertPrivate(this.raw.chat.type, this.raw.chat.id)
+
+        const run = runtimes.get(this.tg)
+
+        if (run === undefined) {
+          throw new Error('[@puregram/stream] the stream plugin is not installed on the client that owns this update')
+        }
+
+        return run(this.raw.chat.id, options, source, deriveOffsetFromMessage(this.raw))
+      },
+      writable: true,
+      configurable: true,
+      enumerable: false
+    })
+  }
 }
 
 function assertPrivate (chatType: string, chatId: number) {
@@ -217,32 +265,8 @@ export function stream () {
         return run(chatId, rest, source, nextOffset())
       }
 
-      // eslint-disable-next-line @typescript-eslint/naming-convention -- ctor refs are PascalCase classes
-      const patchPrototype = (ctor: { prototype: object }) => {
-        Object.defineProperty(ctor.prototype, 'stream', {
-          value: function (this: PrivateGuardSource, source: StreamSource, options: StreamCallOptions = {}) {
-            assertPrivate(this.raw.chat.type, this.raw.chat.id)
-
-            return run(this.raw.chat.id, options, source, deriveOffsetFromMessage(this.raw))
-          },
-          writable: true,
-          configurable: true,
-          enumerable: false
-        })
-      }
-
-      const targets = [
-        MessageUpdate,
-        EditedMessageUpdate,
-        ChannelPostUpdate,
-        EditedChannelPostUpdate,
-        BusinessMessageUpdate,
-        EditedBusinessMessageUpdate
-      ]
-
-      for (const target of targets) {
-        patchPrototype(target)
-      }
+      runtimes.set(tg, run)
+      patchPrototypes()
 
       const ext = Object.assign(runFromTg, {
         stop: (chatId: number) => requestStop(entry => entry.chatId === chatId),
