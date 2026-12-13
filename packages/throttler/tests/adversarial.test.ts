@@ -1,4 +1,4 @@
-import { createTestEnv } from '@puregram/test'
+import { apiError, createTestEnv } from '@puregram/test'
 import { Telegram } from 'puregram'
 import type { RequestContext } from 'puregram'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -319,6 +319,52 @@ describe('throttler — shutdown', () => {
     await vi.advanceTimersByTimeAsync(120_000)
 
     expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('a queued request fails when core aborts it at apiTimeout instead of waiting out the queue', async () => {
+    const tg = new Telegram({ token: 'X', apiTimeout: 500 }).extend(throttler({ perChatPerSec: 1 }))
+    const env = createTestEnv(tg)
+
+    await tg.start()
+    await tg.api.sendMessage({ chat_id: 5, text: 'a' })
+
+    const second = tg.api.sendMessage({ chat_id: 5, text: 'b' }).then(() => 'sent', (e: unknown) => (e as Error).name)
+
+    await vi.advanceTimersByTimeAsync(499)
+    expect(tg.throttler.pending).toBe(1)
+
+    await vi.advanceTimersByTimeAsync(1)
+
+    expect(await second).toBe('AbortError')
+    expect(tg.throttler.pending).toBe(0)
+    expect(env.callsTo('sendMessage')).toHaveLength(1)
+
+    await env.shutdown()
+  })
+
+  it('a flood-wait retry goes back through the throttler and waits for a fresh slot', async () => {
+    const tg = new Telegram({ token: 'X', retryOnFloodWait: { max: 1 } }).extend(throttler({ perChatPerSec: 0.5 }))
+    const env = createTestEnv(tg)
+
+    await tg.start()
+    env.onApi('sendMessage', apiError(429, 'Too Many Requests: retry after 1', { retry_after: 1 }), { times: 1 })
+
+    const started = Date.now()
+    let finishedAt = -1
+    const sent = tg.api.sendMessage({ chat_id: 5, text: 'a' }).then(() => {
+      finishedAt = Date.now() - started
+    })
+
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(finishedAt).toBe(-1)
+
+    await vi.advanceTimersByTimeAsync(1_000)
+    await sent
+
+    expect(finishedAt).toBe(2_000)
+    expect(env.callsTo('sendMessage')).toHaveLength(2)
+
+    await env.shutdown()
   })
 
   it('a handler queued behind the throttler holds the shutdown drain until its slot arrives', async () => {
