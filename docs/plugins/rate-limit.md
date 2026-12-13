@@ -190,7 +190,7 @@ if (key !== undefined) {
 | option | type | default | description |
 |---|---|---|---|
 | `storage` | `KVStorage<RateLimitEntry>` | fresh `MemoryStorage<RateLimitEntry>` | backing store |
-| `getStorageKey` | `(update) => string \| undefined` | `from.id ?? senderChat.id ?? chat.id` (`senderChat.id` first when `from` is the anonymous-admin or linked-channel service account) | derive the per-user key. return `undefined` to leave the update unkeyable (passes through filters/middleware untouched) |
+| `getStorageKey` | `(update) => string \| undefined` | `from.id ?? senderChat.id ?? chat.id` (`senderChat.id` first when `from` is the anonymous-admin, linked-channel or channel-bot service account) | derive the per-user key. return `undefined` to leave the update unkeyable (passes through filters/middleware untouched) |
 | `onLimitExceeded` | `(update, retryAfter) => void \| Promise<void>` | silent no-op | plugin-level fallback, fires once per blocked update from filter/middleware paths |
 
 ### per-call — `RateLimitCheckOptions`

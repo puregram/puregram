@@ -247,7 +247,7 @@ telegram.onMessage(
 | option | type | description |
 |---|---|---|
 | `storage` | `KVStorage<RateLimitEntry>` | backing store. default: a fresh `MemoryStorage<RateLimitEntry>`. swap in `LruMemoryStorage` for bounded memory, redis/sqlite/etc for persistence across restarts |
-| `getStorageKey` | `(update) => string \| undefined` | how to derive the per-user key. default: `from.id ?? senderChat.id ?? chat.id` (`senderChat.id` first when `from` is the anonymous-admin or linked-channel service account). return `undefined` to leave that update unkeyable (passes through filters/middleware untouched) |
+| `getStorageKey` | `(update) => string \| undefined` | how to derive the per-user key. default: `from.id ?? senderChat.id ?? chat.id` (`senderChat.id` first when `from` is the anonymous-admin, linked-channel or channel-bot service account). return `undefined` to leave that update unkeyable (passes through filters/middleware untouched) |
 | `onLimitExceeded` | `(update, retryAfter) => void \| Promise<void>` | plugin-level fallback callback. fires once per blocked update from filter/middleware paths |
 
 ### per-call — `RateLimitCheckOptions`
