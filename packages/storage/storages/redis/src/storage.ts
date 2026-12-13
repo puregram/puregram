@@ -89,10 +89,12 @@ export class RedisStorage<V = unknown> implements TtlStorage<V> {
   }
 
   async * keys (): AsyncIterable<string> {
-    const matched = await this.client.keys(this.prefix + '*')
+    const matched = await this.client.keys(this.prefix.replace(/[\\*?[\]]/g, '\\$&') + '*')
 
     for (const k of matched) {
-      yield k.slice(this.prefix.length)
+      if (k.startsWith(this.prefix)) {
+        yield k.slice(this.prefix.length)
+      }
     }
   }
 }

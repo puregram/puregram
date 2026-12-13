@@ -3,6 +3,67 @@ import { describe, expect, it, vi } from 'vitest'
 import type { RedisLikeClient } from '../src/storage'
 import { RedisStorage } from '../src/storage'
 
+const globMatch = (pattern: string, text: string): boolean => {
+  if (pattern === '') {
+    return text === ''
+  }
+
+  const head = pattern[0]
+
+  if (head === '*') {
+    for (let i = 0; i <= text.length; i++) {
+      if (globMatch(pattern.slice(1), text.slice(i))) {
+        return true
+      }
+    }
+
+    return false
+  }
+
+  if (text === '') {
+    return false
+  }
+
+  if (head === '?') {
+    return globMatch(pattern.slice(1), text.slice(1))
+  }
+
+  if (head === '\\') {
+    return pattern.length > 1 && pattern[1] === text[0] && globMatch(pattern.slice(2), text.slice(1))
+  }
+
+  if (head === '[') {
+    let i = 1
+    const negate = pattern[i] === '^'
+
+    if (negate) {
+      i++
+    }
+
+    let hit = false
+
+    while (i < pattern.length && pattern[i] !== ']') {
+      if (pattern[i] === '\\' && i + 1 < pattern.length) {
+        i++
+        hit ||= pattern[i] === text[0]
+      } else if (pattern[i + 1] === '-' && i + 2 < pattern.length && pattern[i + 2] !== ']') {
+        const [lo, hi] = [pattern[i], pattern[i + 2]].sort()
+
+        hit ||= text[0] >= lo && text[0] <= hi
+        i += 2
+      } else {
+        hit ||= pattern[i] === text[0]
+      }
+
+      i++
+    }
+
+    return hit !== negate && globMatch(pattern.slice(i + 1), text.slice(1))
+  }
+
+  return head === text[0] && globMatch(pattern.slice(1), text.slice(1))
+}
+
 const makeMock = () => {
   const store = new Map<string, { v: string, exp?: number }>()
 
@@ -61,11 +122,7 @@ const makeMock = () => {
 
       return Promise.resolve(1)
     }),
-    keys: vi.fn((pattern: string) => {
-      const prefix = pattern.endsWith('*') ? pattern.slice(0, -1) : pattern
-
-      return Promise.resolve([...store.keys()].filter(k => k.startsWith(prefix)))
-    })
+    keys: vi.fn((pattern: string) => Promise.resolve([...store.keys()].filter(k => globMatch(pattern, k))))
   }
 
   return { client, store }
@@ -163,5 +220,39 @@ describe('RedisStorage', () => {
 
     expect(seen.sort()).toEqual(['a', 'b'])
     expect(client.keys).toHaveBeenCalledWith('pg:*')
+  })
+
+  it('keys() treats the namespace prefix literally, not as a glob', async () => {
+    const { client } = makeMock()
+    const s = new RedisStorage({ client, prefix: 'tenant[1]:' })
+    const other = new RedisStorage({ client, prefix: 'tenant1:' })
+
+    await s.set('own', 1)
+    await other.set('other', 2)
+
+    const seen: string[] = []
+
+    for await (const k of s.keys()) {
+      seen.push(k)
+    }
+
+    expect(seen).toEqual(['own'])
+  })
+
+  it('keys() escapes every glob metacharacter in the prefix', async () => {
+    const { client } = makeMock()
+    const s = new RedisStorage({ client, prefix: 'a*?\\[x]:' })
+    const decoy = new RedisStorage({ client, prefix: 'abc' })
+
+    await s.set('own', 1)
+    await decoy.set('x', 2)
+
+    const seen: string[] = []
+
+    for await (const k of s.keys()) {
+      seen.push(k)
+    }
+
+    expect(seen).toEqual(['own'])
   })
 })
