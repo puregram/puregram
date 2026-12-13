@@ -312,3 +312,40 @@ describe('shutdown with live waiters', () => {
     await mock.stop()
   })
 })
+
+describe('shutdown with a pending album', () => {
+  it('resolves collectMediaGroup with what arrived so far instead of waiting out the window', async () => {
+    const { tg, mock } = await makeTg(t => t.extend(flow({ mediaGroupWindow: 600_000 })))
+    const outcome = Promise.withResolvers<number>()
+    const arrived = Promise.withResolvers<void>()
+    let seen = 0
+
+    tg.catch(() => {})
+    await tg.start()
+
+    tg.onMessage(async (m) => {
+      seen++
+
+      if (seen === 2) {
+        arrived.resolve()
+      }
+
+      const album = await m.flow.collectMediaGroup()
+
+      outcome.resolve([...album].length)
+    })
+
+    const running = [
+      feed(tg, rawMessage(1, 1, 'a', { media_group_id: 'g' })),
+      feed(tg, rawMessage(1, 1, 'b', { media_group_id: 'g' }))
+    ]
+
+    await arrived.promise
+    await tg.shutdown()
+    await Promise.all(running)
+
+    expect(await outcome.promise).toBe(2)
+
+    await mock.stop()
+  })
+})
