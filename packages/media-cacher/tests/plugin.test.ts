@@ -184,6 +184,35 @@ describe('mediaCacher plugin', () => {
   })
 })
 
+describe('mediaCacher across upload methods', () => {
+  it('reuses a file_id only for the method that produced it', async () => {
+    const env = setup()
+    const send = async (method: string, key: string, result: unknown) => {
+      const ctx: RequestContext = { method, params: { chat_id: 42, [key]: MediaSource.path('/tmp/a.jpg') } }
+
+      await env.run('onBeforeRequest', ctx)
+
+      const reused = (ctx.params![key] as { type: MediaSourceType }).type === MediaSourceType.FileId
+
+      ctx.json = { ok: true, result }
+      await env.run('onResponseIntercept', ctx)
+
+      return { reused, ctx }
+    }
+
+    expect((await send('sendPhoto', 'photo', { photo: [{ file_id: 'photo_id' }] })).reused).toBe(false)
+    expect((await send('sendDocument', 'document', { document: { file_id: 'doc_id' } })).reused).toBe(false)
+
+    const photo = await send('sendPhoto', 'photo', { photo: [{ file_id: 'x' }] })
+    const doc = await send('sendDocument', 'document', { document: { file_id: 'y' } })
+
+    expect(photo.reused).toBe(true)
+    expect(photo.ctx.params!.photo).toMatchObject({ value: 'photo_id' })
+    expect(doc.reused).toBe(true)
+    expect(doc.ctx.params!.document).toMatchObject({ value: 'doc_id' })
+  })
+})
+
 describe('mediaCacher extension', () => {
   it('exposes get / invalidate / storage on the install return', async () => {
     const env = setup()
