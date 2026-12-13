@@ -87,7 +87,7 @@ function maybeTouch (storage: KVStorage<unknown>, key: string) {
 
 ### `MemoryStorage<V>`
 
-unbounded in-process kv backed by `Map`. fast, simple, ephemeral — gone on restart. the default for every satellite that doesn't receive an explicit `storage` option
+unbounded in-process kv backed by `Map`. fast, simple, ephemeral — gone on restart. the default for every satellite that doesn't receive an explicit `storage` option. values are stored and returned by reference, not copied: mutating a returned object mutates the entry, unlike the serializing redis and sqlite adapters
 
 ```ts
 import { MemoryStorage } from '@puregram/storage'
@@ -142,7 +142,7 @@ const storage = enhanceStorage<SessionV3>(new MemoryStorage(), {
 
 | option | type | description |
 |---|---|---|
-| `migrations` | `Record<number, (data: unknown) => unknown>` | keyed by target version. `migrations[1]` upgrades v0 → v1, `migrations[2]` runs next to upgrade v1 → v2. the latest key wins as the current version stamped on every `set` |
+| `migrations` | `Record<number, (data: unknown) => unknown>` | keyed by target version, may be async. `migrations[1]` upgrades v0 → v1, `migrations[2]` runs next to upgrade v1 → v2. the latest key wins as the current version stamped on every `set` |
 | `millisecondPrecision` | `boolean` | when `true`, `set` keeps a still-future `__exp` (unix ms) already on the stored envelope instead of dropping it (an expired one is never carried over) |
 
 semantics:
@@ -152,7 +152,8 @@ semantics:
 - `has` agrees with `get` about expiry: an expired entry reports `false` and is deleted. `keys()` skips expired entries too, but listing reads every entry (one `get` per key) and can be stale under concurrent writes
 - `touch` is forwarded when the base is a `TtlStorage`, so `enhanceStorage(redisStorage)` is still a `TtlStorage` and sliding ttl keeps working
 - migrated envelopes are written back at the current version — subsequent reads skip the upgrade
-- concurrent reads converge (last write wins)
+- operations on one key run one at a time per wrapper, so a migration cannot interleave with a `set` or `delete` made through the same wrapper. across wrappers or processes sharing one base the write-back is best-effort: it is skipped when the stored entry changed during the migration, but the check is not atomic
+- a migration must not call back into the same wrapper for the same key (`get`, `set`, `has`), it would wait on itself forever. read the base storage instead
 
 ## writing your own adapter
 
