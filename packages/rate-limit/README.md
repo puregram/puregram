@@ -256,8 +256,8 @@ passed to `rateLimitFilter(tg, opts)`, `rateLimitMiddleware(tg, opts)`, and `tg.
 
 | field | type | description |
 |---|---|---|
-| `limit` | `number` | maximum hits permitted in the window; `0` blocks every hit |
-| `window` | `number` | window length in **seconds** |
+| `limit` | `number` | maximum hits permitted in the window; `0` blocks every hit, `Infinity` never blocks. `NaN` and negative values throw `RangeError` |
+| `window` | `number` | window length in **seconds**. must be finite and above zero, otherwise `RangeError` — `rateLimitFilter` and `rateLimitMiddleware` throw it when created, `telegram.rateLimit.check` / `hit` reject with it |
 | `bucket` | `string` | sub-key. default `'default'`. one user, multiple buckets = multiple independent counters |
 | `onLimitExceeded` | `RateLimitCallback` | per-call override of the plugin-level callback. ignored by `tg.rateLimit.check` (imperative caller handles the block) |
 
