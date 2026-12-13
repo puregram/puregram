@@ -80,7 +80,7 @@ this example keeps counters in memory; persist them for use across restarts. an 
 
 ## HTML and limits
 
-`html` escapes text and quoted attribute values. nested `html` composes markup, and `raw(source)` inserts trusted HTML or CSS. inside `<script>`, use `js(value)` for JSON-serializable data; inside `<style>`, only `raw()` is accepted. plain values can only go into text or quoted attribute values: tag names, attribute names and unquoted values throw `WidgetHtmlContextError`, and so do `javascript:`, `vbscript:` and `data:` urls in `href`, `src`, `action`, `formaction`, `xlink:href`, `poster`, `background` and `data`. use `raw()` for trusted markup or urls, and never interpolate untrusted strings into event handlers.
+`html` escapes text and quoted attribute values. nested `html` composes markup, and `raw(source)` inserts trusted HTML or CSS. inside `<script>`, use `js(value)` for JSON-serializable data; inside `<style>`, only `raw()` is accepted. plain values can only go into text or quoted attribute values: tag names, attribute names and unquoted values throw `WidgetHtmlContextError`, and so do `javascript:`, `vbscript:` and `data:` urls in `href`, `src`, `action`, `formaction`, `xlink:href`, `poster`, `background` and `data`, after decoding html character references, for each `srcset` candidate and for `<meta http-equiv=refresh>` targets. plain values into `on*` handlers and `srcdoc` throw as well. use `raw()` for trusted markup, urls or code. `style` values are not inspected, keep them application-owned.
 
 ```ts
 import { html, js, raw } from '@puregram/widgets'
