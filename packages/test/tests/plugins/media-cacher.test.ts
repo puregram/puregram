@@ -38,7 +38,11 @@ describe('@puregram/test/media-cacher', () => {
     const entries = env.mediaCache!.entries()
 
     expect(entries.size).toBe(1)
-    expect(typeof entries.get('["sendPhoto","42","https://x/a.jpg"]')).toBe('string')
+
+    const [[key, fileId]] = [...entries]
+
+    expect((JSON.parse(key) as string[]).slice(0, 3)).toEqual(['sendPhoto', '42', 'https://x/a.jpg'])
+    expect(typeof fileId).toBe('string')
   })
 
   it('second sendPhoto with the same source hits the cache (no extra entry)', async () => {
