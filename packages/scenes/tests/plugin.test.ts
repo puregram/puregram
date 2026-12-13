@@ -111,7 +111,8 @@ describe('scenes() — onUpdate middleware', () => {
 
   it('reenters the active scene and consumes the update (no user handler)', async () => {
     const enter = vi.fn()
-    const wizard = new StepScene('wizard', { enterHandler: enter, steps: [] })
+    const step = vi.fn()
+    const wizard = new StepScene('wizard', { enterHandler: enter, steps: [step] })
     const t = new Telegram({ token: 'TEST', bot: STUB_BOT })
       .extend(session())
       .extend(scenes({ scenes: [wizard] }))
@@ -128,7 +129,8 @@ describe('scenes() — onUpdate middleware', () => {
     t.emit('probe', { from: { id: 7 } })
     await new Promise(resolve => setImmediate(resolve))
 
-    expect(enter).toHaveBeenCalled()
+    expect(step).toHaveBeenCalledTimes(1)
+    expect(enter).not.toHaveBeenCalled()
     expect(userHandler).not.toHaveBeenCalled()
     await t.shutdown()
   })
@@ -174,7 +176,7 @@ describe('scenes() — onUpdate middleware', () => {
 
   it('passthrough predicate lets matching updates skip scene reentry', async () => {
     const enter = vi.fn()
-    const wizard = new StepScene('wizard', { enterHandler: enter, steps: [] })
+    const wizard = new StepScene('wizard', { steps: [enter] })
     const t = new Telegram({ token: 'TEST', bot: STUB_BOT })
       .extend(session())
       .extend(scenes({
@@ -205,6 +207,73 @@ describe('scenes() — onUpdate middleware', () => {
     expect(enter).toHaveBeenCalledTimes(1)
     expect(userHandler).toHaveBeenCalledTimes(1)
 
+    await t.shutdown()
+  })
+
+  it('one plugin instance extended onto two clients keeps separate registries', async () => {
+    const plugin = scenes()
+    const a = new Telegram({ token: 'A', bot: STUB_BOT }).extend(session()).extend(plugin)
+    const b = new Telegram({ token: 'B', bot: STUB_BOT }).extend(session()).extend(plugin)
+
+    await a.start()
+    await b.start()
+
+    a.scenes.add(new StepScene('wizard', [() => {}]))
+    b.scenes.add(new StepScene('wizard', [() => {}]))
+
+    expect(a.scenes.all()).toHaveLength(1)
+    expect(b.scenes.all()).toHaveLength(1)
+    expect(a.scenes.all()[0]).not.toBe(b.scenes.all()[0])
+
+    await a.shutdown()
+    await b.shutdown()
+  })
+
+  it('works with a lazy session', async () => {
+    const step = vi.fn()
+    const wizard = new StepScene('wizard', [step])
+    const t = new Telegram({ token: 'TEST', bot: STUB_BOT })
+      .extend(session({ lazy: true }))
+      .extend(scenes({ scenes: [wizard] }))
+
+    await t.start()
+
+    t.defineUpdate('probe')
+    t.on('probe', async (u: any) => {
+      await u.scene.enter('wizard')
+    })
+
+    t.emit('probe', { from: { id: 7 } })
+    await new Promise(resolve => setTimeout(resolve, 20))
+
+    const stored = await t.session.get('user:7') as { __scene?: { current?: string } } | undefined
+
+    expect(step).toHaveBeenCalledTimes(1)
+    expect(stored?.__scene?.current).toBe('wizard')
+
+    t.emit('probe', { from: { id: 7 } })
+    await new Promise(resolve => setTimeout(resolve, 20))
+
+    expect(step).toHaveBeenCalledTimes(2)
+    await t.shutdown()
+  })
+
+  it('skips scenes for an update without a session', async () => {
+    const t = new Telegram({ token: 'TEST', bot: STUB_BOT })
+      .extend(session({ getStorageKey: () => undefined }))
+      .extend(scenes())
+
+    await t.start()
+
+    const userHandler = vi.fn()
+
+    t.defineUpdate('probe')
+    t.on('probe', userHandler)
+
+    t.emit('probe', { from: { id: 7 } })
+    await new Promise(resolve => setImmediate(resolve))
+
+    expect(userHandler).toHaveBeenCalledTimes(1)
     await t.shutdown()
   })
 })

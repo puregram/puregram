@@ -11,7 +11,8 @@ describe('@puregram/scenes — e2e', () => {
   it('user enters scene → next message reenters it', async () => {
     const storage = new MemoryStorage()
     const enter = vi.fn()
-    const wizard = new StepScene('wizard', { enterHandler: enter, steps: [() => {}] })
+    const step = vi.fn()
+    const wizard = new StepScene('wizard', { enterHandler: enter, steps: [step] })
 
     const { tg, mock } = await makeTg(t => t
       .extend(session({ storage }))
@@ -56,14 +57,15 @@ describe('@puregram/scenes — e2e', () => {
 
     const startPromise = tg.startPolling()
 
-    while (enter.mock.calls.length < 2) {
+    while (step.mock.calls.length < 2) {
       await sleep(10)
     }
 
     tg.stopPolling()
     await startPromise
 
-    expect(enter).toHaveBeenCalledTimes(2)
+    expect(enter).toHaveBeenCalledTimes(1)
+    expect(step).toHaveBeenCalledTimes(2)
     expect(userHandlerHits).toBe(1)
 
     await mock.stop()

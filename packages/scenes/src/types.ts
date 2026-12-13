@@ -25,8 +25,11 @@ export interface SceneOptions {
   /** initial scene set; runtime additions go through `tg.scenes.add(scene)` */
   scenes?: SceneInterface[]
   /**
-   * how to derive the storage key per update — defaults to
-   * `from.id ?? senderChat.id ?? chat.id`. undefined → no scene attached
+   * gate deciding whether scenes attach to an update — defaults to
+   * `from.id ?? senderChat.id ?? chat.id`. undefined → no scene attached.
+   * the scene state itself lives in `update.session.__scene`, so it is keyed by the
+   * `@puregram/session` plugin's own `getStorageKey`, not by this one. a `lazy` session
+   * is awaited, and an update without a session gets no scene
    */
   getStorageKey?: (update: AnyUpdate) => string | undefined
   /**

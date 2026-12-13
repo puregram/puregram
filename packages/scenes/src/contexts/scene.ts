@@ -27,11 +27,14 @@ export class SceneContext<S = SceneState> {
   /** controlled-behavior leave flag — mirrors v2 */
   leaving = false
 
+  private navigations = 0
   private readonly payload: ScenePayload
+  private readonly store: ScenePayload['session']
   private readonly manager: SceneContextOptions['manager']
 
   constructor (options: SceneContextOptions) {
     this.payload = options.payload
+    this.store = options.session ?? options.payload.session
     this.manager = options.manager
     this.updateSession()
   }
@@ -47,7 +50,14 @@ export class SceneContext<S = SceneState> {
     return this.manager.get(slug)
   }
 
+  /** bumped by every enter, leave and dispatch; lets a running step detect that the scene moved on */
+  get navigationId () {
+    return this.navigations
+  }
+
   async enter (slug: string, options: SceneContextEnterOptions<S> = {}) {
+    this.navigations++
+
     const scene = this.manager.strictGet(slug)
     const isCurrent = this.current?.slug === scene.slug
 
@@ -79,6 +89,26 @@ export class SceneContext<S = SceneState> {
     await scene.enterHandler(this.toHandlerPayload())
   }
 
+  /** runs the active scene for the current update without firing its enterHandler when the scene supports it */
+  async dispatch () {
+    const { current } = this
+
+    if (!current) {
+      throw new Error('there is no active scene to enter')
+    }
+
+    if (current.dispatchHandler === undefined) {
+      await this.enter(current.slug)
+
+      return
+    }
+
+    this.navigations++
+    this.lastAction = LastAction.Enter
+
+    await current.dispatchHandler(this.toHandlerPayload())
+  }
+
   async reenter () {
     const { current } = this
 
@@ -96,6 +126,7 @@ export class SceneContext<S = SceneState> {
       return
     }
 
+    this.navigations++
     this.leaving = true
     this.lastAction = LastAction.Leave
 
@@ -114,7 +145,7 @@ export class SceneContext<S = SceneState> {
 
   /** drops session.__scene; subsequent reads see a fresh empty proxy */
   reset () {
-    delete this.payload.session.__scene
+    delete this.store.__scene
     this.updateSession()
   }
 
@@ -125,14 +156,14 @@ export class SceneContext<S = SceneState> {
   }
 
   private updateSession () {
-    const sessionTarget: SceneSessionState = this.payload.session.__scene ?? {}
+    const sessionTarget: SceneSessionState = this.store.__scene ?? {}
 
     this.session = new Proxy<SceneSessionState>(sessionTarget, {
       set: (target, key, value: unknown) => {
         const writable = target as Record<string, unknown>
 
         writable[key as string] = value
-        this.payload.session.__scene = target
+        this.store.__scene = target
 
         return true
       }

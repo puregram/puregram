@@ -47,26 +47,27 @@ export class StepSceneContext<S = SceneState> {
     }
 
     const navigations = this.navigations
+    const sceneNavigation = this.payload.scene.navigationId
 
     if (this.beforeStep) {
       await this.beforeStep(this.payload)
 
       // skip body if beforeStep navigated or left — running a stale handler would be wrong
-      if (this.shouldSkipBody(navigations)) {
+      if (this.shouldSkipBody(navigations, sceneNavigation)) {
         return
       }
     }
 
     await current(this.payload)
 
-    if (this.shouldSkipBody(navigations)) {
+    if (this.shouldSkipBody(navigations, sceneNavigation)) {
       return
     }
 
     if (this.afterStep) {
       await this.afterStep(this.payload)
 
-      if (this.shouldSkipBody(navigations)) {
+      if (this.shouldSkipBody(navigations, sceneNavigation)) {
         return
       }
     }
@@ -92,7 +93,11 @@ export class StepSceneContext<S = SceneState> {
     return this.go(this.stepId - 1, options)
   }
 
-  private shouldSkipBody (navigations: number) {
-    return this.payload.scene.lastAction === LastAction.Leave || this.navigations !== navigations
+  private shouldSkipBody (navigations: number, sceneNavigation: number) {
+    const { scene } = this.payload
+
+    return scene.lastAction === LastAction.Leave ||
+      this.navigations !== navigations ||
+      scene.navigationId !== sceneNavigation
   }
 }

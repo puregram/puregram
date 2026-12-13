@@ -86,4 +86,70 @@ describe('StepScene', () => {
 
     expect(leave).toHaveBeenCalled()
   })
+
+  it('does not run the old afterStep after a step body enters another scene', async () => {
+    const log: string[] = []
+    const b = new StepScene('b', {
+      steps: [() => { log.push('b.step0') }],
+      afterStep: () => { log.push('b.after') }
+    })
+    const a = new StepScene('a', {
+      steps: [async (p) => {
+        log.push('a.step0')
+        await p.scene.enter('b')
+      }],
+      afterStep: () => { log.push('a.afterStep') }
+    })
+    const manager = new SceneManager({ scenes: [a, b] })
+    const payload: { session: Record<string, unknown>, scene?: SceneContext } = { session: {} }
+
+    payload.scene = new SceneContext({ payload: payload as never, manager })
+    await payload.scene.enter('a')
+
+    expect(log).toEqual(['a.step0', 'b.step0', 'b.after'])
+  })
+
+  it('does not run the old afterStep after a step body reenters', async () => {
+    const after = vi.fn()
+    let calls = 0
+    const scene = new StepScene('r', {
+      steps: [async (p) => {
+        if (calls++ === 0) {
+          await p.scene.reenter()
+        }
+      }],
+      afterStep: after
+    })
+    const manager = new SceneManager({ scenes: [scene] })
+    const payload: { session: Record<string, unknown>, scene?: SceneContext } = { session: {} }
+
+    payload.scene = new SceneContext({ payload: payload as never, manager })
+    await payload.scene.enter('r')
+
+    expect(calls).toBe(2)
+    expect(after).toHaveBeenCalledTimes(1)
+  })
+
+  it('fires enterHandler on enter and explicit reenter, not on per-update dispatch', async () => {
+    const enter = vi.fn()
+    const step = vi.fn()
+    const scene = new StepScene('wizard', { enterHandler: enter, steps: [step, step] })
+    const manager = new SceneManager({ scenes: [scene] })
+    const payload: { session: Record<string, unknown>, scene?: SceneContext } = { session: {} }
+
+    payload.scene = new SceneContext({ payload: payload as never, manager })
+    await payload.scene.enter('wizard')
+
+    for (let i = 0; i < 3; i++) {
+      payload.scene = new SceneContext({ payload: payload as never, manager })
+      await payload.scene.dispatch()
+    }
+
+    expect(enter).toHaveBeenCalledTimes(1)
+    expect(step).toHaveBeenCalledTimes(4)
+
+    await payload.scene.reenter()
+
+    expect(enter).toHaveBeenCalledTimes(2)
+  })
 })

@@ -43,7 +43,6 @@ export interface ScenesExtension {
 }
 
 export function scenes (options: SceneOptions = {}) {
-  const manager = new SceneManager(options.scenes !== undefined ? { scenes: options.scenes } : {})
   const getStorageKey = options.getStorageKey ?? defaultGetStorageKey
   const passthrough = options.passthrough ?? (() => false)
 
@@ -51,6 +50,8 @@ export function scenes (options: SceneOptions = {}) {
     name: 'scenes',
     dependsOn: ['session'],
     install: (tg: TelegramCore) => {
+      const manager = new SceneManager(options.scenes !== undefined ? { scenes: options.scenes } : {})
+
       tg.useHook('onUpdate', async (update, next) => {
         const key = getStorageKey(update)
 
@@ -60,9 +61,16 @@ export function scenes (options: SceneOptions = {}) {
           return
         }
 
-        // session middleware ran first via `dependsOn` — `update.session` is already attached
         const payload = update as unknown as ScenePayload
-        const ctx = new SceneContext({ payload, manager })
+        const session = await (payload as { session?: ScenePayload['session'] | PromiseLike<ScenePayload['session']> }).session
+
+        if (typeof session !== 'object' || session === null) {
+          await next()
+
+          return
+        }
+
+        const ctx = new SceneContext({ payload, manager, session })
 
         Object.defineProperty(update, 'scene', {
           value: ctx,
@@ -72,7 +80,7 @@ export function scenes (options: SceneOptions = {}) {
 
         // active scene owns the update unless `passthrough` exempts it (e.g. global /whoami commands)
         if (ctx.current !== undefined && !passthrough(update)) {
-          await ctx.reenter()
+          await ctx.dispatch()
 
           return
         }

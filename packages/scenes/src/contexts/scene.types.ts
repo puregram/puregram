@@ -24,6 +24,8 @@ export interface ScenePayload {
 export interface SceneContextOptions {
   payload: ScenePayload
   manager: SceneManager
+  /** resolved session object to read and write `__scene` on; defaults to `payload.session` */
+  session?: ScenePayload['session']
 }
 
 export interface SceneContextEnterOptions<S = SceneState> {

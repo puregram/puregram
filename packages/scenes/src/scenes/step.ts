@@ -30,6 +30,18 @@ export class StepScene<S = SceneState, U = AnyUpdate> implements SceneInterface 
   }
 
   enterHandler = async (payload: SceneHandlerPayload) => {
+    await this.run(payload, true)
+  }
+
+  dispatchHandler = async (payload: SceneHandlerPayload) => {
+    await this.run(payload, false)
+  }
+
+  leaveHandler = async (payload: SceneHandlerPayload) => {
+    await this.onLeaveHandler(payload as unknown as StepContext<S, U>)
+  }
+
+  private async run (payload: SceneHandlerPayload, entering: boolean) {
     const ctxOptions: StepContextOptions<S> = {
       payload: payload as unknown as StepContext<S, ScenePayload>,
       steps: this.steps as unknown as StepSceneHandler<S, ScenePayload>[]
@@ -47,14 +59,14 @@ export class StepScene<S = SceneState, U = AnyUpdate> implements SceneInterface 
 
     ;(payload.scene as unknown as { step: StepSceneContext<S> }).step = stepCtx
 
-    await this.onEnterHandler(payload as unknown as StepContext<S, U>)
+    const navigation = payload.scene.navigationId
 
-    if (payload.scene.lastAction !== LastAction.Leave) {
+    if (entering) {
+      await this.onEnterHandler(payload as unknown as StepContext<S, U>)
+    }
+
+    if (payload.scene.lastAction !== LastAction.Leave && payload.scene.navigationId === navigation) {
       await stepCtx.reenter()
     }
-  }
-
-  leaveHandler = async (payload: SceneHandlerPayload) => {
-    await this.onLeaveHandler(payload as unknown as StepContext<S, U>)
   }
 }

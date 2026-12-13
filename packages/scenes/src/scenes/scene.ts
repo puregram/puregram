@@ -14,6 +14,9 @@ export interface SceneInterface {
   /** invoked when the scene is entered */
   enterHandler: (payload: SceneHandlerPayload) => unknown
 
+  /** invoked for every update while the scene is active, instead of enterHandler */
+  dispatchHandler?: (payload: SceneHandlerPayload) => unknown
+
   /** invoked when the scene is left */
   leaveHandler: (payload: SceneHandlerPayload) => unknown
 }
