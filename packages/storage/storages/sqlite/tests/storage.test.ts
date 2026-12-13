@@ -276,4 +276,17 @@ describe('SqliteStorage', () => {
       expect(await s.get('k')).toBeUndefined()
     })
   })
+
+  it('set rejects values JSON cannot represent', async () => {
+    const s = new SqliteStorage<unknown>({ db: makeMock().db })
+
+    await expect(s.set('k', undefined)).rejects.toThrow(TypeError)
+    await expect(s.set('k', Symbol('x'))).rejects.toThrow(TypeError)
+  })
+
+  it('validates ttlMs', () => {
+    for (const bad of [0, -5, Number.NaN, Infinity]) {
+      expect(() => new SqliteStorage({ db: makeMock().db, ttlMs: bad })).toThrow(TypeError)
+    }
+  })
 })

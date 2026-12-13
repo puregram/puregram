@@ -21,7 +21,8 @@ export interface SqliteStorageOptions {
   table?: string
   /**
    * default ttl applied on every {@link SqliteStorage.set}, in milliseconds.
-   * stored as a `expires_at` column. `get` lazily evicts expired rows
+   * stored as a `expires_at` column. `get` lazily evicts expired rows.
+   * must be a positive finite number
    */
   ttlMs?: number
   /**
@@ -57,6 +58,11 @@ export class SqliteStorage<V = unknown> implements TtlStorage<V> {
   constructor (options: SqliteStorageOptions) {
     this.db = options.db
     this.table = options.table ?? 'puregram_kv'
+
+    if (options.ttlMs !== undefined && !(Number.isFinite(options.ttlMs) && options.ttlMs > 0)) {
+      throw new TypeError('SqliteStorage: ttlMs must be a positive finite number')
+    }
+
     this.ttlMs = options.ttlMs
 
     this.db.exec(`
@@ -112,7 +118,13 @@ export class SqliteStorage<V = unknown> implements TtlStorage<V> {
   async set (key: string, value: V) {
     const expiresAt = this.ttlMs !== undefined ? Date.now() + this.ttlMs : null
 
-    this.stmtSet.run(key, JSON.stringify(value), expiresAt)
+    const payload = JSON.stringify(value) as string | undefined
+
+    if (payload === undefined) {
+      throw new TypeError('SqliteStorage: value is not JSON-serialisable (undefined, function or symbol)')
+    }
+
+    this.stmtSet.run(key, payload, expiresAt)
   }
 
   // eslint-disable-next-line @typescript-eslint/require-await -- KVStorage contract is async

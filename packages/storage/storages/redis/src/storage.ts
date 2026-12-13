@@ -12,6 +12,13 @@ export interface RedisLikeClient {
   expire: (key: string, seconds: number) => Promise<unknown>
   pexpire: (key: string, ms: number) => Promise<unknown>
   keys: (pattern: string) => Promise<string[]>
+  /**
+   * optional cursor scan in the ioredis shape. when present, `keys()` pages through it instead of
+   * blocking the server with `KEYS`. node-redis needs a small adapter:
+   * `(cursor, _m, match, _c, count) => client.scan(cursor, { MATCH: match, COUNT: count })`
+   * mapped to `[reply.cursor, reply.keys]`
+   */
+  scan?: (cursor: string, matchToken: 'MATCH', pattern: string, countToken: 'COUNT', count: number) => Promise<[string, string[]]>
 }
 
 /** options accepted by {@link RedisStorage} */
@@ -23,7 +30,8 @@ export interface RedisStorageOptions {
   /**
    * default ttl applied to every {@link RedisStorage.set} call, in milliseconds.
    * leave undefined for keys that never expire. {@link RedisStorage.touch}
-   * rolls the same ttl forward when invoked
+   * rolls the same ttl forward when invoked. must be a positive finite number; fractions are
+   * rounded up because redis `PX` takes whole milliseconds
    */
   ttlMs?: number
 }
@@ -41,7 +49,12 @@ export class RedisStorage<V = unknown> implements TtlStorage<V> {
   constructor (options: RedisStorageOptions) {
     this.client = options.client
     this.prefix = options.prefix ?? 'puregram:'
-    this.ttlMs = options.ttlMs
+
+    if (options.ttlMs !== undefined && !(Number.isFinite(options.ttlMs) && options.ttlMs > 0)) {
+      throw new TypeError('RedisStorage: ttlMs must be a positive finite number')
+    }
+
+    this.ttlMs = options.ttlMs === undefined ? undefined : Math.ceil(options.ttlMs)
   }
 
   /** namespace prepended to every key handed to the client */
@@ -60,7 +73,11 @@ export class RedisStorage<V = unknown> implements TtlStorage<V> {
   }
 
   async set (key: string, value: V) {
-    const payload = JSON.stringify(value)
+    const payload = JSON.stringify(value) as string | undefined
+
+    if (payload === undefined) {
+      throw new TypeError('RedisStorage: value is not JSON-serialisable (undefined, function or symbol)')
+    }
 
     if (this.ttlMs !== undefined) {
       await this.client.set(this.prefix + key, payload, 'PX', this.ttlMs)
@@ -89,12 +106,34 @@ export class RedisStorage<V = unknown> implements TtlStorage<V> {
   }
 
   async * keys (): AsyncIterable<string> {
-    const matched = await this.client.keys(this.prefix.replace(/[\\*?[\]]/g, '\\$&') + '*')
+    const pattern = this.prefix.replace(/[\\*?[\]]/g, '\\$&') + '*'
+    const { scan } = this.client
 
-    for (const k of matched) {
-      if (k.startsWith(this.prefix)) {
-        yield k.slice(this.prefix.length)
+    if (scan === undefined) {
+      for (const k of await this.client.keys(pattern)) {
+        if (k.startsWith(this.prefix)) {
+          yield k.slice(this.prefix.length)
+        }
       }
+
+      return
     }
+
+    const seen = new Set<string>()
+    let cursor = '0'
+
+    do {
+      const [next, page] = await scan.call(this.client, cursor, 'MATCH', pattern, 'COUNT', 100)
+
+      cursor = next
+
+      for (const k of page) {
+        if (k.startsWith(this.prefix) && !seen.has(k)) {
+          seen.add(k)
+
+          yield k.slice(this.prefix.length)
+        }
+      }
+    } while (cursor !== '0')
   }
 }

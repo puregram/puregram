@@ -247,4 +247,63 @@ describe('RedisStorage', () => {
 
     expect(client.keys).toHaveBeenCalledWith('a\\*\\?\\\\\\[x\\]:*')
   })
+
+  it('set rejects values JSON cannot represent instead of storing garbage', async () => {
+    const { client, store } = makeMock()
+    const s = new RedisStorage<unknown>({ client })
+
+    await expect(s.set('k', undefined)).rejects.toThrow(TypeError)
+    await expect(s.set('k', () => 1)).rejects.toThrow(TypeError)
+
+    expect(store.size).toBe(0)
+  })
+
+  it('validates ttlMs and rounds fractions up for PX', async () => {
+    const { client } = makeMock()
+
+    for (const bad of [0, -1, Number.NaN, Infinity]) {
+      expect(() => new RedisStorage({ client, ttlMs: bad })).toThrow(TypeError)
+    }
+
+    await new RedisStorage({ client, ttlMs: 1.2 }).set('k', 1)
+
+    expect(client.set).toHaveBeenCalledWith('puregram:k', '1', 'PX', 2)
+  })
+
+  describe('keys() with scan', () => {
+    const withScan = (pages: string[][]) => {
+      const { client, store } = makeMock()
+      const scan = vi.fn((cursor: string) => {
+        const i = Number(cursor)
+        const next = i + 1 < pages.length ? String(i + 1) : '0'
+
+        return Promise.resolve<[string, string[]]>([next, pages[i]])
+      })
+
+      return { client: { ...client, scan }, scan, store }
+    }
+
+    it('pages through scan with the escaped pattern and never calls KEYS', async () => {
+      const { client, scan } = withScan([['pg:a', 'pg:b'], ['pg:b', 'other:c'], ['pg:d']])
+      const s = new RedisStorage({ client, prefix: 'pg:' })
+      const seen: string[] = []
+
+      for await (const k of s.keys()) {
+        seen.push(k)
+      }
+
+      expect(seen).toEqual(['a', 'b', 'd'])
+      expect(scan).toHaveBeenCalledTimes(3)
+      expect(scan).toHaveBeenNthCalledWith(1, '0', 'MATCH', 'pg:*', 'COUNT', 100)
+      expect(client.keys).not.toHaveBeenCalled()
+    })
+
+    it('escapes glob metacharacters in the scan pattern', async () => {
+      const { client, scan } = withScan([[]])
+
+      await new RedisStorage({ client, prefix: 'a*:' }).keys()[Symbol.asyncIterator]().next()
+
+      expect(scan).toHaveBeenCalledWith('0', 'MATCH', 'a\\*:*', 'COUNT', 100)
+    })
+  })
 })
