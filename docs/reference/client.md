@@ -93,7 +93,7 @@ resolve a file id / media object and pull its bytes
 | `tg.downloadStream(target)` | download as a node `Readable` |
 | `tg.downloadIterable(target)` | download as an async-iterable byte stream |
 | `tg.downloadToFile(path, target)` | write the file to disk |
-| `tg.getFileURL(target)` | resolve the temporary download url |
+| `tg.getFileURL(target)` | resolve the temporary download url — it embeds the bot token, so don't log or share it |
 
 ## see also
 

@@ -180,7 +180,10 @@ export class Telegram<Ext = unknown> extends TelegramCore<Ext> {
     return downloadToFileHelper(this.downloadDeps(), path, target)
   }
 
-  /** resolve the public download URL. calls `getFile` if needed — pass a resolved `File` to skip the round-trip */
+  /**
+   * resolve the download URL. calls `getFile` if needed — pass a resolved `File` to skip the round-trip.
+   * the URL embeds the bot token, so don't log or share it
+   */
   async getFileURL (target: DownloadTarget) {
     return getFileURLHelper(this.downloadDeps(), target)
   }
