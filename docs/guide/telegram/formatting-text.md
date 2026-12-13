@@ -80,6 +80,19 @@ message.send(text, { parse_mode: 'MarkdownV2' })
 when inserting user-supplied strings into MarkdownV2, escape every special character or switch to HTML mode where fewer characters need escaping
 :::
 
+## escaping helpers
+
+`HTML`, `Markdown` and `MarkdownV2` are exported from `puregram` as static helper classes. each has `escape(text)` plus wrappers (`bold`, `italic`, `url`, `mention`, `code`, `pre`, ...) that escape their input by default; most wrappers take a trailing `escape` argument; pass `false` to insert pre-built markup unescaped:
+
+```ts
+import { HTML, Markdown, MarkdownV2 } from 'puregram'
+
+await tg.send(100, `${HTML.bold(userInput)} wrote something`, { parse_mode: 'HTML' })
+await tg.send(100, MarkdownV2.bold(userInput), { parse_mode: 'MarkdownV2' })
+```
+
+legacy `Markdown` has no general backslash escape: only `*`, `_`, `` ` `` and `[` are special, and `Markdown.escape` escapes exactly those. a label inside `Markdown.url` or `Markdown.mention` that contains `]` is split into several links rather than escaped, since the legacy parser cannot represent a literal `]` in a label
+
 ## message entities
 
 instead of `parse_mode`, pass an `entities` array directly. telegram accepts `MessageEntity` objects alongside unformatted text. this avoids parsing ambiguity and is safe with arbitrary user content:

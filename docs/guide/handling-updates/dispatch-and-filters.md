@@ -234,19 +234,25 @@ const fromAdmins = defineFilter(
 for async predicates — e.g. a database lookup — use `defineAsyncFilter`:
 
 ```ts
-import { defineAsyncFilter } from 'puregram'
+import { defineAsyncFilter, MessageUpdate } from 'puregram'
 
 const isSubscribed = defineAsyncFilter(
   'isSubscribed',
   async (update) => {
-    const userId = (update as { raw?: { from?: { id?: number } } }).raw?.from?.id
+    const userId = update instanceof MessageUpdate ? update.from?.id : undefined
     return userId !== undefined && await db.isSubscribed(userId)
   },
   { kinds: ['message'] }
 )
 
-tg.onMessage(isSubscribed, message => message.send('subscriber content here'))
+tg.onUpdate(isSubscribed, (update) => {
+  if (update instanceof MessageUpdate) {
+    return update.send('subscriber content here')
+  }
+})
 ```
+
+an async filter does not narrow the handler's update type, so it goes through `tg.onUpdate` rather than the per-kind `tg.onMessage(filter, handler)` overloads, which only take sync filters
 
 ## raw update registration with `tg.on`
 
