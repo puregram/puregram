@@ -437,7 +437,7 @@ await message.send(md`
 
 ![`md` result](assets/md.png)
 
-`markdown` is just an alias of `md` for spell-it-out preference. interpolated values are auto-escaped, so user input in `tg://user?id=${userId}` and similar can't break the syntax
+`markdown` is just an alias of `md` for spell-it-out preference. interpolated values are auto-escaped, so user input in `tg://user?id=${userId}` and similar can't break the syntax. `toMarkdown` may emit an invisible `\r` between `_` delimiters for italic plus underline (telegram's `___italic underline_\r__` rule), and `md` treats `__` inside an open italic as an underline delimiter, following telegram's greedy rule
 
 delimiters follow telegram's MarkdownV2 exactly — `*bold*`, `_italic_`, `__underline__`, `~strike~`, `||spoiler||`. the doubled `**bold**` / `~~strike~~` spellings are also accepted as a convenience, but note telegram itself renders those as plain text, so never hand them to `parse_mode: 'MarkdownV2'`
 
