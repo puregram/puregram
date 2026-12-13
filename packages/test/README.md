@@ -373,6 +373,8 @@ with `mutateWorld: true`, the world adopts the `message_id` (and `date`) of an o
 
 **behavior change:** the auto-stubs are stricter than they used to be. cases that used to return `true` or throw a plain `Error` now return telegram's 400/403 errors (empty or too-long text, unknown messages for edit/delete/forward/copy, unknown non-numeric chat ids, blocked users on every send). length limits are skipped when `parse_mode` is set, because telegram counts after entity parsing; a non-string `text` is stringified first
 
+the stubs check the request as it goes out, after other plugins (`@puregram/markup`, media-cacher) have rewritten it, so formatted text and cached file ids validate like they would at telegram; `callsTo()` / `lastApiCall()` still record the params as your handler wrote them
+
 the stubs answer like telegram does for the common mistakes, as a real `ApiError` (code 400 unless noted):
 
 - `sendMessage` / `editMessageText` with empty text: `message text is empty`; over 4096 chars (without `parse_mode`): `message is too long`. captions over 1024 chars (also checked per `sendMediaGroup` item): `message caption is too long`
