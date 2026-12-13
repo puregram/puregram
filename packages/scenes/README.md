@@ -28,10 +28,16 @@ state is persisted between updates by `@puregram/session`, so a user staying mid
 
 ```ts
 import { Telegram } from 'puregram'
+import type { MessageUpdate } from 'puregram'
 import { session } from '@puregram/session'
 import { scenes, StepScene } from '@puregram/scenes'
 
-const signup = new StepScene('signup', [
+interface SignupState {
+  firstName?: string
+  age?: number
+}
+
+const signup = new StepScene<SignupState, MessageUpdate>('signup', [
   (message) => {
     if (message.scene.step.firstTime || !message.hasText()) {
       return message.send("what's your name?")
@@ -305,6 +311,12 @@ telegram.scenes.all()              // every registered scene
 ```
 
 ---
+
+## custom scenes
+
+a scene is any `SceneInterface`: `slug`, `enterHandler`, `leaveHandler` and an optional `dispatchHandler`. on every update that lands on an active scene the plugin calls `scene.dispatch()`, which runs `dispatchHandler` when the scene defines one and falls back to `enterHandler` otherwise (the pre-`dispatchHandler` behavior). `StepScene` defines `dispatchHandler` so its `enterHandler` fires only on entry
+
+`scene.navigationId` is a counter bumped by every `enter`, `leave` and `dispatch`. a long-running handler can read it before an `await` and compare afterwards to detect that the scene moved on; `StepScene` uses it to skip a stale `afterStep`
 
 ## options
 
