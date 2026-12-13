@@ -227,8 +227,7 @@ export class PollingTransport {
         return undefined
       }
 
-      const params: Record<string, unknown> & { [abortSignalKey]?: AbortSignal } = {
-        [abortSignalKey]: signal,
+      const params: Record<string, unknown> = {
         timeout: options.timeout ?? 15,
         allowed_updates: this.deps.tg.resolveAllowedUpdates(
           options.allowedUpdates ?? this.deps.tg.options.allowedUpdates
@@ -244,7 +243,7 @@ export class PollingTransport {
         params.offset = this.offset
       }
 
-      return this.deps.tg.api.getUpdates(params)
+      return this.deps.tg.api.getUpdates(Object.assign(params, { [abortSignalKey]: signal }))
     })
 
     if (generation !== this.generation) {
