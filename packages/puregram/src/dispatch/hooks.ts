@@ -33,6 +33,11 @@ export type RequestHookName =
 
 export type LifecycleHookName = 'onInit' | 'onShutdown'
 
+export interface LifecycleRunOptions {
+  onError?: (error: unknown) => void
+  stop?: () => boolean
+}
+
 interface Bucket<C> {
   high: Middleware<C>[]
   normal: Middleware<C>[]
@@ -145,14 +150,8 @@ export class HookRegistry {
       return
     }
 
-    if (name === 'onInit') {
-      await runChain(this.init, ctx)
-
-      return
-    }
-
-    if (name === 'onShutdown') {
-      await runChain(this.shutdown, ctx)
+    if (name === 'onInit' || name === 'onShutdown') {
+      await this.runLifecycle(name, ctx)
 
       return
     }
@@ -160,6 +159,45 @@ export class HookRegistry {
     throw new Error(`unknown hook: ${name}`)
   }
   /* eslint-enable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument */
+
+  /**
+   * runs every `onInit`/`onShutdown` hook in registration order. a hook that calls `next()` wraps the
+   * ones after it; one that doesn't still lets them run. `onError` keeps going past a throwing hook,
+   * `stop` ends the run before the next hook
+   */
+  async runLifecycle (name: LifecycleHookName, ctx: { tg: unknown }, options: LifecycleRunOptions = {}) {
+    const chain = name === 'onInit' ? [...this.init] : [...this.shutdown]
+    let i = 0
+
+    const step = async (): Promise<void> => {
+      if (i >= chain.length || options.stop?.() === true) {
+        return
+      }
+
+      const fn = chain[i++]
+      let advanced = false
+
+      try {
+        await fn?.(ctx, () => {
+          advanced = true
+
+          return step()
+        })
+      } catch (error) {
+        if (options.onError === undefined) {
+          throw error
+        }
+
+        options.onError(error)
+      }
+
+      if (!advanced) {
+        await step()
+      }
+    }
+
+    await step()
+  }
 
   // around-hook: wraps the actual api call. middlewares run outermost-first and reach the network
   // request when they call `next()`. with no middlewares registered the action runs directly
