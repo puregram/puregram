@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { base64urlEncode } from '../src/encoding'
 import { InlineMessageIdParseError } from '../src/errors'
 import { parseInlineMessageId } from '../src/parse'
+import { serializeInlineMessageId } from '../src/serialize'
 
 /** construct a 20-byte legacy fixture from raw fields */
 function buildLegacy (dcId: number, id: bigint, accessHash: bigint) {
@@ -116,11 +117,47 @@ describe('parseInlineMessageId — error cases', () => {
   })
 
   it('attaches the offending input to the error', () => {
+    expect.assertions(2)
+
     try {
       parseInlineMessageId('!!!not_base64')
     } catch (error) {
       expect(error).toBeInstanceOf(InlineMessageIdParseError)
-      expect((error as InlineMessageIdParseError).input).toBeDefined()
+      expect((error as InlineMessageIdParseError).input).toBe('!!!not_base64')
+    }
+  })
+
+  it('round-trips both canonical forms exactly', () => {
+    for (const size of [20, 24]) {
+      const raw = base64urlEncode(Uint8Array.from({ length: size }, (_, i) => 255 - i))
+
+      expect(serializeInlineMessageId(parseInlineMessageId(raw))).toBe(raw)
+    }
+  })
+
+  it('rejects non-canonical base64url', () => {
+    const valid = base64urlEncode(Uint8Array.from({ length: 20 }, (_, i) => i + 1))
+    const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'
+    const dirtyTail = alphabet[alphabet.indexOf(valid.at(-1) as string) + 1] as string
+    const cases = [
+      `${valid}!`,
+      `${valid}=`,
+      `${valid.slice(0, 10)}\n${valid.slice(10)}`,
+      `${valid.slice(0, -1)}${dirtyTail}`,
+      `${valid.slice(0, 4)}+${valid.slice(5)}`
+    ]
+
+    for (const input of cases) {
+      let thrown: unknown
+
+      try {
+        parseInlineMessageId(input)
+      } catch (error) {
+        thrown = error
+      }
+
+      expect(thrown, input).toBeInstanceOf(InlineMessageIdParseError)
+      expect((thrown as InlineMessageIdParseError).input).toBe(input)
     }
   })
 })
