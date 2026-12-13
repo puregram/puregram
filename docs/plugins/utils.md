@@ -42,7 +42,7 @@ pnpm add @puregram/utils
 
 ## `getCasinoValues(source)` — slot machine decoder
 
-when telegram delivers a 🎰 dice, `dice.value` is an integer in `1..64` that encodes the three symbols on the wheels. `getCasinoValues` decodes it into the `[left, middle, right]` symbol triple:
+when telegram delivers a 🎰 dice, `dice.value` is an integer in `1..64` that encodes the three symbols on the wheels. values outside that range (or non-integers) throw a `RangeError`. `getCasinoValues` decodes it into the `[left, middle, right]` symbol triple:
 
 ```ts
 import { Telegram } from 'puregram'
@@ -122,8 +122,9 @@ returns the native `Buffer` on Node, or the portable `buffer` implementation whe
 | `key` | `Uint8Array` | pre-derived HMAC key, including native or portable Buffer. mutually exclusive with `token` |
 | `token` | `string` | bot token; derives the key on each call. use `key` on hot paths |
 | `throwError` | `boolean` | default `false` — when `true`, throws on mismatch instead of returning `false` |
+| `expiresIn` | `number` | maximum age of `auth_date` in seconds. when set, older initData (or one without a numeric `auth_date`) is invalid. **recommended** — without it a captured initData validates forever |
 
-returns `true` when the hash matches. always throws when `initData` is missing its `hash` field — that's malformed input, not a hash mismatch
+returns `true` when the hash matches. always throws when `initData` is missing its `hash` field — that's malformed input, not a hash mismatch. initData that repeats a field name is invalid: the signature covers only one value of a duplicated key, so readers taking the first value would see unsigned data
 
 ### `WebApp.parseInitData(initData)` — split into fields
 
@@ -233,6 +234,7 @@ deepLink.videoChat({ username: 'mychannel', live: true })
 - **payloads** (`start`, `startgroup`, `startapp`, `startattach`) — 1-64 chars of `[A-Za-z0-9_-]` (base64url). not url-encoded — must already be in the allowed charset
 - **admin rights** — closed set: `change_info`, `post_messages`, `edit_messages`, `delete_messages`, `restrict_members`, `invite_users`, `pin_messages`, `manage_topics`, `promote_members`, `manage_video_chats`, `anonymous`, `manage_chat`, `post_stories`, `edit_stories`, `delete_stories`, `manage_direct_messages`
 - **mini-app mode** — `'compact'` or `'fullscreen'`
+- **video chat hash** — same charset as payloads
 - **choose targets** — subset of `'users'`, `'bots'`, `'groups'`, `'channels'`
 - **phone** (for `attachInChat`) — digits only, no `+` prefix
 - **share url / text** — free-form; these are `encodeURIComponent`-escaped
@@ -267,8 +269,10 @@ parseDeepLink('https://t.me/addstickers/Animals')
 
 the `type` field discriminates the union: `profile`, `message`, `bot-start`, `group-start`, `channel-start`, `mini-app`, `attach`, `game`, `video-chat`, `share`, `sticker-set`, `emoji-set`, `invite`. private `c/<id>/<msg>` links resolve the bare channel id to its bot api `-100…` form (so `chat.id` lines up with updates) via the same math as `toBotApiId`
 
+message and thread ids must be positive safe integers, otherwise the link is unparsed. `t.me/<chat>?attach=<bot>[&startattach=<payload>]` (the `attachInChat` form) parses as `{ type: 'attach', bot, chat: { username } | { phone }, payload? }`; `startAttach` links have no `chat`
+
 ::: warning
-`t.me/+<hash>` is read as a chat invite — a `+<phone>` profile link would be misread as an invite. `admin` / `choose` values are returned verbatim from the link
+`t.me/+<hash>` is read as a chat invite — a `+<phone>` profile link would be misread as an invite (only `t.me/+<phone>?attach=<bot>` is recognised as a phone). `admin` / `choose` values are returned verbatim from the link
 :::
 
 ## peer ids — bot api ↔ mtproto
@@ -318,6 +322,7 @@ import type {
   AttachChatTarget,       // { username: string } | { phone: string }
   ParsedDeepLink,         // discriminated by type
   DeepLinkChat,           // { username } | { id }
+  DeepLinkAttachChat,      // { username } | { phone }
   PeerType,               // 'user' | 'chat' | 'channel'
   ParsedPeerId,           // { type, id }
   StartOpts,
