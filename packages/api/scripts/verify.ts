@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises'
+import { readFile, readdir } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -34,6 +34,15 @@ async function main () {
 
     if (onDisk !== content) {
       console.error(`[verify] drift detected: ${name}`)
+      drifted++
+    }
+  }
+
+  const known = new Set(generatedFiles.map(([name]) => name))
+
+  for (const name of await readdir(generatedDir)) {
+    if (name.endsWith('.ts') && !known.has(name)) {
+      console.error(`[verify] stale file not in manifest: ${name}`)
       drifted++
     }
   }
