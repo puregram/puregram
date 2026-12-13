@@ -43,8 +43,6 @@ jobs:
 
       - name: typecheck examples
         run: yarn typecheck:examples
-        env:
-          NODE_OPTIONS: --max-old-space-size=6144
 
       - name: verify generated code
         run: yarn workspace @puregram/api verify
