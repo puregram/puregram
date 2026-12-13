@@ -52,3 +52,19 @@ describe('interpolated markdown media urls', () => {
     expect(blocksOf(rich.html`<img src="${video}"/>`)).toEqual(blocksOf(rich.html(`<img src="${video}"/>`)))
   })
 })
+
+describe('interpolated tg:// media urls', () => {
+  it('agrees with the literal form', () => {
+    const url = 'tg://photo?id=1'
+
+    expect(() => rich.md(`![](${url})`)).toThrow(/media must be its own block/)
+    expect(() => rich.md`![](${url})`).toThrow(/media must be its own block/)
+    expect(blocksOf(rich.md.lenient`![](${url})`)).toEqual(blocksOf(rich.md.lenient(`![](${url})`)))
+  })
+
+  it('keeps tg://emoji inline', () => {
+    const url = 'tg://emoji?id=1'
+
+    expect(blocksOf(rich.md`![](${url})`)).toEqual(blocksOf(rich.md(`![](${url})`)))
+  })
+})

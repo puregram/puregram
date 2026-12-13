@@ -494,7 +494,7 @@ class MarkdownParser {
         } as unknown as TelegramInputRichBlock
 
         if (url.includes('\u0001')) {
-          deferredMediaKind.add(mediaBlock)
+          deferredMediaKind.set(mediaBlock, this.lenient)
         }
 
         blocks.push(mediaBlock)

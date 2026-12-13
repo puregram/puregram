@@ -22,8 +22,8 @@ const DOCUMENT_EXTENSIONS = [
   'apk', 'exe', 'dmg', 'iso', 'deb', 'rpm'
 ]
 
-/** media blocks whose kind was inferred from a url still holding interpolation placeholders */
-export const deferredMediaKind = new WeakSet<object>()
+/** media blocks whose url still holds interpolation placeholders, mapped to whether the parse was lenient */
+export const deferredMediaKind = new WeakMap<object, boolean>()
 
 /** media kind by url extension — a block must pick its type before telegram sees the file */
 export function inferMediaKind (url: string) {

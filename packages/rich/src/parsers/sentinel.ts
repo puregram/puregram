@@ -9,6 +9,8 @@ import { deferredMediaKind, inferMediaKind } from '../media'
 import { isRichNode } from '../node'
 import { Rich } from '../rich'
 
+import { parseMarkdown } from './markdown'
+
 // SOH (0x01) is parsed verbatim by both dialect lexers (it is neither whitespace nor any
 // special syntax char), so it delimits interpolation slot indices inside the source string
 const SENTINEL_DELIM = '\u0001'
@@ -273,6 +275,18 @@ export function expandBlocks (blocks: readonly TelegramInputRichBlock[], slots: 
     if (block.type === 'paragraph' && typeof block.text === 'string') {
       out.push(...expandParagraph(block.text, slots))
       continue
+    }
+
+    const lenient = deferredMediaKind.get(block)
+
+    if (lenient !== undefined) {
+      const inner = (block as unknown as Record<string, { media: string }>)[block.type] as { media: string }
+      const media = expandString(inner.media, slots)
+
+      if (media.startsWith('tg://')) {
+        out.push(...parseMarkdown(`![](${media})`, { lenient }))
+        continue
+      }
     }
 
     out.push(expandBlock(block, slots))
