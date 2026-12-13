@@ -1,20 +1,33 @@
 /** adapter for a web `ReadableStream<string>` — drains it via a reader and yields the chunks */
-export async function * fromTextStream (stream: ReadableStream<string>): AsyncIterable<string> {
-  const reader = stream.getReader()
+export function fromTextStream (stream: ReadableStream<string>) {
+  return {
+    [Symbol.asyncIterator] () {
+      const reader = stream.getReader()
+      const finished = { value: undefined, done: true } as const
 
-  try {
-    while (true) {
-      const { value, done } = await reader.read()
+      return {
+        async next () {
+          while (true) {
+            const { value, done } = await reader.read()
 
-      if (done) {
-        return
-      }
+            if (done) {
+              reader.releaseLock()
 
-      if (typeof value === 'string' && value.length > 0) {
-        yield value
+              return finished
+            }
+
+            if (typeof value === 'string' && value.length > 0) {
+              return { value, done: false }
+            }
+          }
+        },
+        async return () {
+          await reader.cancel().catch(() => {})
+          reader.releaseLock()
+
+          return finished
+        }
       }
     }
-  } finally {
-    reader.releaseLock()
   }
 }

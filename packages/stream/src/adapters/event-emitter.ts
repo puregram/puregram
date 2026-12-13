@@ -80,9 +80,19 @@ export function fromEventEmitter (ee: EmitterLike, event = 'text') {
   ee.on('end', onEnd)
   ee.on('error', onError)
 
+  const onReturn = () => {
+    buffer.length = 0
+    onEnd()
+  }
+
   const iterable: AsyncIterable<string> = {
     [Symbol.asyncIterator] () {
       return {
+        return: () => {
+          onReturn()
+
+          return Promise.resolve({ value: undefined, done: true as const })
+        },
         next: () => new Promise<IteratorResult<string>>((resolve, reject) => {
           if (buffer.length > 0) {
             const value = buffer.shift() as string

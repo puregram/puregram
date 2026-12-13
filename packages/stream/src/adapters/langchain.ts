@@ -1,3 +1,5 @@
+import { mapText } from './iterate'
+
 /** langchain's stream emits either bare strings or `BaseMessageChunk`-shaped objects exposing `content` */
 type LangChainChunk = string | { content?: unknown }
 
@@ -33,12 +35,6 @@ function extractText (chunk: LangChainChunk) {
 }
 
 /** adapter for `await chain.stream(input)` — handles both string chunks and message-chunk objects */
-export async function * fromLangChain (source: AsyncIterable<LangChainChunk>): AsyncIterable<string> {
-  for await (const chunk of source) {
-    const text = extractText(chunk)
-
-    if (text.length > 0) {
-      yield text
-    }
-  }
+export function fromLangChain (source: AsyncIterable<LangChainChunk>) {
+  return mapText(source, extractText)
 }

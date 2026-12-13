@@ -1,4 +1,5 @@
 import type { TelegramMessage } from '@puregram/api'
+import { ApiError } from 'puregram/runtime'
 
 import {
   DEFAULT_EDIT_INTERVAL_MS, DEFAULT_MAX_EDIT_BACKOFF,
@@ -78,8 +79,40 @@ export interface StreamApi {
   sendMessageDraft: (params: Record<string, unknown>) => Promise<unknown>
 }
 
-const sleep = (ms: number) =>
-  ms <= 0 ? Promise.resolve() : new Promise<void>(resolve => setTimeout(resolve, ms))
+const GRAPHEME_LOOKBACK = 64
+
+const segmenter = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter() : undefined
+
+function retryAfterMs (err: unknown) {
+  if (!(err instanceof ApiError) || err.code !== 429) {
+    return 0
+  }
+
+  const seconds = err.parameters?.retry_after
+
+  return typeof seconds === 'number' && seconds > 0 ? seconds * 1000 : 0
+}
+
+function graphemeBoundary (text: string, room: number) {
+  if (segmenter === undefined) {
+    return undefined
+  }
+
+  const from = Math.max(room - GRAPHEME_LOOKBACK, 1)
+  let boundary: number | undefined
+
+  for (const { index } of segmenter.segment(text.slice(from, room + GRAPHEME_LOOKBACK))) {
+    if (from + index > room) {
+      break
+    }
+
+    if (index > 0) {
+      boundary = from + index
+    }
+  }
+
+  return boundary
+}
 
 function normalizeDraftId (offset: number, counter: number) {
   // draft_id must be a non-zero positive 32-bit int; folding 0 up to 1 would alias two offsets
@@ -106,6 +139,12 @@ function splitPoint (text: string, room: number, maxChunk: number, markup: boole
     if (space + 1 >= floor) {
       return space + 1
     }
+  }
+
+  const boundary = graphemeBoundary(text, room)
+
+  if (boundary !== undefined) {
+    return boundary
   }
 
   const high = room > 0 ? text.charCodeAt(room - 1) : 0
@@ -236,6 +275,7 @@ export async function runStream (api: StreamApi, opts: RunStreamOptions) {
   let dirty = false
   let lastDraftTs = 0
   let driftSleep = 0
+  let draftsPausedUntil = 0
   let wakeResolve: (() => void) | undefined
 
   const wake = () => {
@@ -269,6 +309,26 @@ export async function runStream (api: StreamApi, opts: RunStreamOptions) {
 
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion -- noUncheckedIndexedAccess
   const currentSlot = () => slots[slots.length - 1] as DraftSlot
+
+  const pause = async (ms: number) => {
+    if (ms <= 0) {
+      return
+    }
+
+    let timer: ReturnType<typeof setTimeout> | undefined
+
+    try {
+      await Promise.race([new Promise<void>((resolve) => {
+        timer = setTimeout(resolve, ms)
+      }), cancelled])
+    } finally {
+      clearTimeout(timer)
+    }
+  }
+
+  const pausedByFloodWait = (err: unknown) => {
+    draftsPausedUntil = Math.max(draftsPausedUntil, Date.now() + retryAfterMs(err))
+  }
 
   const pumpSource = async () => {
     const iterator = opts.source[Symbol.asyncIterator]()
@@ -369,6 +429,7 @@ export async function runStream (api: StreamApi, opts: RunStreamOptions) {
         lastDraftTs = Date.now()
       } catch (err) {
         // failed thinking placeholder shouldn't kill the stream — next draft tick retries
+        pausedByFloodWait(err)
         await opts.onError?.(err)
       }
     }
@@ -414,6 +475,13 @@ export async function runStream (api: StreamApi, opts: RunStreamOptions) {
         break
       }
 
+      if (dirty && Date.now() < draftsPausedUntil) {
+        result.skipped += 1
+        dirty = false
+
+        continue
+      }
+
       if (dirty) {
         const delta = editInterval - (Date.now() - lastDraftTs)
 
@@ -439,7 +507,7 @@ export async function runStream (api: StreamApi, opts: RunStreamOptions) {
             continue
           }
 
-          await sleep(delta); continue
+          await pause(delta); continue
         }
 
         driftSleep = 0
@@ -472,6 +540,7 @@ export async function runStream (api: StreamApi, opts: RunStreamOptions) {
           lastDraftTs = Date.now()
         } catch (err) {
           result.skipped += 1
+          pausedByFloodWait(err)
           await opts.onError?.(err)
         }
 

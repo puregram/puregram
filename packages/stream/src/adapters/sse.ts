@@ -1,7 +1,14 @@
 import { fromBytes } from './bytes'
+import { closingUpstream } from './iterate'
 
 /** adapter for raw `text/event-stream` bytes — yields each event's `data` as JSON, skipping openai's `[DONE]` */
-export async function * fromSSE<T = unknown> (source: AsyncIterable<Uint8Array>): AsyncIterable<T> {
+export function fromSSE<T = unknown> (source: AsyncIterable<Uint8Array>) {
+  const upstream = fromBytes(source)[Symbol.asyncIterator]()
+
+  return closingUpstream(parse<T>({ [Symbol.asyncIterator]: () => upstream }), upstream)
+}
+
+async function * parse<T> (decoded: AsyncIterable<string>): AsyncGenerator<T> {
   let buffer = ''
   let data: string[] = []
 
@@ -35,7 +42,7 @@ export async function * fromSSE<T = unknown> (source: AsyncIterable<Uint8Array>)
     }
   }
 
-  for await (const text of fromBytes(source)) {
+  for await (const text of decoded) {
     buffer += text
     yield * consume(false)
   }
