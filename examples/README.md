@@ -5,11 +5,13 @@
 ## how to run
 
 ```sh
-cp .env.example .env
-# fill in TOKEN= with a token from @BotFather
-yarn install                              # from repo root
-yarn workspace examples dev <path>        # e.g. core/getting-started/hello-world
+cp examples/.env.example examples/.env   # from the repo root
+# fill in TOKEN= in examples/.env with a token from @BotFather
+yarn install
+yarn workspace examples dev src/core/getting-started/hello-world.ts
 ```
+
+the path is relative to the `examples/` directory and includes the `.ts` extension
 
 bundled examples (`examples/src/...`) run via `tsx watch --env-file=.env`. node 22.6+ users can also run them with `node --experimental-strip-types --env-file=.env` directly
 
