@@ -127,3 +127,30 @@ describe('runRequest', () => {
     expect(trace).toEqual(['before', 'intercept-req', 'intercept-res', 'after'])
   })
 })
+
+describe('runRequest long polling deadline', () => {
+  const slowClient = (delayMs: number) => ({
+    request: (input: { init: RequestInit }) => new Promise<{ status: number, json: () => Promise<unknown> }>((resolve, reject) => {
+      const signal = input.init.signal as AbortSignal
+
+      signal.addEventListener('abort', () => reject(new Error('aborted')))
+      setTimeout(() => resolve({ status: 200, json: () => Promise.resolve({ ok: true, result: [] }) }), delayMs)
+    })
+  })
+
+  it('allows getUpdates to hold the connection for its timeout on top of apiTimeout', async () => {
+    const deps = baseDeps(slowClient(120))
+
+    deps.options.apiTimeout = 50
+
+    await expect(runRequest(deps, 'getUpdates', { timeout: 0.1 })).resolves.toEqual([])
+  })
+
+  it('still aborts other methods at apiTimeout', async () => {
+    const deps = baseDeps(slowClient(120))
+
+    deps.options.apiTimeout = 50
+
+    await expect(runRequest(deps, 'getMe', { timeout: 0.1 })).rejects.toThrow('aborted')
+  })
+})

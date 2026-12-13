@@ -134,7 +134,8 @@ async function runOnce (
   delete params.suppress
 
   const controller = new AbortController()
-  const timeout = setTimeout(() => controller.abort(), deps.options.apiTimeout)
+  const longPollMs = method === 'getUpdates' && typeof params.timeout === 'number' ? params.timeout * 1000 : 0
+  const timeout = setTimeout(() => controller.abort(), deps.options.apiTimeout + longPollMs)
 
   const ctx: RequestContext = { method, params, init: { method: 'GET', signal: controller.signal } }
 
