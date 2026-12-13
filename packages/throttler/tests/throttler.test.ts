@@ -1,7 +1,7 @@
 import type { RequestContext, Telegram } from 'puregram'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { throttler, ThrottlerDroppedError, type ThrottlerExtension } from '../src/throttler'
+import { throttler, ThrottlerDroppedError, type ThrottlerExtension, ThrottlerShutdownError } from '../src/throttler'
 
 type Hook = (ctx: RequestContext, next: () => Promise<void>) => unknown
 
@@ -548,5 +548,129 @@ describe('throttler — per-method overrides', () => {
 
     expect(Date.now()).toBe(0)
     expect(env.ext.chatWindows).toBe(2)
+  })
+})
+
+describe('throttler — implicit sweep', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('drops idle chat and group windows without a manual sweep', async () => {
+    const env = setup({ globalPerSec: 1000 })
+
+    for (let i = 1; i <= 200; i++) {
+      await env.run(ctx('sendMessage', { chat_id: i }))
+    }
+
+    await env.run(ctx('sendMessage', { chat_id: -1 }))
+
+    expect(env.ext.chatWindows).toBe(200)
+
+    await vi.advanceTimersByTimeAsync(120_000)
+    await env.run(ctx('sendMessage', { chat_id: 999 }))
+
+    expect(env.ext.chatWindows).toBe(1)
+    expect(env.ext.groupWindows).toBe(0)
+  })
+
+  it('keeps the limit for a chat that is still queued while sweeping', async () => {
+    const env = setup({ globalPerSec: 1000 })
+    const order: number[] = []
+
+    await env.run(ctx('sendMessage', { chat_id: 1 }))
+
+    const queued = [2, 3].map(n => env.run(ctx('sendMessage', { chat_id: 1 })).then(() => order.push(n)))
+
+    await vi.advanceTimersByTimeAsync(10_000)
+    await Promise.all(queued)
+
+    expect(order).toEqual([2, 3])
+  })
+})
+
+describe('throttler — drop mode', () => {
+  it('does not burn a global slot for a dropped request', async () => {
+    vi.useFakeTimers()
+
+    try {
+      const env = setup({ globalPerSec: 3, perChatPerSec: 1, maxQueueDepth: 1, mode: 'drop' })
+
+      await env.run(ctx('sendMessage', { chat_id: 1 }))
+
+      const waiting = env.run(ctx('sendMessage', { chat_id: 1 }))
+
+      await expect(env.run(ctx('sendMessage', { chat_id: 1 }))).rejects.toBeInstanceOf(ThrottlerDroppedError)
+      await expect(env.run(ctx('sendMessage', { chat_id: 1 }))).rejects.toBeInstanceOf(ThrottlerDroppedError)
+
+      let other = false
+
+      const sentOther = env.run(ctx('sendMessage', { chat_id: 2 })).then(() => {
+        other = true
+      })
+
+      await vi.advanceTimersByTimeAsync(0)
+
+      expect(other).toBe(true)
+
+      await vi.advanceTimersByTimeAsync(1_000)
+      await Promise.all([waiting, sentOther])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})
+
+describe('throttler — limit validation', () => {
+  it.each([
+    { globalPerSec: 0 },
+    { perChatPerSec: 0 },
+    { perGroupPerMin: -1 },
+    { perChatPerSec: Number.NaN },
+    { perMethod: { sendVideo: { perChatPerSec: 0 } } }
+  ])('rejects %j at construction', (opts) => {
+    expect(() => throttler(opts)).toThrow(RangeError)
+  })
+})
+
+describe('throttler — shutdown', () => {
+  it('rejects queued acquires and clears timers, then works again', async () => {
+    vi.useFakeTimers()
+
+    try {
+      const hooks: Record<string, Hook> = {}
+      const tg = {
+        useHook (name: string, fn: Hook) {
+          hooks[name] = fn
+
+          return tg
+        }
+      } as unknown as Telegram
+
+      throttler({ perChatPerSec: 1 }).install(tg)
+
+      const noop = () => Promise.resolve()
+      const run = (chat: number) => hooks.onBeforeRequest?.(ctx('sendMessage', { chat_id: chat }), noop) as Promise<void>
+
+      await run(1)
+
+      const queued = run(1)
+      const settled = queued.catch((e: unknown) => e)
+
+      await vi.advanceTimersByTimeAsync(10)
+      await hooks.onShutdown?.({ tg } as never, noop)
+
+      expect(await settled).toBeInstanceOf(ThrottlerShutdownError)
+      expect(vi.getTimerCount()).toBe(0)
+
+      await vi.advanceTimersByTimeAsync(2_000)
+      await expect(run(1)).resolves.toBeUndefined()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

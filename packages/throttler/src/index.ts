@@ -17,6 +17,7 @@ export {
 export {
   throttler,
   ThrottlerDroppedError,
+  ThrottlerShutdownError,
   type ThrottlerExtension,
   type ThrottlerOptions
 } from './throttler'

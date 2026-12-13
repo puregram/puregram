@@ -27,6 +27,18 @@ export class ThrottlerDroppedError extends Error {
   }
 }
 
+/** error raised when `tg.shutdown()` rejects a request still waiting for a throttler slot */
+export class ThrottlerShutdownError extends Error {
+  /** the bot api method whose request was rejected */
+  public readonly method: string
+
+  constructor (method: string) {
+    super(`throttler: rejected ${method} — shutting down`)
+    this.name = 'ThrottlerShutdownError'
+    this.method = method
+  }
+}
+
 /**
  * per-method override of the per-chat / per-group caps. unspecified fields fall back
  * to the top-level defaults. methods listed here get isolated buckets — `sendVideo`
@@ -82,7 +94,7 @@ export interface ThrottlerExtension {
   readonly chatWindows: number
   /** number of distinct per-group windows currently tracked */
   readonly groupWindows: number
-  /** drop expired buckets — runs implicitly on every acquire; exposed for tests/observability */
+  /** drop expired buckets — also runs implicitly, at most every few seconds, as requests are acquired */
   sweep: () => void
 }
 
@@ -114,12 +126,17 @@ const defaultExtractChatId = (
 
 const defaultExtractIsGroup = (chatId: number) => chatId < 0
 
-const sleep = (ms: number) =>
-  ms <= 0 ? Promise.resolve() : new Promise<void>(resolve => setTimeout(resolve, ms))
+const SWEEP_INTERVAL_MS = 5_000
+
+const assertLimit = (name: string, value: number) => {
+  if (Number.isNaN(value) || value <= 0) {
+    throw new RangeError(`throttler: ${name} must be a positive number, got ${value}`)
+  }
+}
 
 interface BucketHandle {
   readonly key: string
-  readonly window: SlidingWindow
+  readonly window: () => SlidingWindow
 }
 
 /**
@@ -141,6 +158,20 @@ export function throttler (options: ThrottlerOptions = {}) {
   const maxQueueDepth = options.maxQueueDepth ?? Infinity
   const mode = options.mode ?? 'queue'
   const excluded = new Set(options.excludeMethods ?? DEFAULT_EXCLUDED_METHODS)
+
+  assertLimit('globalPerSec', globalPerSec)
+  assertLimit('perChatPerSec', perChatPerSec)
+  assertLimit('perGroupPerMin', perGroupPerMin)
+
+  for (const [method, limits] of Object.entries(perMethod)) {
+    if (limits.perChatPerSec !== undefined) {
+      assertLimit(`perMethod.${method}.perChatPerSec`, limits.perChatPerSec)
+    }
+
+    if (limits.perGroupPerMin !== undefined) {
+      assertLimit(`perMethod.${method}.perGroupPerMin`, limits.perGroupPerMin)
+    }
+  }
 
   const globalWindow = createWindow(globalPerSec, GLOBAL_WINDOW_MS)
   const chatRegistry = new BucketRegistry(perChatPerSec, PER_CHAT_WINDOW_MS)
@@ -182,6 +213,49 @@ export function throttler (options: ThrottlerOptions = {}) {
   const tail = new Map<string, Promise<void>>()
 
   let pending = 0
+  let generation = 0
+  let lastSweep = Date.now()
+  const sleepers = new Set<() => void>()
+
+  const sleep = (ms: number, method: string) => new Promise<void>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      sleepers.delete(abort)
+      resolve()
+    }, ms)
+
+    const abort = () => {
+      clearTimeout(timer)
+      reject(new ThrottlerShutdownError(method))
+    }
+
+    sleepers.add(abort)
+  })
+
+  const sweep = () => {
+    const now = Date.now()
+
+    lastSweep = now
+    chatRegistry.sweep(now, key => queueDepth.has(key))
+    groupRegistry.sweep(now, key => queueDepth.has(key))
+
+    for (const [method, reg] of methodChatRegistries) {
+      reg.sweep(now, key => queueDepth.has(`${method}:${key}`))
+    }
+
+    for (const [method, reg] of methodGroupRegistries) {
+      reg.sweep(now, key => queueDepth.has(`${method}:${key}`))
+    }
+  }
+
+  const shutdown = () => {
+    generation++
+
+    for (const abort of sleepers) {
+      abort()
+    }
+
+    sleepers.clear()
+  }
 
   const incQueue = (key: string) => {
     const d = (queueDepth.get(key) ?? 0) + 1
@@ -234,13 +308,23 @@ export function throttler (options: ThrottlerOptions = {}) {
 
   /** acquire a slot on every bucket in order. returns once all windows have room and have recorded our hit */
   const acquire = async (method: string, handles: BucketHandle[]) => {
-    for (const handle of handles) {
-      if (mode === 'drop') {
-        const depth = queueDepth.get(handle.key) ?? 0
+    const startedIn = generation
 
-        if (depth >= maxQueueDepth) {
+    if (Date.now() - lastSweep >= SWEEP_INTERVAL_MS) {
+      sweep()
+    }
+
+    if (mode === 'drop') {
+      for (const handle of handles) {
+        if ((queueDepth.get(handle.key) ?? 0) >= maxQueueDepth) {
           throw new ThrottlerDroppedError(method, handle.key)
         }
+      }
+    }
+
+    for (const handle of handles) {
+      if (mode === 'drop' && (queueDepth.get(handle.key) ?? 0) >= maxQueueDepth) {
+        throw new ThrottlerDroppedError(method, handle.key)
       }
 
       incQueue(handle.key)
@@ -249,15 +333,20 @@ export function throttler (options: ThrottlerOptions = {}) {
       try {
         await withMutex(handle.key, async () => {
           while (true) {
-            const wait = handle.window.msUntilSlot(Date.now())
+            if (generation !== startedIn) {
+              throw new ThrottlerShutdownError(method)
+            }
+
+            const window = handle.window()
+            const wait = window.msUntilSlot(Date.now())
 
             if (wait === 0) {
-              handle.window.record(Date.now())
+              window.record(Date.now())
 
               return
             }
 
-            await sleep(wait)
+            await sleep(wait, method)
           }
         })
       } finally {
@@ -278,7 +367,7 @@ export function throttler (options: ThrottlerOptions = {}) {
         }
 
         const handles: BucketHandle[] = [
-          { key: 'global', window: globalWindow }
+          { key: 'global', window: () => globalWindow }
         ]
 
         const chatId = extractChatId(ctx.method, ctx.params)
@@ -290,18 +379,24 @@ export function throttler (options: ThrottlerOptions = {}) {
             const registry = hasOverride ? getMethodGroupRegistry(ctx.method) : groupRegistry
             const key = hasOverride ? `${ctx.method}:group:${chatId}` : `group:${chatId}`
 
-            handles.push({ key, window: registry.get(`group:${chatId}`) })
+            handles.push({ key, window: () => registry.get(`group:${chatId}`) })
           } else {
             const registry = hasOverride ? getMethodChatRegistry(ctx.method) : chatRegistry
             const key = hasOverride ? `${ctx.method}:chat:${chatId}` : `chat:${chatId}`
 
-            handles.push({ key, window: registry.get(`chat:${chatId}`) })
+            handles.push({ key, window: () => registry.get(`chat:${chatId}`) })
           }
         }
 
         await acquire(ctx.method, handles)
         await next()
       }, { priority: 'high' })
+
+      tg.useHook('onShutdown', () => {
+        shutdown()
+
+        return Promise.resolve()
+      })
 
       const ext: ThrottlerExtension = {
         get pending () {
@@ -325,20 +420,7 @@ export function throttler (options: ThrottlerOptions = {}) {
 
           return total
         },
-        sweep: () => {
-          const now = Date.now()
-
-          chatRegistry.sweep(now)
-          groupRegistry.sweep(now)
-
-          for (const reg of methodChatRegistries.values()) {
-            reg.sweep(now)
-          }
-
-          for (const reg of methodGroupRegistries.values()) {
-            reg.sweep(now)
-          }
-        }
+        sweep
       }
 
       return ext

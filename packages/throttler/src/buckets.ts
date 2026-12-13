@@ -95,10 +95,10 @@ export class BucketRegistry {
     return w
   }
 
-  /** drop windows whose timestamps have all expired — keeps memory bounded */
-  sweep (now: number) {
+  /** drop windows whose timestamps have all expired, except keys `busy` reports as in use — keeps memory bounded */
+  sweep (now: number, busy?: (key: string) => boolean) {
     for (const [key, w] of this.map) {
-      if (w.size(now) === 0) {
+      if (w.size(now) === 0 && busy?.(key) !== true) {
         this.map.delete(key)
       }
     }
