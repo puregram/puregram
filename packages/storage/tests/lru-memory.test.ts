@@ -108,4 +108,36 @@ describe('LruMemoryStorage', () => {
 
     expect(await collectKeys(s)).toEqual(['a', 'c', 'b'])
   })
+
+  it.each(['keys', 'values', 'entries'] as const)('%s() finishes when get() is called mid-iteration', async (method) => {
+    const s = new LruMemoryStorage<number>({ max: 5 })
+
+    await s.set('a', 1)
+
+    const it = s[method]()[Symbol.asyncIterator]()
+    const first = await it.next()
+
+    expect(first.done).toBe(false)
+
+    await s.get('a')
+
+    expect((await it.next()).done).toBe(true)
+  })
+
+  it('iterates a snapshot in oldest to newest order while gets reorder', async () => {
+    const s = new LruMemoryStorage<number>({ max: 5 })
+
+    await s.set('a', 1)
+    await s.set('b', 2)
+    await s.set('c', 3)
+
+    const seen: string[] = []
+
+    for await (const k of s.keys()) {
+      seen.push(k)
+      await s.get(k)
+    }
+
+    expect(seen).toEqual(['a', 'b', 'c'])
+  })
 })
