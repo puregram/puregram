@@ -27,22 +27,30 @@ const makeBot = () => {
 }
 
 describe('stream with several bots', () => {
-  for (const [first, second] of [['a', 'b'], ['b', 'a']] as const) {
-    it(`update.stream of ${first} never goes through ${second}`, async () => {
-      const bots = { a: makeBot(), b: makeBot() }
+  for (const target of ['a', 'b', 'c'] as const) {
+    it(`update.stream of ${target} never goes through the other bots`, async () => {
+      const bots = { a: makeBot(), b: makeBot(), c: makeBot() }
 
-      await bots[first].env.inject(privateMessage(1))
+      await bots[target].env.inject(privateMessage(1))
 
-      expect(bots[first].env.callsTo('sendMessage')).toHaveLength(1)
-      expect(bots[first].env.callsTo('sendMessageDraft').length).toBeGreaterThan(0)
-      expect(bots[first].actives.some(list => list.length === 1)).toBe(true)
-      expect(bots[second].env.callsTo('sendMessage')).toEqual([])
-      expect(bots[second].env.callsTo('sendMessageDraft')).toEqual([])
-      expect(bots[second].tg.stream.active).toEqual([])
-      expect(bots[second].actives).toEqual([])
+      expect(bots[target].env.callsTo('sendMessage')).toHaveLength(1)
+      expect(bots[target].env.callsTo('sendMessageDraft').length).toBeGreaterThan(0)
+      expect(bots[target].actives.some(list => list.length === 1)).toBe(true)
 
-      await bots.a.env.shutdown()
-      await bots.b.env.shutdown()
+      for (const [name, bot] of Object.entries(bots)) {
+        if (name === target) {
+          continue
+        }
+
+        expect(bot.env.callsTo('sendMessage')).toEqual([])
+        expect(bot.env.callsTo('sendMessageDraft')).toEqual([])
+        expect(bot.tg.stream.active).toEqual([])
+        expect(bot.actives).toEqual([])
+      }
+
+      for (const bot of Object.values(bots)) {
+        await bot.env.shutdown()
+      }
     })
   }
 })
