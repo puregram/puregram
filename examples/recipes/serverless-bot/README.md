@@ -28,11 +28,14 @@ yarn tgcloud migrate
 
 login uses the **serverless CLI access token** from BotFather, not the bot API token. review the migration before applying it: `kvTable('sessions')` defines the storage columns and expiry index. constructing `TelegramStorage` does not create tables
 
-after editing the recipe, `yarn deploy` rebuilds and pushes. migrate when the schema changes. the bot stores the previous message per user/chat and replies with an acknowledge button. `/remind` counts reminders per chat in `kv` and enqueues the `remind` task, which sends `reminder #n` ten seconds later. the example leaves whole-session expiry disabled; set `ttlMs` on the store to expire inactive sessions
+after editing the recipe, `yarn deploy` rebuilds and pushes. migrate when the schema changes. the bot stores the previous message per user/chat (cut to fit telegram's 4096-character message limit, counted in utf-16 units, with a trailing `…`) and replies with an acknowledge button. `/remind` counts reminders per chat in `kv` and enqueues the `remind` task, which sends `reminder #n` ten seconds later. the example leaves whole-session expiry disabled; set `ttlMs` on the store to expire inactive sessions
 
 ## try a local change without publishing
 
+from `examples/recipes/serverless-bot`, rebuild first so `tgcloud/` matches `src/`:
+
 ```sh
+yarn build
 yarn tgcloud run handlers/message '{ chat: { id: 1 }, from: { id: 1, is_bot: false, first_name: "test" }, text: "hello" }'
 ```
 
