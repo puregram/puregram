@@ -12,7 +12,7 @@ import type { ResolvedTelegramOptions, RetryOnFloodWaitOptions } from '../option
 import { replyAls } from '../transport/webhook/reply'
 
 import { mergeDefaultParams } from './default-params'
-import { redactThrown } from './redact'
+import { maskSecretParams, redactThrown } from './redact'
 
 const debug = createDebug('puregram:api')
 // full request params + raw response body — noisy, lives on its own child namespace
@@ -215,7 +215,7 @@ async function runOnce (
     debug('-> %s', method)
 
     if (debugRaw.enabled) {
-      debugRaw('-> %s %s', method, inspect(params, { depth: null }))
+      debugRaw('-> %s %s', method, inspect(maskSecretParams(params), { depth: null }))
     }
 
     return await deps.hooks.runApiCall(ctx, async () => {

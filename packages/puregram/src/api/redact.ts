@@ -1,9 +1,17 @@
 const MASK = '<token>'
 
+const SECRET_PARAMS = ['secret_token', 'provider_token']
+
 function variants (token: string) {
   const encoded = encodeURIComponent(token)
 
-  return encoded === token ? [token] : [token, encoded]
+  if (encoded === token) {
+    return [token]
+  }
+
+  const lowerHex = encoded.replace(/%[0-9A-F]{2}/g, escape => escape.toLowerCase())
+
+  return lowerHex === encoded ? [token, encoded] : [token, encoded, lowerHex]
 }
 
 function mask (value: string, tokens: string[]) {
@@ -62,6 +70,23 @@ export function redactToken (error: unknown, token: string, depth = 0) {
 /** replace the bot token with `<token>` in a string */
 export function redactString (value: string, token: string) {
   return token ? mask(value, variants(token)) : value
+}
+
+/** copy of request params with secret values (webhook secret, payment provider token) masked, for logging */
+export function maskSecretParams (params: Record<string, unknown>) {
+  if (!SECRET_PARAMS.some(key => key in params)) {
+    return params
+  }
+
+  const masked = { ...params }
+
+  for (const key of SECRET_PARAMS) {
+    if (key in masked) {
+      masked[key] = '<secret>'
+    }
+  }
+
+  return masked
 }
 
 /** redact the bot token from anything thrown: strings are masked, errors are scrubbed in place */

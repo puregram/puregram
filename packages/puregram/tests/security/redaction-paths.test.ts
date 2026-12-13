@@ -1,5 +1,5 @@
 import type { TelegramBotFullInfo } from '@puregram/api'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { Telegram } from '../../src/telegram'
 
@@ -71,5 +71,61 @@ describe('token redaction on less common error paths', () => {
       expect(error.message).toContain('connection reset')
       expect(error.message).not.toContain(TOKEN)
     }
+  })
+})
+
+describe('raw debug output', () => {
+  const previous = process.env.PUREGRAM_DEBUG
+
+  afterEach(() => {
+    process.env.PUREGRAM_DEBUG = previous
+    vi.restoreAllMocks()
+  })
+
+  it('masks secret request params', async () => {
+    process.env.PUREGRAM_DEBUG = 'puregram:api:raw'
+    const written: string[] = []
+
+    vi.spyOn(process.stderr, 'write').mockImplementation((chunk: unknown) => {
+      written.push(String(chunk))
+
+      return true
+    })
+
+    const tg = new Telegram({
+      token: TOKEN,
+      bot: STUB_BOT,
+      httpClient: { request: () => Promise.resolve(new Response(JSON.stringify({ ok: true, result: true }))) }
+    })
+
+    await tg.api.setWebhook({ url: 'https://example.com/hook', secret_token: 'webhook-secret-value' })
+    await tg.api.createInvoiceLink({
+      title: 't',
+      description: 'd',
+      payload: 'p',
+      provider_token: 'provider-secret-value',
+      currency: 'USD',
+      prices: [{ label: 'x', amount: 1 }]
+    })
+
+    const output = written.join('')
+
+    expect(output).toContain('setWebhook')
+    expect(output).not.toContain('webhook-secret-value')
+    expect(output).not.toContain('provider-secret-value')
+  })
+
+  it('masks a url-encoded token with lowercase hex', async () => {
+    const encoded = encodeURIComponent(TOKEN).replace('%3A', '%3a')
+    const tg = new Telegram({
+      token: TOKEN,
+      bot: STUB_BOT,
+      httpClient: { request: () => Promise.reject(new Error(`failed ${encoded}`)) }
+    })
+
+    const error = await tg.api.getMe().catch((caught: unknown) => caught) as Error
+
+    expect(error.message).not.toContain(encoded)
+    expect(error.message).toContain('<token>')
   })
 })
