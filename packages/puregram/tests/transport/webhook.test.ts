@@ -428,6 +428,32 @@ describe('webhook reply (transparent)', () => {
 
     await tg.shutdown()
   })
+  it('sends a safe call over http once the response went out without it', async () => {
+    const { client, calls } = recordingClient()
+    const tg = new Telegram({ token: 'X', bot: STUB_BOT, httpClient: client })
+    const gate = Promise.withResolvers<void>()
+    const result = Promise.withResolvers<unknown>()
+
+    tg.onMessage(async (update) => {
+      await gate.promise
+      result.resolve(await tg.api.sendChatAction({ chat_id: update.raw.chat.id, action: 'typing' }))
+    })
+
+    const response = await tg.webhookHandler({ timeoutMilliseconds: 1 })({
+      method: 'POST',
+      headers: {},
+      body: { update_id: 1, message: { message_id: 1, date: 0, chat: { id: 5, type: 'private' }, text: 'x' } }
+    })
+
+    expect(response.body).toBe('')
+
+    gate.resolve()
+
+    expect(await result.promise).toBe(true)
+    expect(calls).toContain('sendChatAction')
+
+    await tg.shutdown()
+  })
 })
 
 describe('webhook reply across clients', () => {

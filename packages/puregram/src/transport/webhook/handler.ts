@@ -121,6 +121,8 @@ async function runWithReplySlot (
     }
   }
 
+  slot.consumed = true
+
   if (slot.payload) {
     return {
       status: 200,
