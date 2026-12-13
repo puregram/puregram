@@ -301,6 +301,8 @@ rateLimit({ storage: new RedisStorage() })
 
 see [`@puregram/storage`](../storage) for the full `KVStorage<V>` contract
 
+hits are serialized per key within one process; enforcing a limit across processes sharing a backend needs an atomic backend operation, which `KVStorage` get/set cannot provide
+
 ---
 
 ## `telegram.rateLimit` reference

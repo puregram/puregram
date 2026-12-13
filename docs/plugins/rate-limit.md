@@ -228,6 +228,8 @@ rateLimit({
 })
 ```
 
+hits are serialized per key within one process; enforcing a limit across processes sharing a backend needs an atomic backend operation, which `KVStorage` get/set cannot provide
+
 ## `tg.rateLimit` reference
 
 ```ts
