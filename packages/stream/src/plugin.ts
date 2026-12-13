@@ -224,6 +224,19 @@ export function stream () {
       // swallow the update from the bot's own onStoppedMessageGeneration
       tg.onStoppedMessageGeneration((_update, next) => next())
 
+      const claimedOffsets = new Set<number>()
+      const claimOffset = (preferred: number) => {
+        let offset = preferred
+
+        while (claimedOffsets.has(offset)) {
+          offset = (offset + DRAFT_IDS_PER_RUN) >>> 0
+        }
+
+        claimedOffsets.add(offset)
+
+        return offset
+      }
+
       const run = async (chatId: number, options: StreamCallOptions, source: StreamSource, offset: number) => {
         const { draftIdOffset, ...rest } = options
         const entry: LiveRun = {
@@ -233,6 +246,9 @@ export function stream () {
           canStop: options.canStop === true
         }
 
+        const claimed = draftIdOffset === undefined ? claimOffset(offset) : undefined
+        const resolvedOffset = draftIdOffset ?? claimed ?? offset
+
         live.add(entry)
 
         try {
@@ -241,10 +257,14 @@ export function stream () {
             chatId,
             source: normalize(source),
             stop: entry,
-            draftIdOffset: draftIdOffset ?? offset
+            draftIdOffset: resolvedOffset
           })
         } finally {
           live.delete(entry)
+
+          if (claimed !== undefined) {
+            claimedOffsets.delete(claimed)
+          }
         }
       }
 
