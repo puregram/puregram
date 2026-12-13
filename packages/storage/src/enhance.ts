@@ -14,6 +14,7 @@ export interface EnhanceStorageOptions {
    * `migrations[1]` upgrades v0 (unversioned legacy data) to v1, `migrations[2]`
    * runs after to upgrade v1 to v2, and so on. the latest key wins as the
    * "current version" written by `set`
+   * a migration must not call back into the same wrapper for the same key, it would wait on itself
    */
   migrations?: Record<number, (data: unknown) => unknown>
 }
@@ -76,6 +77,8 @@ export function enhanceStorage<V> (base: KVStorage<unknown>, opts: EnhanceStorag
     return current as V
   }
 
+  const unchanged = async (key: string, raw: unknown) => JSON.stringify(await base.get(key)) === JSON.stringify(raw)
+
   const tails = new Map<string, Promise<void>>()
 
   const exclusive = <T>(key: string, task: () => Promise<T>) => {
@@ -103,7 +106,9 @@ export function enhanceStorage<V> (base: KVStorage<unknown>, opts: EnhanceStorag
 
       if (isEnvelope(raw)) {
         if (isExpired(raw)) {
-          await base.delete(key)
+          if (await unchanged(key, raw)) {
+            await base.delete(key)
+          }
 
           return undefined
         }
@@ -116,7 +121,9 @@ export function enhanceStorage<V> (base: KVStorage<unknown>, opts: EnhanceStorag
             envelope.__exp = raw.__exp
           }
 
-          await base.set(key, envelope)
+          if (await unchanged(key, raw)) {
+            await base.set(key, envelope)
+          }
 
           return migrated
         }
@@ -128,7 +135,9 @@ export function enhanceStorage<V> (base: KVStorage<unknown>, opts: EnhanceStorag
       const migrated = await runMigrations(raw, 0)
       const envelope: Envelope<V> = { __v: target, data: migrated }
 
-      await base.set(key, envelope)
+      if (await unchanged(key, raw)) {
+        await base.set(key, envelope)
+      }
 
       return migrated
     }),
@@ -156,7 +165,9 @@ export function enhanceStorage<V> (base: KVStorage<unknown>, opts: EnhanceStorag
       }
 
       if (isEnvelope(raw) && isExpired(raw)) {
-        await base.delete(key)
+        if (await unchanged(key, raw)) {
+          await base.delete(key)
+        }
 
         return false
       }
