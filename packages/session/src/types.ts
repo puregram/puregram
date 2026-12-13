@@ -39,6 +39,8 @@ export type AnyUpdate = UpdateKindMap[keyof UpdateKindMap] | CustomUpdate
  * ```
  */
 export interface StorageKeyDescriptor {
+  /** business connection segment, prefixed `business:<id>` and placed first */
+  business?: string | undefined
   /** user-scoped segment, prefixed `user:<id>` */
   user?: number | string | undefined
   /** chat-scoped segment, prefixed `chat:<id>` */
@@ -60,7 +62,8 @@ export interface SessionOptions {
    * (legacy mode), a {@link StorageKeyDescriptor} (composite key), or `undefined`
    * to skip session for that update
    *
-   * default: `(u) => ({ chat: u.chat?.id, user: u.from?.id })` — chat-scoped per user
+   * default: `(u) => ({ chat: u.chat?.id, user: u.from?.id })` — chat-scoped per user,
+   * plus a leading `business:<connection id>` segment for business updates
    */
   getStorageKey?: (update: AnyUpdate) => string | StorageKeyDescriptor | undefined
   /** initial session value when storage is empty (default: `() => ({})`) */

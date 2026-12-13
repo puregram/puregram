@@ -10,6 +10,7 @@ interface KeyResolvable {
   senderChat?: { id?: number | string }
   chat?: { id?: number | string }
   chatId?: number | string
+  businessConnectionId?: string
   messageThreadId?: number | string
 }
 
@@ -23,6 +24,10 @@ const defaultGetStorageKey = (update: AnyUpdate) => {
   }
 
   const descriptor: StorageKeyDescriptor = {}
+
+  if (typeof u.businessConnectionId === 'string' && u.businessConnectionId.length !== 0) {
+    descriptor.business = u.businessConnectionId
+  }
 
   if (typeof chatId === 'number') {
     descriptor.chat = chatId
@@ -43,6 +48,10 @@ const normalizeKey = (raw: string | StorageKeyDescriptor) => {
   }
 
   const parts: string[] = []
+
+  if (raw.business !== undefined) {
+    parts.push(`business:${raw.business}`)
+  }
 
   if (raw.user !== undefined) {
     parts.push(`user:${raw.user}`)
