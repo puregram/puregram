@@ -78,4 +78,45 @@ describe('createWaitForMiddleware', () => {
     expect(next).toHaveBeenCalledOnce()
     expect(reg.size('message')).toBe(1)
   })
+
+  it('rejects the waiter with the transform error without rejecting dispatch', async () => {
+    const reg = new WaiterRegistry()
+    const boom = new Error('boom')
+    const waiter = new Waiter<'message'>('message', {
+      transform: () => {
+        throw boom
+      }
+    })
+
+    reg.register(waiter)
+
+    const mw = createWaitForMiddleware(reg)
+    const next = vi.fn(async () => {})
+
+    await expect(mw({ kind: 'message' } as any, next)).resolves.toBeUndefined()
+    await expect(waiter.promise).rejects.toBe(boom)
+    expect(next).not.toHaveBeenCalled()
+    expect(waiter.settled).toBe(true)
+  })
+
+  it('still calls next when consume is false and transform throws', async () => {
+    const reg = new WaiterRegistry()
+    const boom = new Error('boom')
+    const waiter = new Waiter<'message'>('message', {
+      consume: false,
+      transform: () => {
+        throw boom
+      }
+    })
+
+    reg.register(waiter)
+
+    const mw = createWaitForMiddleware(reg)
+    const next = vi.fn(async () => {})
+
+    await mw({ kind: 'message' } as any, next)
+
+    await expect(waiter.promise).rejects.toBe(boom)
+    expect(next).toHaveBeenCalledOnce()
+  })
 })

@@ -107,11 +107,15 @@ export class Waiter<K extends keyof UpdateKindMap, T = UpdateKindMap[K]> {
 
     this.detachSignal()
 
-    const value = this.transformFn !== undefined
-      ? this.transformFn(update)
-      : (update as unknown as T)
+    try {
+      const value = this.transformFn !== undefined
+        ? this.transformFn(update)
+        : (update as unknown as T)
 
-    this.resolveFn(value)
+      this.resolveFn(value)
+    } catch (error) {
+      this.rejectFn(error)
+    }
   }
 
   cancel () {
