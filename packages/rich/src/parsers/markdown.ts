@@ -46,13 +46,12 @@ interface ScanTables {
   quote: Int32Array
 }
 
-const SCAN_CACHE_CELLS = 2_000_000
+const SCAN_CACHE_MAX_CELLS = 2_000_000
 
 function isLineTerminator (ch: string) {
   return ch === '\n' || ch === '\r' || ch === '\u2028' || ch === '\u2029'
 }
 
-// right-to-left tables so every link/image/footnote probe is an O(1) lookup instead of a rescan to the end of the text
 function buildScanTables (text: string) {
   const n = text.length
   const close = new Int32Array(n + 2).fill(-1)
@@ -883,7 +882,7 @@ class MarkdownParser {
     let tables = this.scanCache.get(text)
 
     if (tables === undefined) {
-      if (this.scanCells + text.length > SCAN_CACHE_CELLS) {
+      if (this.scanCells + text.length > SCAN_CACHE_MAX_CELLS) {
         this.scanCache.clear()
         this.scanCells = 0
       }
