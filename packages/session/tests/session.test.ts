@@ -793,3 +793,75 @@ describe('session() — concurrency', () => {
     await t.shutdown()
   })
 })
+
+describe('session() — save ordering', () => {
+  const run = async (mutate: (s: any) => void) => {
+    const storage = new MemoryStorage()
+
+    await storage.set('user:1', { counter: 0 })
+
+    const gate = Promise.withResolvers<void>()
+    const started = Promise.withResolvers<void>()
+    const realSet = storage.set.bind(storage)
+    const realDelete = storage.delete.bind(storage)
+    const log: string[] = []
+    let first = true
+
+    vi.spyOn(storage, 'set').mockImplementation(async (key: string, value: unknown) => {
+      const snapshot = structuredClone(value)
+
+      log.push('set:start')
+
+      if (first) {
+        first = false
+        started.resolve()
+        await gate.promise
+      }
+
+      await realSet(key, snapshot)
+      log.push('set:end')
+    })
+    vi.spyOn(storage, 'delete').mockImplementation(async (key: string) => {
+      log.push('delete:start')
+      await realDelete(key)
+      log.push('delete:end')
+    })
+
+    const t = new Telegram({ token: 'TEST', bot: STUB_BOT }).extend(session({ storage }))
+
+    await t.start()
+    t.defineUpdate('lazy-mutate')
+    t.on('lazy-mutate', async (u: any) => {
+      u.session.counter = 1
+      void u.session.$forceUpdate()
+      await started.promise
+      mutate(u.session)
+      setTimeout(() => gate.resolve(), 20)
+    })
+
+    t.emit('lazy-mutate', { from: { id: 1 } })
+    await new Promise(resolve => setTimeout(resolve, 100))
+
+    await t.shutdown()
+
+    return { log, final: await storage.get('user:1') }
+  }
+
+  it('an un-awaited $forceUpdate finishes before the final flush starts', async () => {
+    const { log, final } = await run((s) => {
+      s.counter = 2
+    })
+
+    expect(log).toEqual(['set:start', 'set:end', 'set:start', 'set:end'])
+    expect(final).toMatchObject({ counter: 2 })
+  })
+
+  it('a delete queued behind a pending set runs after it', async () => {
+    const { log, final } = await run((s) => {
+      delete s.counter
+    })
+
+    expect(log).toEqual(['set:start', 'set:end', 'delete:start', 'delete:end'])
+    expect(final).toBeUndefined()
+  })
+})

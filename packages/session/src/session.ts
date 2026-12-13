@@ -122,7 +122,9 @@ export function session (options: SessionOptions = {}) {
           revision++
         }
 
-        const $forceUpdate = async () => {
+        let saving: Promise<void> = Promise.resolve()
+
+        const save = async () => {
           if (sessionData === undefined) {
             return
           }
@@ -140,6 +142,14 @@ export function session (options: SessionOptions = {}) {
           }
 
           savedRevision = Math.max(savedRevision, captured)
+        }
+
+        const $forceUpdate = () => {
+          const run = saving.then(save)
+
+          saving = run.catch(() => undefined)
+
+          return run
         }
 
         const load = () => {
@@ -201,6 +211,7 @@ export function session (options: SessionOptions = {}) {
 
         // ensure lazy load resolved before deciding whether to flush/touch
         await load()
+        await saving
 
         if (revision !== savedRevision || stored === undefined) {
           await $forceUpdate()
