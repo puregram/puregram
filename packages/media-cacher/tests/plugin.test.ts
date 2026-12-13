@@ -124,13 +124,15 @@ describe('mediaCacher plugin', () => {
     expect(await env.ext.get('sendPhoto', '1', 'hi')).toBeUndefined()
   })
 
-  it('throws when a method-mapped media slot has a non-MediaInput value', async () => {
-    const ctx: RequestContext = {
-      method: 'sendPhoto',
-      params: { chat_id: 1, photo: 'raw-string-id' }
-    }
+  it.each([
+    ['a raw file_id string', { chat_id: 1, photo: 'raw-string-id' }],
+    ['a missing media param', { chat_id: 1 }]
+  ])('passes %s through untouched', async (_name, params) => {
+    const ctx: RequestContext = { method: 'sendPhoto', params: { ...params } }
 
-    await expect(env.run('onBeforeRequest', ctx)).rejects.toThrow(TypeError)
+    await env.run('onBeforeRequest', ctx)
+
+    expect(ctx.params).toEqual(params)
   })
 
   it('does not persist when response is not ok', async () => {
@@ -227,5 +229,84 @@ describe('mediaCacher extension', () => {
     expect(await env.ext.get('sendPhoto', 'chat', 'src')).toBeUndefined()
     expect(await env.ext.get('sendDocument', 'chat', 'src')).toBe('document_id')
     expect(env.ext.storage).toBe(env.storage)
+  })
+})
+
+describe('mediaCacher bot scope', () => {
+  const tgWithToken = (token: string) => {
+    const fixture = mockTg()
+
+    ;(fixture.tg as unknown as { options: { token: string } }).options = { token }
+
+    return fixture
+  }
+
+  const send = async (fixture: ReturnType<typeof mockTg>, fileId: string) => {
+    const ctx: RequestContext = {
+      method: 'sendPhoto',
+      params: { chat_id: 1, photo: MediaSource.path('/tmp/a.jpg') }
+    }
+
+    await fixture.run('onBeforeRequest', ctx)
+
+    const sent = ctx.params?.photo as { type: string, value: string }
+
+    ctx.json = { ok: true, result: { photo: [{ file_id: fileId }] } }
+    await fixture.run('onResponseIntercept', ctx)
+
+    return sent
+  }
+
+  it('does not share entries between bots on one storage', async () => {
+    const storage = new MemoryStorage<string>()
+    const a = tgWithToken('111:AAA')
+    const b = tgWithToken('222:BBB')
+    const extA = mediaCacher({ storage }).install(a.tg) as MediaCacherExtension
+    const extB = mediaCacher({ storage }).install(b.tg) as MediaCacherExtension
+
+    await send(a, 'fid_a')
+    const sentB = await send(b, 'fid_b')
+
+    expect(sentB.type).toBe(MediaSourceType.Path)
+    expect(await extA.get('sendPhoto', '1', '/tmp/a.jpg')).toBe('fid_a')
+    expect(await extB.get('sendPhoto', '1', '/tmp/a.jpg')).toBe('fid_b')
+
+    await extA.invalidate('sendPhoto', '1', '/tmp/a.jpg')
+
+    expect(await extA.get('sendPhoto', '1', '/tmp/a.jpg')).toBeUndefined()
+    expect(await extB.get('sendPhoto', '1', '/tmp/a.jpg')).toBe('fid_b')
+  })
+
+  it('hashes a token without a numeric prefix instead of storing it', async () => {
+    const storage = new MemoryStorage<string>()
+    const a = tgWithToken('not-numeric:secret')
+
+    mediaCacher({ storage }).install(a.tg)
+    await send(a, 'fid')
+
+    const keys: string[] = []
+
+    for await (const key of storage.keys?.() ?? []) {
+      keys.push(key)
+    }
+
+    expect(keys).toHaveLength(1)
+    expect(keys[0]).not.toContain('secret')
+    expect(JSON.parse(keys[0] ?? '[]')).toHaveLength(4)
+  })
+
+  it('honours an explicit namespace over the bot id', async () => {
+    const storage = new MemoryStorage<string>()
+    const a = tgWithToken('111:AAA')
+    const b = tgWithToken('222:BBB')
+
+    mediaCacher({ storage, namespace: 'shared' }).install(a.tg)
+    mediaCacher({ storage, namespace: 'shared' }).install(b.tg)
+
+    await send(a, 'fid_shared')
+    const sentB = await send(b, 'unused')
+
+    expect(sentB.type).toBe(MediaSourceType.FileId)
+    expect(sentB.value).toBe('fid_shared')
   })
 })

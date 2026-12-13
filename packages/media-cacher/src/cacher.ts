@@ -3,7 +3,7 @@ import {
   createPlugin, type MediaInput, MediaSource, MediaSourceType, type RequestContext, type TelegramCore
 } from 'puregram/runtime'
 
-import { type HashFetch, hashMediaInput } from './hash'
+import { type HashFetch, hashBytes, hashMediaInput } from './hash'
 import { type AllowedMediaMethod, MEDIA_METHOD_TO_KEY_MAP } from './method-map'
 
 type GetStorageKey = (ctx: RequestContext) => string | undefined
@@ -47,6 +47,11 @@ export interface MediaCacherOptions {
   staleFileIdPatterns?: readonly string[]
   /** fetch used to hash url sources with `keyStrategy: 'hash'`. default: global `fetch` */
   fetch?: HashFetch
+  /**
+   * scope that keeps entries of different bots apart inside a shared storage, since file ids are
+   * bot-specific. default: the bot id from the token (or a token hash when it has no numeric prefix)
+   */
+  namespace?: string
 }
 
 /** handle attached as `tg.mediaCacher` for manual cache inspection and eviction */
@@ -131,8 +136,22 @@ function filenameOptsFor (media: MediaInput) {
   return media.filename !== undefined ? { filename: media.filename } : {}
 }
 
-function encodeCacheKey (method: AllowedMediaMethod, storageKey: string, sourceValue: string) {
-  return JSON.stringify([method, storageKey, sourceValue])
+function encodeCacheKey (method: AllowedMediaMethod, storageKey: string, sourceValue: string, scope?: string) {
+  return JSON.stringify(scope === undefined
+    ? [method, storageKey, sourceValue]
+    : [method, storageKey, sourceValue, scope])
+}
+
+function deriveBotScope (tg: TelegramCore) {
+  const token = (tg as { options?: { token?: unknown } }).options?.token
+
+  if (typeof token !== 'string' || token === '') {
+    return undefined
+  }
+
+  const id = token.split(':', 1)[0] ?? ''
+
+  return /^\d+$/.test(id) ? id : hashBytes(new TextEncoder().encode(token)).slice(0, 16)
 }
 
 /** transparent file_id caching plugin. on cache hit, swaps cacheable media for `MediaSource.fileId` */
@@ -162,6 +181,8 @@ export function mediaCacher (options: MediaCacherOptions = {}) {
   return createPlugin({
     name: 'mediaCacher',
     install: (tg: TelegramCore) => {
+      const scope = options.namespace ?? deriveBotScope(tg)
+
       tg.useHook('onBeforeRequest', async (raw, next) => {
         const ctx = raw
 
@@ -184,7 +205,9 @@ export function mediaCacher (options: MediaCacherOptions = {}) {
         const media = params[mediaKey]
 
         if (!isMediaInput(media)) {
-          throw new TypeError(`mediaCacher: ${ctx.method}.${mediaKey} must be created via MediaSource.*`)
+          await next()
+
+          return
         }
 
         if (!cacheableTypes.has(media.type)) {
@@ -209,7 +232,7 @@ export function mediaCacher (options: MediaCacherOptions = {}) {
           return
         }
 
-        const cacheKey = encodeCacheKey(method, storageKey, secondHalf)
+        const cacheKey = encodeCacheKey(method, storageKey, secondHalf, scope)
         const cached = await storage.get(cacheKey)
 
         if (cached !== undefined) {
@@ -356,9 +379,9 @@ export function mediaCacher (options: MediaCacherOptions = {}) {
       })
 
       const ext: MediaCacherExtension = {
-        get: (method, storageKey, sourceValue) => storage.get(encodeCacheKey(method, storageKey, sourceValue)),
+        get: (method, storageKey, sourceValue) => storage.get(encodeCacheKey(method, storageKey, sourceValue, scope)),
         invalidate: (method, storageKey, sourceValue) =>
-          storage.delete(encodeCacheKey(method, storageKey, sourceValue)),
+          storage.delete(encodeCacheKey(method, storageKey, sourceValue, scope)),
         storage
       }
 
