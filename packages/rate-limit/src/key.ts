@@ -6,7 +6,7 @@ interface KeyResolvable {
   chat?: { id?: number | string }
 }
 
-const SHARED_SENDER_IDS = new Set<number | string>([1087968824, 777000])
+const SHARED_SENDER_IDS = new Set<number | string>([1087968824, 777000, 136817688])
 
 /**
  * default per-user key — prefer the authoring user, fall back to senderChat

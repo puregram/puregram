@@ -19,6 +19,10 @@ describe('defaultGetStorageKey', () => {
     expect(defaultGetStorageKey(u({ from: { id: 777000 }, senderChat: { id: -200 }, chat: { id: -300 } }))).toBe('-200')
   })
 
+  it('keys posts made on behalf of a channel by senderChat', () => {
+    expect(defaultGetStorageKey(u({ from: { id: 136817688 }, senderChat: { id: -400 }, chat: { id: -500 } }))).toBe('-400')
+  })
+
   it('keeps the shared account id when no senderChat is present', () => {
     expect(defaultGetStorageKey(u({ from: { id: 777000 }, chat: { id: 3 } }))).toBe('777000')
   })
