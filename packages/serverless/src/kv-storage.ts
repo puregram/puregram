@@ -3,7 +3,7 @@ import { kv } from 'sdk'
 import type { TtlStorage } from '@puregram/storage'
 
 export interface TelegramKeyValueStore {
-  get: (key: string, options?: { consistent?: boolean }) => Promise<unknown>
+  get: (key: string, options?: { consistent?: boolean, bigint?: boolean }) => Promise<unknown>
   set: (key: string, value: unknown, options?: { ttl?: number }) => Promise<unknown>
   delete: (key: string) => Promise<unknown>
   compareAndSwap: (key: string, expected: unknown, value: unknown, options?: { ttl?: number }) => Promise<unknown>
