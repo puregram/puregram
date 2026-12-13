@@ -47,7 +47,7 @@ yarn dev
 
 then:
 
-1. **subscribe a few accounts** — send `/start` (or any message) from each test account you want on the list
+1. **subscribe a few accounts** — send `/start` from each test account you want on the list
 2. **as the admin** — send some message you want to broadcast (a sticker, photo, plain text — anything)
 3. **reply to that message** with `/broadcast` — the bot copies it to every subscriber
 
@@ -56,11 +56,11 @@ then:
 | `/broadcast` (reply to a message) | fan out that message to every subscriber |
 | `/stats` | show current subscriber count |
 
-non-admins get `not authorized` if they try `/broadcast`. their `/start` and other messages add them to the subscriber list silently
+non-admins get `not authorized` if they try `/broadcast`. `/start` is the only way onto the subscriber list, so a user who sent `/stop` stays unsubscribed until they send `/start` again
 
 ## how it works
 
-- **`src/subscribers.ts`** — `SubscriberStore` wraps a `KVStorage` from `@puregram/storage`. the recipe ships `MemoryStorage` (resets on restart); swap for `@puregram/storage-redis` / `@puregram/storage-sqlite` in `bot.ts` and the rest of the code stays the same
+- **`src/subscribers.ts`** — `SubscriberStore` wraps a `KVStorage` from `@puregram/storage` and runs every read-modify-write one at a time, so concurrent `/start`s and broadcast prunes can't overwrite each other. the recipe ships `MemoryStorage` (resets on restart); swap for `@puregram/storage-redis` / `@puregram/storage-sqlite` in `bot.ts` and the rest of the code stays the same
 - **`src/broadcast.ts`** — worker-pool fan-out with a configurable concurrency cap. each worker pulls a subscriber id off a queue, calls `copyMessage`, and:
   - on `ApiError` with code `403` or `400` → assumes the user blocked the bot or deleted their account → removes them from the store
   - on any other error → counts as a failure but keeps the subscriber on the list (transient errors shouldn't cost a subscriber)

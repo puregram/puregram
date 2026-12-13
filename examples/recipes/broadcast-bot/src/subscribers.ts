@@ -4,7 +4,17 @@ const KEY = 'subscribers'
 
 /** persistent set of user ids the bot has talked to */
 export class SubscriberStore {
+  private queue: Promise<unknown> = Promise.resolve()
+
   constructor (private readonly storage: KVStorage<unknown>) {}
+
+  private serialize<T> (task: () => Promise<T>) {
+    const run = this.queue.then(task)
+
+    this.queue = run.catch(() => {})
+
+    return run
+  }
 
   async list () {
     return ((await this.storage.get(KEY)) as number[] | undefined) ?? []
@@ -18,24 +28,28 @@ export class SubscriberStore {
     return (await this.list()).includes(userId)
   }
 
-  async add (userId: number) {
-    const ids = await this.list()
+  add (userId: number) {
+    return this.serialize(async () => {
+      const ids = await this.list()
 
-    if (ids.includes(userId)) {
-      return
-    }
+      if (ids.includes(userId)) {
+        return
+      }
 
-    await this.storage.set(KEY, [...ids, userId])
+      await this.storage.set(KEY, [...ids, userId])
+    })
   }
 
-  async remove (userId: number) {
-    const ids = await this.list()
-    const filtered = ids.filter(id => id !== userId)
+  remove (userId: number) {
+    return this.serialize(async () => {
+      const ids = await this.list()
+      const filtered = ids.filter(id => id !== userId)
 
-    if (filtered.length === ids.length) {
-      return
-    }
+      if (filtered.length === ids.length) {
+        return
+      }
 
-    await this.storage.set(KEY, filtered)
+      await this.storage.set(KEY, filtered)
+    })
   }
 }

@@ -32,10 +32,9 @@ export function createBot ({ token, adminUserId }: BotConfig) {
       return next()
     }
 
-    // every interacting user joins the subscriber list. cheap, idempotent
-    await subscribers.add(fromId)
-
     if (message.text === '/start') {
+      await subscribers.add(fromId)
+
       return message.send(
         'subscribed!\n\n'
         + `your user id: ${fromId}\n\n`
