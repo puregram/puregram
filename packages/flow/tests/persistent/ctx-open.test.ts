@@ -50,3 +50,42 @@ describe('ctx.open chains the next persistent prompt', () => {
     await mock.stop()
   })
 })
+
+describe('ctx.open expiry', () => {
+  const openWith = async (openOptions: Record<string, unknown>) => {
+    const storage = new MemoryStorage<PersistedFlow>()
+    const { tg, mock } = await makeTg(t => t.extend(flow({ storage })))
+
+    await tg.start()
+
+    tg.flow.handle('a', {
+      onAnswer: async (_value, ctx) => {
+        await ctx.open('b', openOptions)
+      }
+    })
+    tg.flow.handle('b', { onAnswer: () => {} })
+    await tg.flow.waitFor('message', { id: 'a', chatId: 1, fromId: 2 })
+    await dispatchOf(tg)(makeUpdate('message', { chat: { id: 1 }, from: { id: 2 }, text: 'x' }))
+
+    const opened = await storage.get('1:2:message')
+
+    await mock.stop()
+
+    return opened
+  }
+
+  it('turns timeout into expiresAt', async () => {
+    const before = Date.now()
+    const opened = await openWith({ timeout: 5000 })
+
+    expect(opened?.id).toBe('b')
+    expect(opened?.expiresAt).toBeGreaterThanOrEqual(before + 5000)
+  })
+
+  it('prefers ttl over timeout', async () => {
+    const before = Date.now()
+    const opened = await openWith({ ttl: 9000, timeout: 5000 })
+
+    expect(opened?.expiresAt).toBeGreaterThanOrEqual(before + 9000)
+  })
+})

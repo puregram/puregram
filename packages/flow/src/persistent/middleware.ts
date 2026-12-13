@@ -169,6 +169,7 @@ function makeContext (
     payload: record.payload,
     update,
     open: async (id, openOptions = {}) => {
+      const ttl = openOptions.ttl ?? openOptions.timeout
       const persistDeps = {
         storage: deps.storage,
         handlers: deps.handlers,
@@ -182,8 +183,8 @@ function makeContext (
           promptOpts.payload = openOptions.payload
         }
 
-        if (openOptions.ttl !== undefined) {
-          promptOpts.ttl = openOptions.ttl
+        if (ttl !== undefined) {
+          promptOpts.ttl = ttl
         }
 
         if (openOptions.kind !== undefined) {
@@ -210,8 +211,8 @@ function makeContext (
         waitForOpts.payload = openOptions.payload
       }
 
-      if (openOptions.ttl !== undefined) {
-        waitForOpts.ttl = openOptions.ttl
+      if (ttl !== undefined) {
+        waitForOpts.ttl = ttl
       }
 
       waitForOpts.chatId = record.chatId

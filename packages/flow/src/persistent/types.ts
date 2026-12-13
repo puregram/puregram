@@ -1,7 +1,7 @@
 import type { UpdateKindMap } from '@puregram/api'
 import type { Telegram } from 'puregram'
 
-import type { Filter, WaitForOptions } from '../wait-for/types'
+import type { Filter } from '../wait-for/types'
 
 /** raw record stored in `KVStorage<PersistedFlow>` for every open persistent prompt */
 export interface PersistedFlow {
@@ -38,11 +38,15 @@ export type ValidateResult = boolean | string
  * options for `ctx.open` — strict subset of `PromptOptions` minus ephemeral-only
  * knobs (`consume`, `nullOnTimeout`). persistent path always consumes; only `onTimeout` fires
  */
-export interface PersistentOpenOptions<K extends keyof UpdateKindMap = 'message'>
-  extends Pick<WaitForOptions<K>, 'filter' | 'timeout'> {
+export interface PersistentOpenOptions<K extends keyof UpdateKindMap = 'message'> {
+  /** @deprecated ignored — a function cannot be persisted; put the predicate in `flow.handle(id, { filter })` */
+  filter?: Filter<UpdateKindMap[K]>
   kind?: K
   payload?: unknown
+  /** ms until the record expires; wins over `timeout` when both are given */
   ttl?: number
+  /** ms until the record expires — alias of `ttl` for parity with `waitFor` */
+  timeout?: number
   /** when present, opens a prompt (sends `text` then waits); when absent, opens a bare waitFor */
   text?: string
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- bot api shape lives in @puregram/api codegen
