@@ -129,6 +129,14 @@ describe('serverless update discovery', () => {
         export default tg
       `)
       await expect(build({ entry, root })).rejects.toThrow(/opaque/)
+      await expect(build({ entry, root, endpoints: 'auto' })).rejects.toThrow(/opaque/)
+
+      const explicit = await build({ entry, root, updates: ['message'], endpoints: 'auto' })
+
+      expect(explicit.updates).toEqual(['message'])
+      expect(explicit.endpoints).toEqual(['getProfile'])
+      expect(await readdir(join(root, 'tgcloud/handlers'))).toEqual(['message.js'])
+      expect(await readdir(join(root, 'tgcloud/endpoints'))).toEqual(['getProfile.js'])
       await expect(build({ entry, root, updates: ['message'], endpoints: ['1bad'] })).rejects.toThrow(/Invalid endpoint/)
     } finally {
       await rm(root, { recursive: true, force: true })

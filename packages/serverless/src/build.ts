@@ -293,13 +293,7 @@ try {
   }
   const { updates, opaque, endpoints, tasks: background } = bot.describeSubscriptions()
   if (forbidden !== undefined) throw new Error(forbidden + ' was called during update discovery')
-  if (opaque) {
-    throw new Error('Update subscriptions cannot be inferred from opaque predicates or custom update kinds')
-  }
-  if (updates.length === 0 && endpoints.length === 0 && background.length === 0) {
-    throw new Error('The bot registers no update handlers, endpoints, or tasks')
-  }
-  process.stdout.write(JSON.stringify({ updates, endpoints, tasks: background }))
+  process.stdout.write(JSON.stringify({ updates, opaque, endpoints, tasks: background }))
 } catch (error) {
   process.stderr.write((error instanceof Error ? error.message : String(error)) + '\n')
   process.exitCode = 1
@@ -323,7 +317,7 @@ async function discover (bot: string, schema: string | undefined) {
       child.stdin!.end(JSON.stringify({ bot, schema }))
     })
 
-    return JSON.parse(output) as { updates: string[], endpoints: string[], tasks: string[] }
+    return JSON.parse(output) as { updates: string[], opaque: boolean, endpoints: string[], tasks: string[] }
   } catch (error) {
     throw new Error(`Automatic discovery failed: ${error instanceof Error ? error.message : String(error)}. Register handlers, endpoints, and tasks at module top level without starting the bot or calling runtime SDK methods, or list them explicitly (--updates message,callback_query --endpoints getProfile --tasks remind).`, { cause: error })
   }
@@ -420,6 +414,16 @@ export async function build (options: BuildOptions) {
   const discovered = selectedUpdates === 'auto' || selectedEndpoints === 'auto' || selectedTasks === 'auto'
     ? await discover(botBundle.outputFiles[0]!.text, schemaBundle?.outputFiles[0]!.text)
     : undefined
+
+  if (selectedUpdates === 'auto' && discovered!.opaque) {
+    throw new Error('Automatic discovery failed: update subscriptions cannot be inferred from opaque predicates or custom update kinds. List the updates explicitly (--updates message,callback_query).')
+  }
+
+  if (discovered !== undefined && selectedUpdates === 'auto' && selectedEndpoints === 'auto' && selectedTasks === 'auto' &&
+    discovered.updates.length === 0 && discovered.endpoints.length === 0 && discovered.tasks.length === 0) {
+    throw new Error('The bot registers no update handlers, endpoints, or tasks')
+  }
+
   const updates = [...new Set(selectedUpdates === 'auto' ? discovered!.updates : selectedUpdates)]
   const endpoints = [...new Set(selectedEndpoints === 'auto' ? discovered!.endpoints : selectedEndpoints)]
   const tasks = [...new Set(selectedTasks === 'auto' ? discovered!.tasks : selectedTasks)]
