@@ -37,7 +37,7 @@ export class TestEnv<TG extends Telegram = Telegram> {
   private readonly restoreHttp: () => void
   private readonly world = new World()
   private readonly postInjectHooks: ((raw: Record<string, unknown>) => Promise<void> | void)[] = []
-  private snapshot: Record<string, unknown> | undefined
+  private readonly snapshots = new WeakMap<object, Record<string, unknown>>()
   private clock: TestClock | undefined
 
   constructor (tg: TG, options: TestEnvOptions = {}) {
@@ -49,15 +49,23 @@ export class TestEnv<TG extends Telegram = Telegram> {
       const params = { ...(request.params ?? {}) }
 
       delete params.suppress
-      this.snapshot = params
+      this.snapshots.set(request, params)
 
       return next()
     }, { priority: 'high' })
 
-    const intercept = new InterceptingHttpClient(async (method, params) => {
-      const captured = this.snapshot ?? params
+    tg.useHook('onRequestIntercept', (ctx, next) => {
+      const params = this.snapshots.get(ctx)
 
-      this.snapshot = undefined
+      if (params !== undefined && ctx.init !== undefined) {
+        this.snapshots.set(ctx.init, params)
+      }
+
+      return next()
+    }, { priority: 'low' })
+
+    const intercept = new InterceptingHttpClient(async (method, params, init) => {
+      const captured = (init !== undefined ? this.snapshots.get(init) : undefined) ?? params
 
       const record: ApiCallRecord = { method, params: captured, at: Date.now() }
       const resolved = await this.overrides.resolve(method, captured)
@@ -83,7 +91,7 @@ export class TestEnv<TG extends Telegram = Telegram> {
 
       if (resolved.kind === 'reply') {
         if (resolved.mutateWorld) {
-          runAutoStub(this.world, method, captured)
+          this.adoptOverrideIdentity(runAutoStub(this.world, method, captured), resolved.value)
         }
 
         record.result = resolved.value
@@ -289,6 +297,34 @@ export class TestEnv<TG extends Telegram = Telegram> {
     }
 
     return this.storage
+  }
+
+  private adoptOverrideIdentity (stubbed: unknown, override: unknown) {
+    if (typeof stubbed !== 'object' || stubbed === null || typeof override !== 'object' || override === null) {
+      return
+    }
+
+    const stub = stubbed as { message_id?: unknown, chat?: { id?: unknown } }
+    const given = override as { message_id?: unknown, date?: unknown }
+
+    if (typeof stub.message_id !== 'number' || typeof given.message_id !== 'number') {
+      return
+    }
+
+    const chat = this.world.chats.find(c => c.id === stub.chat?.id)
+    const msg = chat?.messages.find(m => m.message_id === stub.message_id)
+
+    if (chat === undefined || msg === undefined) {
+      return
+    }
+
+    msg.message_id = given.message_id
+
+    if (typeof given.date === 'number') {
+      msg.date = given.date
+    }
+
+    chat.reserveMessageId(given.message_id)
   }
 
   private async injectInternal (raw: Record<string, unknown>) {

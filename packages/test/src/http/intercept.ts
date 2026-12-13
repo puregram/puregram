@@ -2,7 +2,8 @@ import type { HttpClient, HttpRequestInput, Telegram } from 'puregram'
 
 export type InterceptHandler = (
   method: string,
-  params: Record<string, unknown>
+  params: Record<string, unknown>,
+  init?: RequestInit
 ) => unknown
 
 const METHOD_RE = /\/bot[^/]+\/([a-zA-Z]+)(?:\?(.*))?$/
@@ -13,7 +14,7 @@ export class InterceptingHttpClient implements HttpClient {
   async request (input: HttpRequestInput) {
     const { method, query } = parseUrl(input.url)
     const params = readParams(input, query)
-    const envelope = await this.handler(method, params)
+    const envelope = await this.handler(method, params, input.init)
 
     return {
       status: 200,

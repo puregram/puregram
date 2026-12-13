@@ -134,6 +134,12 @@ export class TestChat {
     return this.messageIdCounter
   }
 
+  reserveMessageId (id: number) {
+    if (id > this.messageIdCounter) {
+      this.messageIdCounter = id
+    }
+  }
+
   setPostFn (fn: PostFn) {
     this._postFn = fn
   }
