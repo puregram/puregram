@@ -12,6 +12,7 @@ import {
   MAX_NESTING_DEPTH, TABLE_CELL_VALIGN
 } from '../constants'
 import { RichParseError } from '../error'
+import { deferredMediaLabel } from '../media'
 
 import { NAMED_ENTITIES } from './entities'
 import { lookupTable } from './table'
@@ -1084,6 +1085,19 @@ const mediaBlockOf: (kind: 'photo' | 'video' | 'audio' | 'document', src: string
   return { type: 'audio', audio: { type: 'audio', media: src } }
 }
 
+function deferInterpolatedMedia (
+  block: TelegramInputRichBlock,
+  tag: string,
+  attrs: Record<string, string>,
+  opts: ParseOpts
+) {
+  if (attrs.src!.includes('\u0001')) {
+    deferredMediaLabel.set(block, { dialect: 'html', tag, alt: attrs.alt, lenient: opts.lenient === true })
+  }
+
+  return block
+}
+
 function withCaption (block: TelegramInputRichBlock, caption: TelegramRichBlockCaption) {
   switch (block.type) {
     case 'photo':
@@ -1573,7 +1587,7 @@ const buildFragment: (
         throw new RichParseError('tg:// media links only work in raw dialect with media entries', pos, source)
       }
 
-      return { level: 'block', value: mediaBlockOf('photo', src, 'tg-spoiler' in attrs), end }
+      return { level: 'block', value: deferInterpolatedMedia(mediaBlockOf('photo', src, 'tg-spoiler' in attrs), 'img', attrs, opts), end }
     }
 
     case 'video':
@@ -1599,7 +1613,7 @@ const buildFragment: (
       const kind = name === 'tg-document' ? 'document' : name
       const value = mediaBlockOf(kind, src, name === 'video' && 'tg-spoiler' in attrs)
 
-      return { level: 'block', value, end: span.end }
+      return { level: 'block', value: deferInterpolatedMedia(value, name, attrs, opts), end: span.end }
     }
 
     case 'figure': {

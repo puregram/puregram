@@ -25,6 +25,9 @@ const DOCUMENT_EXTENSIONS = [
 /** media blocks whose url still holds interpolation placeholders, mapped to whether the parse was lenient */
 export const deferredMediaKind = new WeakMap<object, boolean>()
 
+/** the label an interpolated media block was authored with, so a tg:// url can be re-parsed with it */
+export const deferredMediaLabel = new WeakMap<object, { dialect: 'markdown' | 'html', tag: string, alt?: string | undefined, title?: string | undefined, lenient: boolean }>()
+
 /** media kind by url extension — a block must pick its type before telegram sees the file */
 export function inferMediaKind (url: string) {
   let end = url.length

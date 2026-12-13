@@ -2,7 +2,7 @@ import type { TelegramInputRichBlock, TelegramInputRichBlockListItem, TelegramRi
 
 import { MAX_NESTING_DEPTH, TABLE_CELL_VALIGN } from '../constants'
 import { RichParseError } from '../error'
-import { deferredMediaKind, inferMediaKind } from '../media'
+import { deferredMediaKind, deferredMediaLabel, inferMediaKind } from '../media'
 
 import { NAMED_ENTITIES } from './entities'
 import { type HostParsers, blockOnlyTagAt, parseHtmlFragment } from './html'
@@ -522,6 +522,7 @@ class MarkdownParser {
 
         if (url.includes('\u0001')) {
           deferredMediaKind.set(mediaBlock, this.lenient)
+          deferredMediaLabel.set(mediaBlock, { dialect: 'markdown', tag: 'img', alt: media[1]!, title, lenient: this.lenient })
         }
 
         blocks.push(mediaBlock)

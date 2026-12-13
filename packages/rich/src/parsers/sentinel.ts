@@ -4,11 +4,13 @@ import type {
 } from '@puregram/api'
 
 import { type RichContent, emitBlocks, emitText } from '../emit'
-import { RichError } from '../error'
-import { deferredMediaKind, inferMediaKind } from '../media'
+import { RichError, RichParseError } from '../error'
+import { escapeHtml, escapeMarkdownUrl } from '../escape'
+import { deferredMediaKind, deferredMediaLabel, inferMediaKind } from '../media'
 import { isRichNode } from '../node'
 import { Rich } from '../rich'
 
+import { parseHtml } from './html'
 import { parseMarkdown } from './markdown'
 
 // SOH (0x01) is parsed verbatim by both dialect lexers (it is neither whitespace nor any
@@ -277,15 +279,36 @@ export function expandBlocks (blocks: readonly TelegramInputRichBlock[], slots: 
       continue
     }
 
-    const lenient = deferredMediaKind.get(block)
+    const label = deferredMediaLabel.get(block)
 
-    if (lenient !== undefined) {
+    if (label !== undefined) {
       const inner = (block as unknown as Record<string, { media: string }>)[block.type] as { media: string }
       const media = expandString(inner.media, slots)
 
       if (media.startsWith('tg://')) {
-        out.push(...parseMarkdown(`![](${media})`, { lenient }))
-        continue
+        if (label.dialect === 'markdown') {
+          const title = label.title === undefined ? '' : ` "${label.title}"`
+
+          out.push(...expandBlocks(
+            parseMarkdown(`![${label.alt ?? ''}](${escapeMarkdownUrl(media)}${title})`, { lenient: label.lenient }),
+            slots
+          ))
+          continue
+        }
+
+        if (label.tag === 'img') {
+          const alt = label.alt === undefined ? '' : ` alt="${escapeHtml(label.alt)}"`
+
+          out.push(...expandBlocks(
+            parseHtml(`<img src="${escapeHtml(media)}"${alt}/>`, { lenient: label.lenient }),
+            slots
+          ))
+          continue
+        }
+
+        if (!label.lenient) {
+          throw new RichParseError('tg:// media links only work in raw dialect with media entries', 0, media)
+        }
       }
     }
 

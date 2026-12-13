@@ -67,4 +67,29 @@ describe('interpolated tg:// media urls', () => {
 
     expect(blocksOf(rich.md`![](${url})`)).toEqual(blocksOf(rich.md(`![](${url})`)))
   })
+
+  it('keeps the alt text and caption of tg:// images', () => {
+    const emoji = 'tg://emoji?id=5'
+    const time = 'tg://time?unix=5'
+
+    expect(blocksOf(rich.md`![ab](${emoji})`)).toEqual(blocksOf(rich.md(`![ab](${emoji})`)))
+    expect(blocksOf(rich.md`![ab](${time})`)).toEqual(blocksOf(rich.md(`![ab](${time})`)))
+    expect(blocksOf(rich.md`![a${'b'}](${emoji})`)).toEqual(blocksOf(rich.md(`![ab](${emoji})`)))
+  })
+
+  it('does not let a tg:// url break out of the image syntax', () => {
+    const url = 'tg://emoji?id=5) **x**'
+
+    expect(JSON.stringify(blocksOf(rich.md.lenient`![a](${url})`))).not.toContain('"bold"')
+  })
+
+  it('resolves tg:// img src in html like the literal form', () => {
+    const emoji = 'tg://emoji?id=4'
+
+    expect(blocksOf(rich.html`<img src="${emoji}" alt="x"/>`)).toEqual(blocksOf(rich.html(`<img src="${emoji}" alt="x"/>`)))
+    expect(blocksOf(rich.html`<img src="${emoji}" alt="a${'b'}"/>`)).toEqual(blocksOf(rich.html(`<img src="${emoji}" alt="ab"/>`)))
+    expect(() => rich.html`<img src="${'tg://photo?id=1'}"/>`).toThrow(/only work in raw dialect/)
+    expect(() => rich.html`<video src="${'tg://x?id=1'}"></video>`).toThrow(/only work in raw dialect/)
+    expect(blocksOf(rich.html.lenient`<img src="${'tg://photo?id=1'}"/>`)).toEqual(blocksOf(rich.html.lenient('<img src="tg://photo?id=1"/>')))
+  })
 })
