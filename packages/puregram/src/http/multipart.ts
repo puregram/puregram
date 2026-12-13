@@ -26,6 +26,25 @@ export function needsMultipart (params: Record<string, unknown>) {
   return false
 }
 
+/** true when the params carry a stream source — its body is consumed by the first upload and cannot be replayed */
+export function hasStreamSource (value: unknown, seen = new WeakSet<object>()): boolean {
+  if (typeof value !== 'object' || value === null || ArrayBuffer.isView(value) || value instanceof ArrayBuffer) {
+    return false
+  }
+
+  if (isMediaInput(value) && 'value' in value) {
+    return value.type === MediaSourceType.Stream
+  }
+
+  if (seen.has(value)) {
+    return false
+  }
+
+  seen.add(value)
+
+  return Object.values(value).some(inner => hasStreamSource(inner, seen))
+}
+
 export function generateAttachId () {
   return Array.from({ length: 16 }, () => Math.floor(Math.random() * 16).toString(16)).join('')
 }
@@ -87,6 +106,11 @@ export async function resolveMediaInput (input: MediaInput, useLocal = false) {
       }
 
       const res = await fetch(input.value)
+
+      if (!res.ok) {
+        throw new Error(`failed to fetch '${input.value}' for upload: ${res.status}`)
+      }
+
       const ab = await res.arrayBuffer()
 
       return new File([ab], filename)

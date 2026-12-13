@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi, afterEach } from 'vitest'
 
 import { needsMultipart, resolveMediaInput } from '../../src/http/multipart'
 import { MediaSource } from '../../src/media-source'
@@ -31,5 +31,18 @@ describe('resolveMediaInput — local', () => {
 
   it('throws when local mode is off', async () => {
     await expect(resolveMediaInput(MediaSource.local('/srv/x.mp4'))).rejects.toThrow(TypeError)
+  })
+})
+
+describe('forceUpload url fetch', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('fails instead of uploading an error page', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('not found', { status: 404 })))
+
+    await expect(resolveMediaInput(MediaSource.url('https://example.com/a.png', { forceUpload: true })))
+      .rejects.toThrow(/404/)
   })
 })

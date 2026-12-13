@@ -1,9 +1,12 @@
+import { Readable } from 'node:stream'
+
 import { describe, it, expect, vi } from 'vitest'
 
 import { runRequest } from '../../src/api/lifecycle'
 import { HookRegistry } from '../../src/dispatch/hooks'
 import { defaultHttpClient } from '../../src/http/client'
 import type { HttpClient } from '../../src/http/client'
+import { MediaSource } from '../../src/media-source'
 import type { ResolvedTelegramOptions } from '../../src/options'
 
 const baseOptions = (overrides: Partial<ResolvedTelegramOptions> = {}) => {
@@ -178,5 +181,27 @@ describe('runRequest broadened retry', () => {
 
     await expect(runRequest(deps, 'sendMessage', { chat_id: 1 })).rejects.toThrow('socket hang up')
     expect(request).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('runRequest retry with non-replayable bodies', () => {
+  it('does not retry an upload whose body is a stream', async () => {
+    const request = vi.fn().mockResolvedValue(flood(0))
+    const deps = baseDeps({ request }, { retryOnFloodWait: true })
+    const document = MediaSource.stream(Readable.from([Buffer.from('payload')]), { filename: 'a.bin' })
+
+    await expect(runRequest(deps, 'sendDocument', { chat_id: 1, document })).rejects.toMatchObject({ code: 429 })
+
+    expect(request).toHaveBeenCalledTimes(1)
+  })
+
+  it('still retries uploads from replayable sources', async () => {
+    const request = vi.fn().mockResolvedValueOnce(flood(0)).mockResolvedValueOnce(ok({ message_id: 1 }))
+    const deps = baseDeps({ request }, { retryOnFloodWait: true })
+    const document = MediaSource.buffer(Buffer.from('payload'), { filename: 'a.bin' })
+
+    await runRequest(deps, 'sendDocument', { chat_id: 1, document })
+
+    expect(request).toHaveBeenCalledTimes(2)
   })
 })
