@@ -121,7 +121,15 @@ const makeMock = () => {
   return { db, table }
 }
 
-const { DatabaseSync } = createRequire(import.meta.url)('node:sqlite') as { DatabaseSync: new (path: string) => SqliteLikeDatabase }
+const loadDatabaseSync = () => {
+  try {
+    return (createRequire(import.meta.url)('node:sqlite') as { DatabaseSync: new (path: string) => SqliteLikeDatabase }).DatabaseSync
+  } catch {
+    return undefined
+  }
+}
+
+const DatabaseSync = loadDatabaseSync()
 
 describe('SqliteStorage', () => {
   it('creates the table on construction', () => {
@@ -238,7 +246,7 @@ describe('SqliteStorage', () => {
     expect(seen.sort()).toEqual(['a', 'b'])
   })
 
-  describe('expiry against real sqlite', () => {
+  describe.skipIf(DatabaseSync === undefined)('expiry against real sqlite', () => {
     beforeEach(() => {
       vi.useFakeTimers()
     })
@@ -248,7 +256,7 @@ describe('SqliteStorage', () => {
     })
 
     it('has, keys and touch ignore expired rows before any get', async () => {
-      const s = new SqliteStorage({ db: new DatabaseSync(':memory:'), ttlMs: 1_000 })
+      const s = new SqliteStorage({ db: new DatabaseSync!(':memory:'), ttlMs: 1_000 })
 
       await s.set('k', 'v')
       vi.advanceTimersByTime(2_000)
