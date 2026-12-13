@@ -82,6 +82,10 @@ export class TestEnv<TG extends Telegram = Telegram> {
       }
 
       if (resolved.kind === 'reply') {
+        if (resolved.mutateWorld) {
+          runAutoStub(this.world, method, captured)
+        }
+
         record.result = resolved.value
         this.apiCalls.push(record)
 

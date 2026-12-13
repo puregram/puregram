@@ -34,7 +34,7 @@ export class OverrideRegistry {
       entries,
       cursor: 0,
       remaining: opts.times ?? -1,
-      mutateWorld: opts.mutateWorld ?? true
+      mutateWorld: opts.mutateWorld ?? false
     })
   }
 

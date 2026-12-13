@@ -101,4 +101,37 @@ describe('TestEnv (skeleton)', () => {
     await env.shutdown()
     expect(shutdownFired).toBe(1)
   })
+
+  it.each([true, false])('mutateWorld: %s returns the custom reply and only true records history', async (mutateWorld) => {
+    const tg = new Telegram({ token: 'TEST', apiBaseUrl: 'http://unused/bot' })
+    const env = createTestEnv(tg)
+
+    cleanup = () => env.shutdown()
+
+    const user = env.createUser()
+    const reply = { message_id: 99, date: 0, chat: { id: user.pmChat.id, type: 'private' }, text: 'forced' }
+
+    env.onApi('sendMessage', reply, { mutateWorld })
+
+    const result = await tg.api.sendMessage({ chat_id: user.pmChat.id, text: 'hi' })
+
+    expect(result).toMatchObject({ message_id: 99, text: 'forced' })
+    expect(env.lastApiCall('sendMessage')?.result).toBe(reply)
+    expect(user.pmChat.messages).toHaveLength(mutateWorld ? 1 : 0)
+  })
+
+  it('does not mutate the world by default', async () => {
+    const tg = new Telegram({ token: 'TEST', apiBaseUrl: 'http://unused/bot' })
+    const env = createTestEnv(tg)
+
+    cleanup = () => env.shutdown()
+
+    const user = env.createUser()
+
+    env.onApi('sendMessage', { message_id: 99, date: 0, chat: { id: user.pmChat.id, type: 'private' }, text: 'forced' })
+
+    await tg.api.sendMessage({ chat_id: user.pmChat.id, text: 'hi' })
+
+    expect(user.pmChat.messages).toHaveLength(0)
+  })
 })

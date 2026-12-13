@@ -18,7 +18,7 @@ describe('OverrideRegistry', () => {
 
     const r = await reg.resolve('sendMessage', { chat_id: 1, text: 'hi' })
 
-    expect(r).toEqual({ kind: 'reply', value: reply, mutateWorld: true })
+    expect(r).toEqual({ kind: 'reply', value: reply, mutateWorld: false })
   })
 
   it('runs a function override and returns its bare result', async () => {
@@ -36,7 +36,7 @@ describe('OverrideRegistry', () => {
     expect(r).toEqual({
       kind: 'reply',
       value: { message_id: 7, date: 0, chat: { id: 1, type: 'private' }, text: 'yo' },
-      mutateWorld: true
+      mutateWorld: false
     })
   })
 
