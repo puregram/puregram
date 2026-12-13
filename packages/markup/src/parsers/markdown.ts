@@ -339,6 +339,10 @@ function emitQuote (s: State, innerLines: readonly string[], type: 'blockquote' 
   s.entities.push({ type, offset: start, length: s.text.length - start })
 }
 
+function isBlockStart (line: string) {
+  return line.startsWith('```') || line.startsWith('>') || line.startsWith('**>')
+}
+
 /** parses our MarkdownV2-flavored dialect into a Formatted */
 export function parseMarkdown (source: string) {
   const src = source.replace(/\r\n?/g, '\n')
@@ -452,13 +456,19 @@ export function parseMarkdown (source: string) {
       s.text += '\n'
     }
 
-    const lineState: State = { src: line, pos: 0, text: s.text, entities: s.entities, depth: 0 }
+    let end = i + 1
 
-    parseInline(lineState, null)
+    while (end < lines.length && !isBlockStart(lines[end] as string)) {
+      end += 1
+    }
 
-    s.text = lineState.text
-    s.entities = lineState.entities
-    i += 1
+    const paragraph: State = { src: lines.slice(i, end).join('\n'), pos: 0, text: s.text, entities: s.entities, depth: 0 }
+
+    parseBlockContent(paragraph)
+
+    s.text = paragraph.text
+    s.entities = paragraph.entities
+    i = end
   }
 
   s.entities.sort((a, b) => a.offset - b.offset)
