@@ -52,6 +52,10 @@ async function hitUnlocked (
   const entry = await storage.get(key)
 
   if (entry === undefined || now >= entry.resetAt) {
+    if (limit < 1) {
+      return { allowed: false, retryAfter: Math.ceil(window) } satisfies RateLimitOutcome
+    }
+
     await storage.set(key, { hits: 1, resetAt: now + window * 1000 })
 
     return ALLOWED

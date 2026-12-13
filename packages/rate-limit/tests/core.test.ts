@@ -15,6 +15,14 @@ describe('hit() — fixed-window', () => {
     expect(await storage.get('k')).toEqual({ hits: 1, resetAt: 1_000_000 + 60_000 })
   })
 
+  it('blocks every hit when limit is zero', async () => {
+    const storage = make()
+
+    expect(await hit(storage, 'k', 0, 60, 1_000_000)).toEqual({ allowed: false, retryAfter: 60 })
+    expect(await hit(storage, 'k', 0, 60, 1_000_100)).toEqual({ allowed: false, retryAfter: 60 })
+    expect(await storage.get('k')).toBeUndefined()
+  })
+
   it('allows up to `limit` hits within the window then blocks', async () => {
     const storage = make()
     const now = 1_000_000
