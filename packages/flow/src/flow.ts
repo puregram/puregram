@@ -315,9 +315,13 @@ export function flow (options: FlowOptions = {}) {
       }
 
       tg.useHook('onUpdate', createWaitForMiddleware(registry, tg), { priority: 'high' })
-      tg.useHook('onShutdown', () => {
-        registry.cancelAll()
-        buffer.flushAll()
+      tg.useHook('onInit', () => {
+        tg.registerCleanup(() => {
+          registry.cancelAll()
+          buffer.flushAll()
+
+          return Promise.resolve()
+        })
       })
 
       return ext
