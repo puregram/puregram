@@ -264,7 +264,7 @@ tg.useHook('onShutdown', (_ctx, next) => {
 | `thinkingPlaceholder` | `boolean` | `true` | emit an empty draft eagerly on start so users see the "typing" animation |
 | `canStop` | `boolean` | off | show telegram's stop button on every draft |
 | `keepOnStop` | `boolean` | off | keep the draft up after a stop, and persist the partial through the terminal send |
-| `draftIdOffset` | `number` | hybrid | derived from `message_id << 8` on `update.stream`; counter-based for `tg.stream` |
+| `draftIdOffset` | `number` | hybrid | derived from `message_id << 8` on `update.stream`; counter-based for `tg.stream`. bumped by 256 when another live run of the same client already holds it |
 | `signal` | `AbortSignal` | — | aborts mid-stream, finalizes last-good text |
 | `message_thread_id` | `number` | — | forwarded to `sendMessage` / `sendMessageDraft` |
 | `reply_parameters` | `ReplyParameters` | — | forwarded to `sendMessage` |
@@ -295,12 +295,13 @@ interface StreamResult {
 | situation | behavior |
 |---|---|
 | source throws mid-stream | stop pulling, finalize last-good via `sendMessage`, call `onError`, rethrow |
-| `AbortSignal.abort()` | stop pulling, finalize last-good, set `result.aborted = true`, no rethrow |
+| `AbortSignal.abort()` | stop pulling, finalize last-good (already-full chunks first, then the tail), set `result.aborted = true`, no rethrow |
 | user presses the stop button | stop pulling, set `result.stopped = true`, finalize the partial only under `keepOnStop`, no rethrow |
 | chat is not private | throws synchronously before consuming the source |
 | `rich` + `parseMode` both set | throws before consuming the source |
 | `maxEditBackoff` exceeded | drop the draft tick, `skipped += 1`, continue |
-| terminal `sendMessage` fails | never dropped — bubbles up |
+| any finalizing `sendMessage` fails | `onError` called, the source is cancelled, the error bubbles up |
+| text exceeds the window | split at a newline (or whitespace without `parseMode`) near the limit, never inside a surrogate pair. with `parseMode` a split can still land inside a markup span when no newline is close to the limit |
 | strict-parse failure on finalize | falls back to raw text, `onError` called |
 
 ## using `runStream` directly

@@ -204,7 +204,7 @@ tg.useHook('onShutdown', (_ctx, next) => {
 | `thinkingPlaceholder` | `boolean`                               | `true`  | emit an empty draft eagerly on start                               |
 | `canStop`             | `boolean`                               | off     | show telegram's stop button on every draft                         |
 | `keepOnStop`          | `boolean`                               | off     | keep the draft up after a stop, and persist the partial            |
-| `draftIdOffset`       | `number`                                | hybrid  | derived from `message_id << 8` on `update.stream`; counter for tg  |
+| `draftIdOffset`       | `number`                                | hybrid  | derived from `message_id << 8` on `update.stream`; counter for tg; bumped when a live run holds it |
 | `signal`              | `AbortSignal`                           | —       | aborts mid-stream, finalizes last-good                             |
 | `message_thread_id`   | `number`                                | —       | forwarded                                                          |
 | `reply_parameters`    | `ReplyParameters`                       | —       | forwarded                                                          |
@@ -239,7 +239,8 @@ interface StreamResult {
 | user presses the stop button              | stop pulling, set `result.stopped = true`, finalize the partial only under `keepOnStop`   |
 | chat is not private                       | throws synchronously **before** consuming the source                                      |
 | `maxEditBackoff` exceeded on a draft      | drop the draft, `skipped` += 1, continue                                                  |
-| terminal `sendMessage` fails              | never dropped — bubbles up                                                                |
+| any finalizing `sendMessage` fails        | `onError` called, the source is cancelled, the error bubbles up                           |
+| text exceeds the window                   | split at a newline (or whitespace without `parseMode`) near the limit, never inside a surrogate pair; with `parseMode` a split can still land inside a markup span when no newline is close |
 | strict-parse failure on finalize          | falls back to raw text, `onError` called                                                  |
 
 ## auto-detect vs named adapters
