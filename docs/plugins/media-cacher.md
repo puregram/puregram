@@ -70,7 +70,7 @@ installs a `tg.extend(...)` plugin that hooks `onBeforeRequest` (before send) an
 | `sendDocument` | `document` |
 | `sendSticker` | `sticker` |
 
-`MediaSource.path(...)` and `MediaSource.url(...)` inputs trigger caching; with `keyStrategy: 'hash'`, so do `MediaSource.bytes(...)` / `.buffer(...)` / `.arrayBuffer(...)`. all other methods pass through untouched
+`MediaSource.path(...)` and `MediaSource.url(...)` inputs trigger caching; with `keyStrategy: 'hash'`, so do `MediaSource.bytes(...)` / `.buffer(...)` / `.arrayBuffer(...)`. all other methods pass through untouched, and so do raw strings (a `file_id` or url) and requests without the media param are valid bot api input: they pass through untouched and uncached
 
 ### `tg.mediaCacher` — manual inspection
 
@@ -85,12 +85,14 @@ if (fileId !== undefined) {
 await telegram.mediaCacher.invalidate('sendPhoto', '100', './cat.png')
 
 // direct access to the underlying KVStorage<string>
-await telegram.mediaCacher.storage.set(JSON.stringify(['sendPhoto', '100', './cat.png']), 'AgADAQA…')
+await telegram.mediaCacher.storage.set(JSON.stringify(['sendPhoto', '100', './cat.png', '123456']), 'AgADAQA…')
 ```
 
-the upload method is part of the cache key: a photo ID cannot be reused to send a document. raw keys are serialized JSON arrays `[method, storageKey, sourceValue]`. older keys without the method are ignored; the cache repopulates on demand.
+the upload method is part of the cache key: a photo ID cannot be reused to send a document. raw keys are serialized JSON arrays `[method, storageKey, sourceValue, botScope]`. older keys are ignored; the cache repopulates on demand.
 
 `storageKey` is what `getStorageKey(ctx)` returned (default: `String(ctx.params.chat_id)`). `sourceValue` is the raw string the `MediaSource` carried — `'./cat.png'` for path, `'https://…'` for url
+
+the key also carries a bot scope: the bot id from the token, or a token hash when it has no numeric prefix, appended as a fourth element. bots sharing one storage never exchange `file_id`s, and `get` / `invalidate` address the scoped key automatically. entries written by earlier versions are ignored, so caches repopulate once after upgrading
 
 ### custom storage
 
@@ -218,6 +220,7 @@ mediaCacher({
 | `storage` | `KVStorage<string>` | fresh `MemoryStorage<string>` | backing store |
 | `getStorageKey` | `(ctx: RequestContext) => string \| undefined` | usable `String(ctx.params.chat_id)` | derive the cache scope key; `undefined` bypasses caching |
 | `keyStrategy` | `'sourceValue' \| 'hash'` | `'sourceValue'` | second half of the cache key — raw path/url or sha-256 of bytes (also caches byte uploads) |
+| `namespace` | `string` | bot id from the token | scope that keeps bots apart in a shared storage; set it to share entries on purpose or to pin the scope |
 | `fetch` | `(url) => Promise<{ ok, status, body }>` | global `fetch` | used to hash url sources under `'hash'` |
 | `staleFileIdPatterns` | `readonly string[]` | three built-in patterns | substrings that trigger auto-evict + retry on a 400 response |
 

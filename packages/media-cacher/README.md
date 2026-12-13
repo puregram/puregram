@@ -67,7 +67,7 @@ $ npm i -S @puregram/media-cacher
 | `sendSticker` | `sticker` | ✅ |
 | every other api method | — | ❌ untouched |
 
-cache fires for `MediaSource.path(...)` and `MediaSource.url(...)` inputs. with `keyStrategy: 'hash'` it also fires for `MediaSource.bytes(...)` / `.buffer(...)` / `.arrayBuffer(...)`, keyed by content. streams and files are never cached
+cache fires for `MediaSource.path(...)` and `MediaSource.url(...)` inputs. with `keyStrategy: 'hash'` it also fires for `MediaSource.bytes(...)` / `.buffer(...)` / `.arrayBuffer(...)`, keyed by content. streams and files are never cached; raw strings (a `file_id` or url) and requests without the media param are valid bot api input: they pass through untouched and uncached
 
 the live list lives at `MEDIA_METHOD_TO_KEY_MAP` and `ALLOWED_MEDIA_TYPES` if you need to introspect
 
@@ -131,12 +131,14 @@ if (fileId !== undefined) {
 await telegram.mediaCacher.invalidate('sendPhoto', '100', './cat.png')
 
 // the raw KVStorage<string>, in case you need it
-await telegram.mediaCacher.storage.set(JSON.stringify(['sendPhoto', '100', './cat.png']), 'AgADAQA…')
+await telegram.mediaCacher.storage.set(JSON.stringify(['sendPhoto', '100', './cat.png', '123456']), 'AgADAQA…')
 ```
 
 `storageKey` is what `getStorageKey(ctx)` returned (default: `String(ctx.params.chat_id)`). `sourceValue` is the raw string the `MediaSource` carried — `'./cat.png'` for path, `'https://…'` for url
 
-storage keys are JSON arrays `[method, storageKey, sourceValue]` serialized as strings. older two-part keys are ignored because they do not identify a media type. existing caches repopulate on demand.
+the key also carries a bot scope: the bot id from the token, or a token hash when it has no numeric prefix, appended as a fourth element. bots sharing one storage never exchange `file_id`s, and `get` / `invalidate` address the scoped key automatically. entries written by earlier versions are ignored, so caches repopulate once after upgrading
+
+storage keys are JSON arrays `[method, storageKey, sourceValue, botScope]` serialized as strings. older keys are ignored, so existing caches repopulate once after upgrading.
 
 ---
 
@@ -150,6 +152,7 @@ storage keys are JSON arrays `[method, storageKey, sourceValue]` serialized as s
 | `storage` | `KVStorage<string>` | backing store. default: a fresh `MemoryStorage<string>`. swap for redis/sqlite/`LruMemoryStorage`/etc to persist or bound the cache |
 | `getStorageKey` | `(ctx: RequestContext) => string \| undefined` | derive the cache scope key. defaults to `String(ctx.params.chat_id)` when the chat is usable; `undefined` bypasses caching |
 | `keyStrategy` | `'sourceValue' \| 'hash'` | how the second half of the cache key is derived. default `'sourceValue'` (raw path/url). `'hash'` keys by sha-256 of the bytes so distinct sources with identical content share one entry, and caches in-memory byte uploads too |
+| `namespace` | `string` | bot id from the token | scope that keeps bots apart in a shared storage; set it to share entries on purpose or to pin the scope |
 | `fetch` | `(url) => Promise<{ ok, status, body }>` | fetch used to hash url sources under `'hash'`. default: the global `fetch`. pass the platform's `fetch` on telegram serverless |
 | `staleFileIdPatterns` | `readonly string[]` | substrings that trigger the auto-evict + retry path on a 400 response, matched case-insensitively against `description`. defaults cover the three known telegram messages |
 
