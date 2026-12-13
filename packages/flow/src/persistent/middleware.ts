@@ -161,13 +161,24 @@ async function findRecord (
   kind: keyof UpdateKindMap,
   scope: ExtractedScope
 ) {
-  for (const fromId of scope.from === undefined ? [undefined] : [scope.from, undefined]) {
-    for (const routing of routingCandidates(scope)) {
-      const record = await readRecord(storage, chatId, fromId, kind, routing)
+  const lookups = (scope.from === undefined ? [undefined] : [scope.from, undefined]).flatMap(fromId =>
+    routingCandidates(scope).map(routing => ({
+      fromId,
+      routing,
+      read: readRecord(storage, chatId, fromId, kind, routing)
+        .then(record => ({ record }), (error: unknown) => ({ error }))
+    }))
+  )
 
-      if (record !== undefined) {
-        return { record, recordFromId: fromId, recordRouting: routing }
-      }
+  for (const { fromId, routing, read } of lookups) {
+    const result = await read
+
+    if ('error' in result) {
+      throw result.error
+    }
+
+    if (result.record !== undefined) {
+      return { record: result.record, recordFromId: fromId, recordRouting: routing }
     }
   }
 

@@ -183,3 +183,70 @@ describe('createPersistentMiddleware', () => {
     expect(next).toHaveBeenCalledOnce()
   })
 })
+
+describe('createPersistentMiddleware record lookup', () => {
+  const routed = { kind: 'message', raw: { chat: { id: 100 }, from: { id: 9 }, is_topic_message: true, message_thread_id: 7, business_connection_id: 'bc' } } as any
+
+  it('issues every candidate read at once on a miss', async () => {
+    const storage = new MemoryStorage<PersistedFlow>()
+    const get = storage.get.bind(storage)
+    let inFlight = 0
+    let peak = 0
+
+    storage.get = async (key) => {
+      inFlight++
+      peak = Math.max(peak, inFlight)
+      await new Promise(resolve => setTimeout(resolve, 5))
+      inFlight--
+
+      return get(key)
+    }
+
+    const mw = createPersistentMiddleware({ storage, handlers: new HandlerRegistry(), tg: fakeTg(), defaultTtl: undefined })
+    const next = vi.fn(() => Promise.resolve())
+
+    await mw(routed, next)
+
+    expect(peak).toBe(8)
+    expect(next).toHaveBeenCalledOnce()
+  })
+
+  it('prefers the most specific record over a broader one', async () => {
+    const storage = new MemoryStorage<PersistedFlow>()
+    const handlers = new HandlerRegistry()
+    const specific = vi.fn()
+    const broad = vi.fn()
+
+    handlers.register('specific', { onAnswer: specific })
+    handlers.register('broad', { onAnswer: broad })
+
+    await writeRecord(storage, { id: 'broad', kind: 'message', chatId: 100, fromId: undefined, payload: undefined, createdAt: 0 })
+    await writeRecord(storage, { id: 'specific', kind: 'message', chatId: 100, fromId: 9, threadId: 7, businessConnectionId: 'bc', payload: undefined, createdAt: 0 })
+
+    const mw = createPersistentMiddleware({ storage, handlers, tg: fakeTg(), defaultTtl: undefined })
+
+    await mw(routed, vi.fn(() => Promise.resolve()))
+
+    expect(specific).toHaveBeenCalledOnce()
+    expect(broad).not.toHaveBeenCalled()
+  })
+
+  it('ignores a failing read that comes after the hit', async () => {
+    const storage = new MemoryStorage<PersistedFlow>()
+    const handlers = new HandlerRegistry()
+    const onAnswer = vi.fn()
+
+    handlers.register('hit', { onAnswer })
+    await writeRecord(storage, { id: 'hit', kind: 'message', chatId: 100, fromId: 9, threadId: 7, businessConnectionId: 'bc', payload: undefined, createdAt: 0 })
+
+    const get = storage.get.bind(storage)
+
+    storage.get = key => key === '100:*:message' ? Promise.reject(new Error('down')) : get(key)
+
+    const mw = createPersistentMiddleware({ storage, handlers, tg: fakeTg(), defaultTtl: undefined })
+
+    await mw(routed, vi.fn(() => Promise.resolve()))
+
+    expect(onAnswer).toHaveBeenCalledOnce()
+  })
+})
