@@ -162,6 +162,7 @@ export function throttler (options: ThrottlerOptions = {}) {
   assertLimit('globalPerSec', globalPerSec)
   assertLimit('perChatPerSec', perChatPerSec)
   assertLimit('perGroupPerMin', perGroupPerMin)
+  assertLimit('maxQueueDepth', maxQueueDepth)
 
   for (const [method, limits] of Object.entries(perMethod)) {
     if (limits.perChatPerSec !== undefined) {
@@ -217,19 +218,47 @@ export function throttler (options: ThrottlerOptions = {}) {
   let lastSweep = Date.now()
   const sleepers = new Set<() => void>()
 
-  const sleep = (ms: number, method: string) => new Promise<void>((resolve, reject) => {
-    const timer = setTimeout(() => {
+  const sleep = (ms: number, method: string, signal?: AbortSignal) => new Promise<void>((resolve, reject) => {
+    const settle = () => {
+      clearTimeout(timer)
       sleepers.delete(abort)
+      signal?.removeEventListener('abort', onAbort)
+    }
+
+    const timer = setTimeout(() => {
+      settle()
       resolve()
     }, ms)
 
     const abort = () => {
-      clearTimeout(timer)
+      settle()
       reject(new ThrottlerShutdownError(method))
     }
 
+    const onAbort = () => {
+      settle()
+      reject(signal?.reason)
+    }
+
     sleepers.add(abort)
+    signal?.addEventListener('abort', onAbort, { once: true })
   })
+
+  const untilAborted = (signal: AbortSignal | undefined, turn: Promise<void>) => {
+    if (signal === undefined) {
+      return turn
+    }
+
+    return new Promise<void>((resolve, reject) => {
+      const onAbort = () => reject(signal.reason)
+
+      signal.addEventListener('abort', onAbort, { once: true })
+      turn.then(() => {
+        signal.removeEventListener('abort', onAbort)
+        resolve()
+      }, reject)
+    })
+  }
 
   const sweep = () => {
     const now = Date.now()
@@ -278,37 +307,68 @@ export function throttler (options: ThrottlerOptions = {}) {
   /**
    * serialize callers behind `key`. each caller awaits the previous tail, runs
    * `body`, and chains its own resolver as the new tail. ensures sliding-window
-   * decisions are made one-at-a-time per bucket
+   * decisions are made one-at-a-time per bucket. a caller that aborts while parked
+   * is rejected at once, but keeps its place in the chain until the holder ahead finishes
    */
-  const withMutex = async <T>(key: string, body: () => Promise<T>) => {
+  const withMutex = async <T>(key: string, signal: AbortSignal | undefined, body: () => Promise<T>) => {
     const prev = tail.get(key) ?? Promise.resolve()
     let release: () => void = () => {}
     const next = new Promise<void>((resolve) => {
       release = resolve
     })
 
-    tail.set(key, next)
-
-    try {
-      await prev
-    } catch {
-      // previous body's failure must not poison the chain
-    }
-
-    try {
-      return await body()
-    } finally {
+    const settle = () => {
       release()
 
       if (tail.get(key) === next) {
         tail.delete(key)
       }
     }
+
+    tail.set(key, next)
+
+    try {
+      await untilAborted(signal, prev)
+    } catch (error) {
+      prev.then(settle).catch(() => {})
+
+      throw error
+    }
+
+    try {
+      return await body()
+    } finally {
+      settle()
+    }
   }
 
-  /** acquire a slot on every bucket in order. returns once all windows have room and have recorded our hit */
-  const acquire = async (method: string, handles: BucketHandle[]) => {
+  const untilRoom = async (handle: BucketHandle, method: string, startedIn: number, signal?: AbortSignal) => {
+    while (true) {
+      if (generation !== startedIn) {
+        throw new ThrottlerShutdownError(method)
+      }
+
+      signal?.throwIfAborted()
+
+      const wait = handle.window().msUntilSlot(Date.now())
+
+      if (wait === 0) {
+        return
+      }
+
+      await sleep(wait, method, signal)
+    }
+  }
+
+  /**
+   * take every bucket's mutex in order — the global bucket last — and wait for room in each while
+   * holding the earlier ones. stamps are recorded only once every bucket has room, so a recorded
+   * slot is a send that happens now and a request stuck on its chat never burns global capacity
+   */
+  const acquire = async (method: string, handles: BucketHandle[], signal: AbortSignal | undefined) => {
     const startedIn = generation
+
+    signal?.throwIfAborted()
 
     if (Date.now() - lastSweep >= SWEEP_INTERVAL_MS) {
       sweep()
@@ -322,45 +382,45 @@ export function throttler (options: ThrottlerOptions = {}) {
       }
     }
 
-    for (const handle of handles) {
-      incQueue(handle.key)
+    const first = handles[0]
+
+    if (first !== undefined) {
+      incQueue(first.key)
     }
 
-    let released = 0
+    const hold = async (index: number): Promise<void> => {
+      const handle = handles[index]
 
-    try {
-      for (const handle of handles) {
-        pending++
+      if (handle === undefined) {
+        const now = Date.now()
 
-        try {
-          await withMutex(handle.key, async () => {
-            while (true) {
-              if (generation !== startedIn) {
-                throw new ThrottlerShutdownError(method)
-              }
-
-              const window = handle.window()
-              const wait = window.msUntilSlot(Date.now())
-
-              if (wait === 0) {
-                window.record(Date.now())
-
-                return
-              }
-
-              await sleep(wait, method)
-            }
-          })
-        } finally {
-          pending--
-          decQueue(handle.key)
-          released++
+        for (const own of handles) {
+          own.window().record(now)
         }
+
+        return
       }
-    } finally {
-      for (const handle of handles.slice(released)) {
+
+      if (index > 0) {
+        incQueue(handle.key)
+      }
+
+      try {
+        await withMutex(handle.key, signal, async () => {
+          await untilRoom(handle, method, startedIn, signal)
+          await hold(index + 1)
+        })
+      } finally {
         decQueue(handle.key)
       }
+    }
+
+    pending++
+
+    try {
+      await hold(0)
+    } finally {
+      pending--
     }
   }
 
@@ -374,10 +434,7 @@ export function throttler (options: ThrottlerOptions = {}) {
           return
         }
 
-        const handles: BucketHandle[] = [
-          { key: 'global', window: () => globalWindow }
-        ]
-
+        const handles: BucketHandle[] = []
         const chatId = extractChatId(ctx.method, ctx.params)
 
         if (chatId !== undefined) {
@@ -396,7 +453,9 @@ export function throttler (options: ThrottlerOptions = {}) {
           }
         }
 
-        await acquire(ctx.method, handles)
+        handles.push({ key: 'global', window: () => globalWindow })
+
+        await acquire(ctx.method, handles, ctx.init?.signal ?? undefined)
         await next()
       }, { priority: 'high' })
 
