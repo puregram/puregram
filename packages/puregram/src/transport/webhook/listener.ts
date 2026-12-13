@@ -28,12 +28,15 @@ export async function startWebhookListener (
   tg: Telegram,
   options: StartWebhookOptions
 ) {
+  const configured = tg.options.allowedUpdates
+  const allowedUpdates = options.allowedUpdates ?? (configured === 'auto' || configured.length > 0 ? configured : undefined)
+
   await setWebhook(tg, {
     url: options.url,
     ...(options.certificate !== undefined && { certificate: options.certificate }),
     ...(options.ipAddress !== undefined && { ipAddress: options.ipAddress }),
     ...(options.maxConnections !== undefined && { maxConnections: options.maxConnections }),
-    ...(options.allowedUpdates !== undefined && { allowedUpdates: options.allowedUpdates }),
+    ...(allowedUpdates !== undefined && { allowedUpdates }),
     ...(options.dropPendingUpdates !== undefined && { dropPendingUpdates: options.dropPendingUpdates }),
     ...(options.secretToken !== undefined && { secretToken: options.secretToken })
   })
@@ -41,7 +44,8 @@ export async function startWebhookListener (
   const callback = tg.getWebhookCallback({
     ...(options.secretToken !== undefined && { secretToken: options.secretToken }),
     ...(options.webhookReply !== undefined && { webhookReply: options.webhookReply }),
-    ...(options.timeoutMilliseconds !== undefined && { timeoutMilliseconds: options.timeoutMilliseconds })
+    ...(options.timeoutMilliseconds !== undefined && { timeoutMilliseconds: options.timeoutMilliseconds }),
+    ...(options.maxBodyBytes !== undefined && { maxBodyBytes: options.maxBodyBytes })
   })
 
   if (options.port === undefined) {
@@ -54,7 +58,9 @@ export async function startWebhookListener (
 
   const expectedPath = options.path ?? '/'
   const server = createServer((req: IncomingMessage, res: ServerResponse) => {
-    if (req.url !== expectedPath && req.url !== expectedPath + '/') {
+    const pathname = (req.url ?? '').split('?')[0]
+
+    if (pathname !== expectedPath && pathname !== expectedPath + '/') {
       res.writeHead(404)
       res.end()
 
