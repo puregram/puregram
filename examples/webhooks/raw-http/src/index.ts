@@ -11,7 +11,10 @@ const { stop } = await telegram.startWebhook({
   ...(process.env.WEBHOOK_SECRET !== undefined && { secretToken: process.env.WEBHOOK_SECRET })
 })
 
-process.on('SIGINT', async () => {
+const shutdown = async () => {
   await stop()
-  process.exit(0)
-})
+  await telegram.shutdown()
+}
+
+process.once('SIGINT', shutdown)
+process.once('SIGTERM', shutdown)
