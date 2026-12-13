@@ -226,12 +226,8 @@ export function session (options: SessionOptions = {}) {
 
         if (expireSession(decoded.value, decoded.ttlMap)) {
           if (typeof decoded.value === 'object' && decoded.value !== null && Object.keys(decoded.value).length === 0) {
-            await storage.delete(key)
-
             return undefined
           }
-
-          await storage.set(key, writeSession(decoded.value, decoded.ttlMap))
         }
 
         return decoded.value
@@ -242,9 +238,11 @@ export function session (options: SessionOptions = {}) {
         set: (key: string, value: unknown) => storage.set(key, writeSession(value, new Map())),
         delete: (key: string) => storage.delete(key),
         has: async (key: string) => {
-          await get(key)
+          if (!await storage.has(key)) {
+            return false
+          }
 
-          return storage.has(key)
+          return (await get(key)) !== undefined
         }
       }
 

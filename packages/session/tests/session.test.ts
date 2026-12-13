@@ -601,7 +601,6 @@ describe('session() — persistent field ttl', () => {
 
     now = 4_000
     expect(await tg.session.get('user:7')).toEqual({ ...legacy, left: {}, right: {} })
-    expect(await storage.get('user:7')).toEqual({ ...legacy, left: {}, right: {} })
     await tg.shutdown()
   })
 
@@ -627,7 +626,29 @@ describe('session() — persistent field ttl', () => {
     now = 2_500
     expect(await tg.session.has('user:7')).toBe(false)
     expect(await tg.session.get('user:7')).toBeUndefined()
-    expect(await storage.has('user:7')).toBe(false)
+    await tg.shutdown()
+  })
+
+  it('does not overwrite a newer direct write when an expired read resolves', async () => {
+    let now = 1_000
+
+    vi.spyOn(Date, 'now').mockImplementation(() => now)
+    const storage = serializedStorage()
+
+    await invoke(storage, (data) => {
+      data.token = ttl('first', 1_000)
+      data.keep = 1
+    })
+    const tg = new Telegram({ token: 'TEST', bot: STUB_BOT }).extend(session({ storage }))
+
+    await tg.start()
+    now = 5_000
+
+    const read = tg.session.get('user:7')
+
+    await tg.session.set('user:7', { fresh: true })
+    await read
+    expect(await tg.session.get('user:7')).toEqual({ fresh: true })
     await tg.shutdown()
   })
 
