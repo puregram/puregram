@@ -3,9 +3,11 @@ import { runInNewContext } from 'node:vm'
 import { deflateSync, inflateSync } from 'node:zlib'
 
 import { deflate } from 'pako'
+import { Tokenizer, TokenizerMode } from 'parse5'
 import { describe, expect, it, vi } from 'vitest'
 
 import { html, js, raw, WIDGET_LIMITS, WidgetHtml, WidgetHtmlContextError, WidgetTooLargeError } from '../src'
+import { CHARACTER_REFERENCE_STATES, QUOTED_VALUE_STATES, TEXT_STATES } from '../src/html'
 
 let pool = ''
 
@@ -405,5 +407,86 @@ describe('html`` interpolation positions', () => {
     expect(html`<a title="${'javascript:1'}" data-x="${'data:1'}">x</a>`.source)
       .toBe('<a title="javascript:1" data-x="data:1">x</a>')
     expect(html`<a href="${raw('javascript:void(0)')}">x</a>`.source).toBe('<a href="javascript:void(0)">x</a>')
+  })
+})
+
+describe('html`` attribute hardening', () => {
+  it('decodes character references before the script url test', () => {
+    expect(() => html`<a href="${'javascript'}&${'colon;alert(1)'}">x</a>`).toThrow(WidgetHtmlContextError)
+    expect(() => html`<a href="&Tab;${'javascript:alert(1)'}">x</a>`).toThrow(WidgetHtmlContextError)
+    expect(() => html`<a href="&NewLine;${'javascript:alert(1)'}">x</a>`).toThrow(WidgetHtmlContextError)
+    expect(() => html`<a href="&#106;ava${'script:1'}">x</a>`).toThrow(WidgetHtmlContextError)
+    expect(() => html`<a href="&#x6A;ava${'script:1'}">x</a>`).toThrow(WidgetHtmlContextError)
+    expect(html`<a href="&amp;${'javascript'}">x</a>`.source).toBe('<a href="&amp;javascript">x</a>')
+  })
+
+  it.each([
+    ['onclick', () => html`<a onclick="${'alert(1)'}">x</a>`],
+    ['onerror', () => html`<img ONERROR='${'alert(1)'}'>`],
+    ['srcdoc', () => html`<iframe srcdoc="${'<script>1</script>'}"></iframe>`]
+  ])('rejects a plain value in %s', (_name, build) => {
+    expect(build).toThrow(WidgetHtmlContextError)
+  })
+
+  it('lets raw() fill handlers and srcdoc', () => {
+    expect(html`<a onclick="${raw('go()')}">x</a>`.source).toBe('<a onclick="go()">x</a>')
+    expect(html`<a data-on="${'x'}" title="${'online'}">x</a>`.source).toBe('<a data-on="x" title="online">x</a>')
+  })
+
+  it('checks every srcset candidate and meta refresh targets', () => {
+    expect(() => html`<img srcset="${'a.png 1x, javascript:alert(1) 2x'}">`).toThrow(WidgetHtmlContextError)
+    expect(() => html`<img srcset="a.png 1x, ${'data:text/html,x'} 2x">`).toThrow(WidgetHtmlContextError)
+    expect(html`<img srcset="${'a.png 1x, b.png 2x'}">`.source).toBe('<img srcset="a.png 1x, b.png 2x">')
+    expect(() => html`<meta http-equiv="refresh" content="0; url=${'javascript:alert(1)'}">`).toThrow(WidgetHtmlContextError)
+    expect(html`<meta http-equiv="refresh" content="0; url=${'/next'}">`.source).toBe('<meta http-equiv="refresh" content="0; url=/next">')
+    expect(html`<p content="${'javascript:1'}">x</p>`.source).toBe('<p content="javascript:1">x</p>')
+  })
+})
+
+describe('parse5 tokenizer state numbers', () => {
+  const stateAfter = (input: string) => {
+    const tokenizer = new Tokenizer({}, {
+      onStartTag () {},
+      onEndTag () {},
+      onComment () {},
+      onDoctype () {},
+      onEof () {},
+      onCharacter () {},
+      onNullCharacter () {},
+      onWhitespaceCharacter () {}
+    })
+
+    tokenizer.write(input, false)
+
+    return tokenizer as unknown as { state: number, returnState: number }
+  }
+
+  it('matches the constants html`` relies on', () => {
+    expect([TokenizerMode.DATA, TokenizerMode.RCDATA, TokenizerMode.RAWTEXT, TokenizerMode.SCRIPT_DATA, TokenizerMode.PLAINTEXT])
+      .toEqual([0, 1, 2, 3, 4])
+    expect(stateAfter('a').state).toBe(0)
+    expect(stateAfter('<').state).toBe(5)
+    expect(stateAfter('</').state).toBe(6)
+    expect(stateAfter('<a').state).toBe(7)
+    expect(stateAfter('<a ').state).toBe(31)
+    expect(stateAfter('<a b').state).toBe(32)
+    expect(stateAfter('<a b=').state).toBe(34)
+    expect(stateAfter('<a b="').state).toBe(35)
+    expect(stateAfter("<a b='").state).toBe(36)
+    expect(stateAfter('<a b=c').state).toBe(37)
+    expect(stateAfter('<a b="c"').state).toBe(38)
+    expect(stateAfter('<a /').state).toBe(39)
+    expect(stateAfter('<!').state).toBe(41)
+    expect(stateAfter('<!-- x').state).toBe(44)
+    expect(stateAfter('<?x').state).toBe(40)
+    expect(stateAfter('&').state).toBe(71)
+    expect(stateAfter('&').returnState).toBe(0)
+    expect(stateAfter('<a b="&').state).toBe(71)
+    expect(stateAfter('<a b="&').returnState).toBe(35)
+    expect(stateAfter("<a b='&").returnState).toBe(36)
+    expect([...TEXT_STATES].some(code => [5, 6, 7, 31, 32, 33, 34, 35, 36, 37, 38, 39, 41].includes(code))).toBe(false)
+    expect(QUOTED_VALUE_STATES.get(35)).toBe('"')
+    expect(QUOTED_VALUE_STATES.get(36)).toBe("'")
+    expect(CHARACTER_REFERENCE_STATES.has(71)).toBe(true)
   })
 })

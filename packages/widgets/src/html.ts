@@ -200,18 +200,19 @@ function createScanState () {
   return state
 }
 
-const TEXT_STATES = new Set([
+export const TEXT_STATES = new Set([
   0, 1, 2, 3, 4,
   ...Array.from({ length: 23 }, (_, offset) => 8 + offset),
   40, ...Array.from({ length: 10 }, (_, offset) => 42 + offset),
   68, 69, 70
 ])
 
-const QUOTED_VALUE_STATES = new Map([[35, '"'], [36, "'"]])
-const CHARACTER_REFERENCE_STATES = new Set([71, 72])
+export const QUOTED_VALUE_STATES = new Map([[35, '"'], [36, "'"]])
+export const CHARACTER_REFERENCE_STATES = new Set([71, 72])
 
 const URL_ATTRIBUTES = new Set(['href', 'src', 'action', 'formaction', 'xlink:href', 'poster', 'background', 'data'])
 const SCRIPT_URL_RE = /^(?:javascript|vbscript|data):/
+const META_REFRESH_URL_RE = /url=['"]?(?:javascript|vbscript|data):/
 
 interface TokenizerInternals {
   returnState: number
@@ -228,9 +229,46 @@ function attributeValueAt (state: ScanState, source: string) {
   }
 
   const open = source.lastIndexOf(quote)
-  const name = /([^\s"'<>/=]+)\s*=\s*$/.exec(source.slice(Math.max(0, open - 256), open))?.[1]
+  const head = source.slice(Math.max(0, open - 2048), open)
+  const name = /([^\s"'<>/=]+)\s*=\s*$/.exec(head)?.[1]
 
-  return name === undefined ? undefined : { name: name.toLowerCase(), prefix: source.slice(open + 1) }
+  if (name === undefined) {
+    return undefined
+  }
+
+  return {
+    name: name.toLowerCase(),
+    tag: /<([a-zA-Z][^\s/>]*)[^<]*$/.exec(head)?.[1]?.toLowerCase(),
+    quote,
+    prefix: source.slice(open + 1)
+  }
+}
+
+function decodeAttributeValue (raw: string, quote: string) {
+  let decoded = ''
+  const ignore = () => {}
+  const tokenizer = new Tokenizer({}, {
+    onStartTag ({ attrs }) {
+      decoded = attrs[0]?.value ?? ''
+    },
+    onEndTag: ignore,
+    onComment: ignore,
+    onDoctype: ignore,
+    onEof: ignore,
+    onCharacter: ignore,
+    onNullCharacter: ignore,
+    onWhitespaceCharacter: ignore
+  })
+
+  tokenizer.write(`<a b=${quote}${raw}${quote}>`, true)
+
+  return decoded
+}
+
+const stripUrlNoise = (value: string) => value.replace(/[^\x21-\uffff]/g, '').toLowerCase()
+
+function isScriptUrl (value: string) {
+  return SCRIPT_URL_RE.test(stripUrlNoise(value))
 }
 
 function assertPosition (rendered: string, state: ScanState, source: string, next: string) {
@@ -254,15 +292,35 @@ function assertPosition (rendered: string, state: ScanState, source: string, nex
     )
   }
 
-  if (URL_ATTRIBUTES.has(attribute.name)) {
-    const url = (attribute.prefix + rendered + next).replace(/[^\x21-\uffff]/g, '').toLowerCase()
+  const { name, tag, quote } = attribute
 
-    if (SCRIPT_URL_RE.test(url)) {
-      throw new WidgetHtmlContextError(
-        state.context,
-        `a plain value cannot make ${attribute.name} a javascript:, vbscript: or data: url, use raw() for trusted urls`
-      )
-    }
+  if (name.startsWith('on') || name === 'srcdoc') {
+    throw new WidgetHtmlContextError(
+      state.context,
+      `a plain value cannot be interpolated into ${name}, wrap trusted code in raw()`
+    )
+  }
+
+  const closing = next.indexOf(quote)
+  const suffix = closing === -1 ? next : next.slice(0, closing)
+  const decoded = decodeAttributeValue(attribute.prefix + rendered + suffix, quote)
+  const refuse = (what: string) => {
+    throw new WidgetHtmlContextError(
+      state.context,
+      `a plain value cannot make ${what} a javascript:, vbscript: or data: url, use raw() for trusted urls`
+    )
+  }
+
+  if (URL_ATTRIBUTES.has(name) && isScriptUrl(decoded)) {
+    refuse(name)
+  }
+
+  if (name === 'srcset' && decoded.split(',').some(candidate => isScriptUrl(candidate.trim().split(/\s+/)[0] ?? ''))) {
+    refuse('srcset')
+  }
+
+  if (name === 'content' && tag === 'meta' && META_REFRESH_URL_RE.test(stripUrlNoise(decoded))) {
+    refuse('a meta refresh')
   }
 }
 
