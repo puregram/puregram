@@ -286,7 +286,7 @@ import { CustomUpdate, CustomUpdateRegistry } from '@puregram/api'
 const u = new CustomUpdate('job_done', { jobId: 'x' })
 
 u.kind          // 'job_done'
-u.payload       // { jobId: 'x' }
+u.raw           // { jobId: 'x' }
 ```
 
 these are the runtime+type primitives behind `tg.defineUpdate(name)` + `tg.emit(name, payload)`. user code rarely instantiates `CustomUpdate` directly

@@ -165,7 +165,7 @@ want type precision? use **declaration merging** to widen the global `SessionDat
 
 ```ts
 import { session } from '@puregram/session'
-import type { Telegram } from 'puregram'
+import { Telegram } from 'puregram'
 
 declare module '@puregram/session' {
   interface SessionData {
