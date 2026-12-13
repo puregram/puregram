@@ -1,9 +1,13 @@
 /* eslint-disable @typescript-eslint/require-await -- KVStorage contract is async */
-import type { KVStorage } from './kv-storage'
+import type { KVStorage, TtlStorage } from './kv-storage'
+import { isTtlStorage } from './kv-storage'
 
 /** options accepted by {@link enhanceStorage} */
 export interface EnhanceStorageOptions {
-  /** when set, attach `__exp` (unix ms) so reads can lazily evict stale entries */
+  /**
+   * when set, `set` keeps a still-future `__exp` (unix ms) already on the stored envelope instead of
+   * dropping it, and `keys` skips entries whose `__exp` has passed. an expired `__exp` is never carried over
+   */
   millisecondPrecision?: boolean
   /**
    * versioned migrations applied lazily on read. keyed by the target version —
@@ -27,6 +31,8 @@ const isEnvelope = (value: unknown): value is Envelope<unknown> => (
   typeof value === 'object' && value !== null && ENVELOPE_SHAPE in value
 )
 
+const isExpired = (envelope: Envelope<unknown>) => envelope.__exp !== undefined && Date.now() > envelope.__exp
+
 const latestVersion = (migrations: Record<number, unknown>) => {
   const keys = Object.keys(migrations).map(Number).filter(n => Number.isFinite(n))
 
@@ -40,8 +46,11 @@ const latestVersion = (migrations: Record<number, unknown>) => {
 /**
  * wraps a base {@link KVStorage} with versioned migrations and optional
  * per-entry expiry encoded inline as `__exp`. envelope keys (`__v`, `__exp`,
- * `data`) are namespaced to minimise collision with user payloads
+ * `data`) are namespaced to minimise collision with user payloads.
+ * `touch` is forwarded when the base is a {@link TtlStorage}, so sliding ttl survives the wrapper
  */
+export function enhanceStorage<V> (base: TtlStorage<unknown>, opts?: EnhanceStorageOptions): TtlStorage<V>
+export function enhanceStorage<V> (base: KVStorage<unknown>, opts?: EnhanceStorageOptions): KVStorage<V>
 export function enhanceStorage<V> (base: KVStorage<unknown>, opts: EnhanceStorageOptions = {}) {
   const migrations = opts.migrations ?? {}
   const target = latestVersion(migrations)
@@ -92,7 +101,7 @@ export function enhanceStorage<V> (base: KVStorage<unknown>, opts: EnhanceStorag
       }
 
       if (isEnvelope(raw)) {
-        if (raw.__exp !== undefined && Date.now() > raw.__exp) {
+        if (isExpired(raw)) {
           await base.delete(key)
 
           return undefined
@@ -126,12 +135,10 @@ export function enhanceStorage<V> (base: KVStorage<unknown>, opts: EnhanceStorag
     set: (key: string, value: V) => exclusive(key, async () => {
       const envelope: Envelope<V> = { __v: target, data: value }
 
-      // preserve existing __exp via touch-style read-modify-write so callers can layer
-      // ttl on top by setting __exp before calling base.set
       if (opts.millisecondPrecision === true) {
         const existing = await base.get(key)
 
-        if (isEnvelope(existing) && existing.__exp !== undefined) {
+        if (isEnvelope(existing) && existing.__exp !== undefined && existing.__exp > Date.now()) {
           envelope.__exp = existing.__exp
         }
       }
@@ -140,11 +147,41 @@ export function enhanceStorage<V> (base: KVStorage<unknown>, opts: EnhanceStorag
     }),
 
     delete: (key: string) => exclusive(key, () => Promise.resolve(base.delete(key))),
-    has: (key: string) => base.has(key)
+    has: (key: string) => exclusive(key, async () => {
+      const raw = await base.get(key)
+
+      if (raw === undefined) {
+        return base.has(key)
+      }
+
+      if (isEnvelope(raw) && isExpired(raw)) {
+        await base.delete(key)
+
+        return false
+      }
+
+      return true
+    })
   }
 
-  if (base.keys !== undefined) {
-    enhanced.keys = base.keys.bind(base)
+  const baseKeys = base.keys
+
+  if (baseKeys !== undefined) {
+    enhanced.keys = opts.millisecondPrecision === true
+      ? async function * () {
+        for await (const key of baseKeys.call(base)) {
+          const raw = await base.get(key)
+
+          if (!isEnvelope(raw) || !isExpired(raw)) {
+            yield key
+          }
+        }
+      }
+      : baseKeys.bind(base)
+  }
+
+  if (isTtlStorage(base)) {
+    (enhanced as TtlStorage<V>).touch = (key: string) => exclusive(key, () => base.touch(key))
   }
 
   return enhanced

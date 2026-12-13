@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { enhanceStorage } from '../src/enhance'
+import { isTtlStorage } from '../src/kv-storage'
+import type { TtlStorage } from '../src/kv-storage'
 import { MemoryStorage } from '../src/memory'
 
 describe('enhanceStorage()', () => {
@@ -258,5 +260,77 @@ describe('enhanceStorage()', () => {
     }
 
     expect(seen.sort()).toEqual(['a', 'b'])
+  })
+
+  describe('expiry and ttl forwarding', () => {
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    it('does not carry an expired __exp onto a rewritten value', async () => {
+      vi.useFakeTimers()
+      vi.setSystemTime(1_000)
+
+      const base = new MemoryStorage()
+      const s = enhanceStorage<string>(base, { millisecondPrecision: true })
+
+      await base.set('k', { __v: 0, __exp: 1_500, data: 'old' })
+
+      vi.setSystemTime(2_000)
+      await s.set('k', 'new')
+
+      expect(await s.get('k')).toBe('new')
+    })
+
+    it('keeps a still-future __exp across rewrites', async () => {
+      vi.useFakeTimers()
+      vi.setSystemTime(1_000)
+
+      const base = new MemoryStorage()
+      const s = enhanceStorage<string>(base, { millisecondPrecision: true })
+
+      await base.set('k', { __v: 0, __exp: 5_000, data: 'old' })
+      await s.set('k', 'new')
+
+      expect(await base.get('k')).toMatchObject({ __exp: 5_000, data: 'new' })
+    })
+
+    it('forwards touch for ttl bases and keeps plain bases untouched', async () => {
+      const touch = vi.fn(() => Promise.resolve())
+      const ttl: TtlStorage<unknown> = Object.assign(new MemoryStorage(), { touch })
+      const wrapped = enhanceStorage<number>(ttl)
+
+      expect(isTtlStorage(wrapped)).toBe(true)
+
+      await wrapped.touch('k')
+
+      expect(touch).toHaveBeenCalledWith('k')
+      expect(isTtlStorage(enhanceStorage<number>(new MemoryStorage()))).toBe(false)
+    })
+
+    it('has and keys ignore expired entries', async () => {
+      vi.useFakeTimers()
+      vi.setSystemTime(1_000)
+
+      const base = new MemoryStorage()
+      const s = enhanceStorage<string>(base, { millisecondPrecision: true })
+
+      await base.set('dead', { __v: 0, __exp: 1_500, data: 'x' })
+      await base.set('live', { __v: 0, __exp: 9_000, data: 'y' })
+      await s.set('plain', 'z')
+
+      vi.setSystemTime(2_000)
+
+      const seen: string[] = []
+
+      for await (const k of s.keys?.() ?? []) {
+        seen.push(k)
+      }
+
+      expect(seen.sort()).toEqual(['live', 'plain'])
+      expect(await s.has('live')).toBe(true)
+      expect(await s.has('dead')).toBe(false)
+      expect(await base.has('dead')).toBe(false)
+    })
   })
 })
