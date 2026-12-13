@@ -119,3 +119,12 @@ export function buttonAttrs (button: TelegramRichMessageButton, escape: (value: 
 export function footnoteReference (text: TelegramRichText) {
   return typeof text === 'object' && !Array.isArray(text) && text.type === 'reference' ? text : null
 }
+
+// telegram never decodes entities inside <tg-math>, so a closing tag in the expression can only be refused
+export function rawMath (expression: string, dialect: 'html' | 'markdown') {
+  if (/<\/tg-math/i.test(expression)) {
+    throw new RichError(`cannot serialize a math expression containing </tg-math to ${dialect} — send blocks natively`)
+  }
+
+  return expression
+}

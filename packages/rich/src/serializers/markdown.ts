@@ -10,7 +10,7 @@ import { DEFAULT_MAP_HEIGHT, DEFAULT_MAP_WIDTH } from '../constants'
 import { RichError } from '../error'
 import { escapeHtml, escapeMarkdownAttr, escapeMarkdownText, escapeMarkdownUrl } from '../escape'
 
-import { buttonAttrs, footnoteReference, mediaPayload, plainText } from './shared'
+import { buttonAttrs, footnoteReference, mediaPayload, plainText, rawMath } from './shared'
 
 const ALIGN_MD: Record<'left' | 'center' | 'right', string> = { left: ':--', center: ':-:', right: '--:' }
 const SIMPLE_NAME_RE = /^[\w-]+$/
@@ -46,7 +46,7 @@ export function serializeMarkdownText (text: TelegramRichText): string {
     case 'custom_emoji': return `![${escapeMarkdownText(text.alternative_text)}](${escapeMarkdownUrl(`tg://emoji?id=${text.custom_emoji_id}`)})`
     case 'date_time': return `![${serializeMarkdownText(text.text)}](${escapeMarkdownUrl(`tg://time?unix=${text.unix_time}${text.date_time_format ? `&format=${encodeURIComponent(text.date_time_format)}` : ''}`)})`
     case 'mathematical_expression': return /[$\n]|^\s|\s$/.test(text.expression)
-      ? `<tg-math>${text.expression}</tg-math>`
+      ? `<tg-math>${rawMath(text.expression, 'markdown')}</tg-math>`
       : `$${text.expression}$`
     case 'anchor': return `<a name="${escapeMarkdownAttr(text.name)}"></a>`
     case 'anchor_link': return SIMPLE_NAME_RE.test(text.anchor_name)
@@ -132,12 +132,12 @@ function serializeBlock (block: TelegramInputRichBlock): string {
 
       const cls = language === '' ? '' : ` class="language-${escapeMarkdownAttr(language)}"`
 
-      return `<pre><code${cls}>${body}</code></pre>`
+      return `<pre><code${cls}>${escapeHtml(body)}</code></pre>`
     }
     case 'footer': return `<footer>${serializeMarkdownText(block.text)}</footer>`
     case 'divider': return '---'
     case 'mathematical_expression': return block.expression.includes('$')
-      ? `<tg-math-block>${block.expression}</tg-math-block>`
+      ? `<tg-math-block>${rawMath(block.expression, 'markdown')}</tg-math-block>`
       : `$$${block.expression}$$`
     case 'anchor': return `<a name="${escapeMarkdownAttr(block.name)}"></a>`
     case 'list':

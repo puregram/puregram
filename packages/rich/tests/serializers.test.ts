@@ -285,6 +285,26 @@ describe('serializeBlocks', () => {
     expect(() => serializeBlocks([{ type: 'mathematical_expression', expression: '</tg-math-block>' }], 'html')).toThrow(RichError)
   })
 
+  it('refuses to serialize a math expression that closes its own tag to markdown', () => {
+    const inline: TelegramInputRichBlock[] = [
+      { type: 'paragraph', text: { type: 'mathematical_expression', expression: 'a$</tg-math><img src="https://e/x.png">' } }
+    ]
+    const block: TelegramInputRichBlock[] = [
+      { type: 'mathematical_expression', expression: '$</tg-math-block><img src="https://e/x.png">' }
+    ]
+
+    expect(() => serializeBlocks(inline, 'markdown')).toThrow(RichError)
+    expect(() => serializeBlocks(block, 'markdown')).toThrow(RichError)
+  })
+
+  it('escapes a fenced body that falls back to the pre tag', () => {
+    const blocks: TelegramInputRichBlock[] = [{ type: 'pre', text: '```\n&amp; <b>x</b>' }]
+    const markdown = serializeBlocks(blocks, 'markdown')
+
+    expect(markdown).toContain('&#38;amp; &#60;b&#62;x&#60;/b&#62;')
+    expect(parseMarkdown(markdown)).toEqual(blocks)
+  })
+
   it('falls back to the pre tag when a code body holds a fence', () => {
     const blocks: TelegramInputRichBlock[] = [{ type: 'pre', text: 'a\n```\nb', language: 'ts' }]
 
