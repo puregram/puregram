@@ -272,6 +272,8 @@ semantics:
 - `has` agrees with `get` about expiry: an expired entry reports `false` and is deleted. `keys()` skips expired entries too, but listing reads every entry (one `get` per key) and can be stale under concurrent writes
 - `touch` is forwarded when the base is a `TtlStorage`, so `enhanceStorage(redisStorage)` is still a `TtlStorage` and sliding ttl keeps working
 - migrated envelopes are written back at the current version, so subsequent reads skip the upgrade
+- operations on one key run one at a time per wrapper, so a migration cannot interleave with a `set` or `delete` made through the same wrapper. across wrappers or processes sharing one base the write-back is best-effort: it is skipped when the stored entry changed during the migration, but the check is not atomic
+- a migration must not call back into the same wrapper for the same key (`get`, `set`, `has`), it would wait on itself forever. read the base storage instead
 - concurrent reads converge on the same migrated payload (last write wins)
 
 ### batteries-included adapters
