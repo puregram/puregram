@@ -88,4 +88,34 @@ describe('parser performance regressions', () => {
     expect(html.value).toEqual([{ type: 'paragraph', text: { type: 'bold', text: inner } }])
     expect(markdown.value).toEqual(html.value)
   })
+
+  it.each([
+    ['unclosed link destinations', '[a]('],
+    ['unclosed image destinations', '![a]('],
+    ['labels closed far away', '[a'],
+    ['image labels closed far away', '![a'],
+    ['footnote refs closed far away', '[^a'],
+    ['unterminated image titles', '![a](x "a']
+  ])('parses %s in linear time', (_name, unit) => {
+    const source = `${unit.repeat(Math.floor(STRESS_LENGTH * 2 / unit.length))}]`
+    const { value, elapsed } = timed(() => parseMarkdown(source, { lenient: true }))
+
+    expect(elapsed).toBeLessThan(BUDGET_MS)
+    expect(value).toHaveLength(1)
+  })
+
+  it('keeps resolving links with balanced parens, escapes and footnote refs', () => {
+    const blocks = parseMarkdown('[a](https://x/Foo_(bar)) [b](https://y/\\)z) [^n]')
+
+    expect(blocks).toEqual([{
+      type: 'paragraph',
+      text: [
+        { type: 'url', text: 'a', url: 'https://x/Foo_(bar)' },
+        ' ',
+        { type: 'url', text: 'b', url: 'https://y/)z' },
+        ' ',
+        { type: 'reference_link', text: 'n', reference_name: 'n' }
+      ]
+    }])
+  })
 })

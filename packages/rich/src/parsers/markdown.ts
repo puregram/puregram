@@ -26,9 +26,7 @@ const TABLE_SEPARATOR_RE = /^\|(?:\s*:?-+:?\s*\|)+\s*$/
 const FOOTNOTE_DEF_RE = /^\[\^([^\]\s]+)\]:\s+(.*)$/
 const MEDIA_LINE_RE = /^!\[([^\]]*)\]\(((?:[^)\\\s]|\\.)+)(?:\s+"((?:[^"\\]|\\.)*)")?\)\s*$/
 const BLOCK_MATH_OPEN_RE = /^\$\$\s*(.*)$/
-const LINK_LABEL_RE = /\[((?:[^\]\\]|\\.)*)\]\(/y
-const FOOTNOTE_REF_RE = /\[\^([^\]\s]+)\]/y
-const INLINE_IMAGE_RE = /!\[((?:[^\]\\]|\\.)*)\]\(((?:[^)\\\s]|\\.)+)(?:\s+"(?:[^"\\]|\\.)*")?\)/y
+const TITLE_GAP_RE = /\s+/y
 
 // block-level html tags interrupt a paragraph; inline tags (<u>, <tg-emoji>, …) keep flowing in it
 const BLOCK_TAG_RE = /^<(?:details|footer|aside|blockquote|table|figure|img|video|audio|ul|ol|pre|p|h[1-6]|hr|tg-map|tg-collage|tg-slideshow|tg-thinking|tg-math-block|tg-document|tg-button-row)\b/i
@@ -40,37 +38,63 @@ function isMediaLine (line: string) {
   return media !== null && !media[2]!.startsWith('tg://')
 }
 
-// telegram follows balanced parens inside a destination (…/Foo_(bar)); whitespace kills the link
-function findUrlClose (text: string, start: number) {
-  let depth = 0
-  let i = start
+interface ScanTables {
+  close: Int32Array
+  dest: Int32Array
+  label: Int32Array
+  ref: Int32Array
+  quote: Int32Array
+}
 
-  while (i < text.length) {
-    const ch = text[i]!
+const SCAN_CACHE_CELLS = 2_000_000
 
-    if (ch === '\\' && i + 1 < text.length) {
-      i += 2
-      continue
-    }
+function isLineTerminator (ch: string) {
+  return ch === '\n' || ch === '\r' || ch === '\u2028' || ch === '\u2029'
+}
 
-    if (/\s/.test(ch)) {
-      return -1
-    }
+// right-to-left tables so every link/image/footnote probe is an O(1) lookup instead of a rescan to the end of the text
+function buildScanTables (text: string): ScanTables {
+  const n = text.length
+  const close = new Int32Array(n + 2).fill(-1)
+  const dest = new Int32Array(n + 2).fill(n)
+  const label = new Int32Array(n + 2).fill(-1)
+  const ref = new Int32Array(n + 2).fill(n)
+  const quote = new Int32Array(n + 2).fill(-1)
 
-    if (ch === '(') {
-      depth += 1
+  for (let p = n - 1; p >= 0; p--) {
+    const ch = text[p]!
+    const space = /\s/.test(ch)
+    const escapes = ch === '\\' && p + 1 < n
+    const pairs = escapes && !isLineTerminator(text[p + 1]!)
+
+    if (escapes) {
+      close[p] = close[p + 2]!
+    } else if (space) {
+      close[p] = -1
+    } else if (ch === '(') {
+      const m = close[p + 1]!
+
+      close[p] = m < 0 ? -1 : close[m + 1]!
     } else if (ch === ')') {
-      if (depth === 0) {
-        return i > start ? i : -1
-      }
-
-      depth -= 1
+      close[p] = p
+    } else {
+      close[p] = close[p + 1]!
     }
 
-    i += 1
+    if (pairs) {
+      dest[p] = dest[p + 2]!
+      label[p] = label[p + 2]!
+      quote[p] = quote[p + 2]!
+    } else {
+      dest[p] = ch === ')' || ch === '\\' || space ? p : dest[p + 1]!
+      label[p] = ch === ']' ? p : ch === '\\' ? -1 : label[p + 1]!
+      quote[p] = ch === '"' ? p : ch === '\\' ? -1 : quote[p + 1]!
+    }
+
+    ref[p] = ch === ']' || space ? p : ref[p + 1]!
   }
 
-  return -1
+  return { close, dest, label, ref, quote }
 }
 
 // one place decides what interrupts a paragraph — keep in sync with the block dispatcher's branches
@@ -198,6 +222,9 @@ class MarkdownParser {
   // one stable opts object so the html parser's per-session tag-token cache survives
   // across fragment calls into the same string
   private readonly htmlOpts: { lenient: boolean }
+
+  private readonly scanCache = new Map<string, ScanTables>()
+  private scanCells = 0
 
   constructor (private readonly source: string, opts: ParseOptions, private depth = 0) {
     this.lenient = opts.lenient === true
@@ -709,9 +736,7 @@ class MarkdownParser {
       }
 
       if (closeBracket !== -1 && text.startsWith('![', pos)) {
-        INLINE_IMAGE_RE.lastIndex = pos
-
-        const image = INLINE_IMAGE_RE.exec(text)
+        const image = this.matchInlineImage(text, pos)
 
         if (image !== null) {
           const url = unescape(image[2]!)
@@ -757,13 +782,13 @@ class MarkdownParser {
       }
 
       if (closeBracket !== -1 && text.startsWith('[^', pos)) {
-        FOOTNOTE_REF_RE.lastIndex = pos
+        const refEnd = this.scanTables(text).ref[pos + 2]!
 
-        const ref = FOOTNOTE_REF_RE.exec(text)
+        if (refEnd > pos + 2 && text[refEnd] === ']') {
+          const name = text.slice(pos + 2, refEnd)
 
-        if (ref !== null) {
-          push({ type: 'reference_link', text: ref[1]!, reference_name: ref[1]! })
-          pos += ref[0].length
+          push({ type: 'reference_link', text: name, reference_name: name })
+          pos = refEnd + 1
           continue
         }
       }
@@ -853,23 +878,84 @@ class MarkdownParser {
     return span
   }
 
-  private parseLink (text: string, pos: number, base: number) {
-    LINK_LABEL_RE.lastIndex = pos
+  private scanTables (text: string) {
+    let tables = this.scanCache.get(text)
 
-    const match = LINK_LABEL_RE.exec(text)
+    if (tables === undefined) {
+      if (this.scanCells + text.length > SCAN_CACHE_CELLS) {
+        this.scanCache.clear()
+        this.scanCells = 0
+      }
 
-    if (match === null) {
+      tables = buildScanTables(text)
+      this.scanCache.set(text, tables)
+      this.scanCells += text.length
+    }
+
+    return tables
+  }
+
+  private matchInlineImage (text: string, pos: number) {
+    const tables = this.scanTables(text)
+    const labelEnd = tables.label[pos + 2]!
+
+    if (labelEnd < 0 || text[labelEnd + 1] !== '(') {
       return null
     }
 
-    const start = pos + match[0].length
-    const close = findUrlClose(text, start)
+    const urlStart = labelEnd + 2
+    const urlEnd = tables.dest[urlStart]!
+
+    if (urlEnd === urlStart || urlEnd >= text.length) {
+      return null
+    }
+
+    let end = urlEnd
+
+    if (text[urlEnd] !== ')') {
+      TITLE_GAP_RE.lastIndex = urlEnd
+
+      const gap = TITLE_GAP_RE.exec(text)
+
+      if (gap === null) {
+        return null
+      }
+
+      const quoteStart = urlEnd + gap[0].length
+
+      if (text[quoteStart] !== '"') {
+        return null
+      }
+
+      const quoteEnd = tables.quote[quoteStart + 1]!
+
+      if (quoteEnd < 0 || text[quoteEnd + 1] !== ')') {
+        return null
+      }
+
+      end = quoteEnd + 1
+    }
+
+    return [text.slice(pos, end + 1), text.slice(pos + 2, labelEnd), text.slice(urlStart, urlEnd)] as const
+  }
+
+  private parseLink (text: string, pos: number, base: number) {
+    const tables = this.scanTables(text)
+    const labelEnd = tables.label[pos + 1]!
+
+    if (labelEnd < 0 || text[labelEnd + 1] !== '(') {
+      return null
+    }
+
+    const start = labelEnd + 2
+    const found = tables.close[start]!
+    const close = found > start ? found : -1
 
     if (close === -1) {
       return null
     }
 
-    const label = this.parseInline(match[1]!, base + pos + 1)
+    const label = this.parseInline(text.slice(pos + 1, labelEnd), base + pos + 1)
     const url = unescape(text.slice(start, close))
     const value: TelegramRichText = url.startsWith('#')
       ? { type: 'anchor_link', text: label, anchor_name: url.slice(1) }
