@@ -45,7 +45,7 @@ export function unpackTlString (reader: BinaryReader) {
     const pad = alignTo4(length)
 
     if (pad > 0) {
-      reader.skip(pad)
+      reader.skip(Math.min(pad, reader.remaining))
     }
 
     return bytes
@@ -56,7 +56,7 @@ export function unpackTlString (reader: BinaryReader) {
   const pad = alignTo4(length + 1)
 
   if (pad > 0) {
-    reader.skip(pad)
+    reader.skip(Math.min(pad, reader.remaining))
   }
 
   return bytes
