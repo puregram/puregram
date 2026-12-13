@@ -3,7 +3,7 @@ import { kv } from 'sdk'
 import type { TtlStorage } from '@puregram/storage'
 
 export interface TelegramKeyValueStore {
-  get: (key: string) => Promise<unknown>
+  get: (key: string, options?: { consistent?: boolean }) => Promise<unknown>
   set: (key: string, value: unknown, options?: { ttl?: number }) => Promise<unknown>
   delete: (key: string) => Promise<unknown>
   compareAndSwap: (key: string, expected: unknown, value: unknown, options?: { ttl?: number }) => Promise<unknown>
@@ -13,9 +13,12 @@ export interface TelegramKvStorageOptions {
   prefix: string
   store?: TelegramKeyValueStore
   ttlMs?: number
+  /** read with `{ consistent: true }`; defaults to true for the sdk `kv` store and false for any other store */
+  consistent?: boolean
 }
 
 const maxTtlSeconds = 2_592_000
+const touchAttempts = 3
 
 interface Envelope<V> {
   value?: V
@@ -25,6 +28,7 @@ export class TelegramKvStorage<V = unknown> implements TtlStorage<V> {
   private readonly store: TelegramKeyValueStore
   private readonly prefix: string
   private readonly ttl: number | undefined
+  private readonly consistent: boolean
 
   constructor (options: TelegramKvStorageOptions) {
     if (typeof options.prefix !== 'string' || !/^[A-Za-z0-9_\-.:/]{1,64}$/.test(options.prefix)) {
@@ -38,6 +42,7 @@ export class TelegramKvStorage<V = unknown> implements TtlStorage<V> {
     }
 
     this.store = options.store ?? kv
+    this.consistent = options.consistent ?? (options.store === undefined || options.store === kv)
     this.prefix = `${options.prefix}:`
     this.ttl = ttlMs === 0 ? undefined : Math.ceil(ttlMs / 1000)
   }
@@ -71,15 +76,24 @@ export class TelegramKvStorage<V = unknown> implements TtlStorage<V> {
       return
     }
 
-    const current = await this.store.get(this.prefix + key)
+    for (let attempt = 0; attempt < touchAttempts; attempt++) {
+      const current = await this.fetch(key)
 
-    if (current !== null) {
-      await this.store.compareAndSwap(this.prefix + key, current, current, this.options())
+      if (current === null || current === undefined) {
+        return
+      }
+
+      const swapped = await this.store.compareAndSwap(this.prefix + key, current, current, this.options())
+      const result = swapped as { ok?: boolean } | undefined
+
+      if (result?.ok !== false) {
+        return
+      }
     }
   }
 
   private async read (key: string) {
-    const stored = await this.store.get(this.prefix + key)
+    const stored = await this.fetch(key)
 
     if (stored === null || stored === undefined) {
       return undefined
@@ -90,6 +104,10 @@ export class TelegramKvStorage<V = unknown> implements TtlStorage<V> {
     }
 
     return stored as Envelope<V>
+  }
+
+  private async fetch (key: string) {
+    return await this.store.get(this.prefix + key, this.consistent ? { consistent: true } : undefined)
   }
 
   private options () {

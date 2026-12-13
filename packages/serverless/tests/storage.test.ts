@@ -109,6 +109,8 @@ it('keeps kv storage entries under a prefix with second-granularity ttl and slid
       let now = 0;
       const entries = new Map();
       const writes = [];
+      const reads = [];
+      let conflicts = 0;
       const live = key => {
         const entry = entries.get(key);
         if (entry === undefined) return undefined;
@@ -126,11 +128,12 @@ it('keeps kv storage entries under a prefix with second-granularity ttl and slid
         entries.set(key, { json: JSON.stringify(value), expiresAt: options?.ttl === undefined ? undefined : now + options.ttl * 1000 });
       };
       const kv = {
-        async get (key) { const entry = live(key); return entry === undefined ? null : JSON.parse(entry.json); },
+        async get (key, options) { reads.push(options); const entry = live(key); return entry === undefined ? null : JSON.parse(entry.json); },
         async set (key, value, options) { write(key, value, options); return true; },
         async delete (key) { return entries.delete(key); },
         async compareAndSwap (key, expected, value, options) {
           const entry = live(key);
+          if (conflicts > 0) { conflicts--; return { ok: false, value: entry === undefined ? null : JSON.parse(entry.json) }; }
           if ((entry?.json ?? 'null') !== JSON.stringify(expected)) return { ok: false, value: entry === undefined ? null : JSON.parse(entry.json) };
           write(key, value, options);
           return { ok: true, value };
@@ -173,6 +176,43 @@ it('keeps kv storage entries under a prefix with second-granularity ttl and slid
       const count = writes.length;
       await expiring.touch('live');
       assert.equal(writes.length, count);
+
+      for (const value of [0, false, '', 'text', 3.5, null, [1, { a: 2 }], { nested: { deep: [true] } }]) {
+        await forever.set('shape', value);
+        same(await forever.get('shape'), value);
+        assert.equal(await forever.has('shape'), true);
+      }
+
+      same(reads.at(-1), { consistent: true });
+      const other = { get: kv.get, set: kv.set, delete: kv.delete, compareAndSwap: kv.compareAndSwap };
+      const mirrored = new TelegramKvStorage({ prefix: 'cached', store: other });
+      reads.length = 0;
+      await mirrored.get('x');
+      assert.equal(reads.length === 1 && reads[0] === undefined, true);
+      const forced = new TelegramKvStorage({ prefix: 'cached', store: other, consistent: true });
+      await forced.get('x');
+      same(reads.at(-1), { consistent: true });
+
+      const sliding = new TelegramKvStorage({ prefix: 'slide', ttlMs: 10000 });
+      await sliding.set('k', { n: 1 });
+      now += 9000;
+      conflicts = 2;
+      const before = writes.length;
+      await sliding.touch('k');
+      assert.equal(writes.length, before + 1);
+      assert.equal(conflicts, 0);
+      now += 9000;
+      assert.equal(await sliding.has('k'), true);
+      conflicts = 100;
+      await sliding.touch('k');
+      assert.equal(conflicts, 97);
+      conflicts = 0;
+
+      assert.throws(() => new TelegramKvStorage({ prefix: '' }), { name: 'TypeError' });
+      assert.throws(() => new TelegramKvStorage({ prefix: 'x'.repeat(65) }), { name: 'TypeError' });
+      assert.throws(() => new TelegramKvStorage({ prefix: 'ok', ttlMs: -1 }), { name: 'TypeError' });
+      assert.throws(() => new TelegramKvStorage({ prefix: 'ok', ttlMs: Number.NaN }), { name: 'TypeError' });
+      await assert.rejects(forever.set('fn', () => 1), { name: 'TypeError' });
 
       await kv.set('flow:foreign', 'raw');
       await assert.rejects(expiring.get('foreign'), { name: 'TypeError' });
