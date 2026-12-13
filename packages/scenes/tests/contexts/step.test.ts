@@ -238,3 +238,88 @@ describe('StepSceneContext', () => {
     expect(after).not.toHaveBeenCalled()
   })
 })
+
+describe('StepSceneContext immediate navigation', () => {
+  const setup = (hooks: { before?: (ctx: StepSceneContext) => Promise<void>, body0?: (ctx: StepSceneContext) => Promise<void> }) => {
+    const fake: FakeScene = { session: { stepId: 0 }, lastAction: LastAction.None, leave: async () => {} }
+    const calls: string[] = []
+    const ctx: StepSceneContext = new StepSceneContext({
+      payload: makePayload(fake) as never,
+      steps: [
+        async () => {
+          calls.push('body0')
+          await hooks.body0?.(ctx)
+        },
+        () => {
+          calls.push('body1')
+        },
+        () => {
+          calls.push('body2')
+        }
+      ],
+      beforeStep: async () => {
+        calls.push(`before${ctx.stepId}`)
+
+        if (ctx.stepId === 0) {
+          await hooks.before?.(ctx)
+        }
+      },
+      afterStep: () => {
+        calls.push(`after${ctx.stepId}`)
+      }
+    })
+
+    return { ctx, calls, fake }
+  }
+
+  it('next() from beforeStep runs the destination once and skips the old body', async () => {
+    const { ctx, calls } = setup({ before: c => c.next() })
+
+    await ctx.reenter()
+
+    expect(calls).toEqual(['before0', 'before1', 'body1', 'after1'])
+  })
+
+  it('next() from a body runs afterStep only for the destination', async () => {
+    const { ctx, calls } = setup({ body0: c => c.next() })
+
+    await ctx.reenter()
+
+    expect(calls).toEqual(['before0', 'body0', 'before1', 'body1', 'after1'])
+  })
+
+  it('go(n) from beforeStep jumps to the target once', async () => {
+    const { ctx, calls } = setup({ before: c => c.go(2) })
+
+    await ctx.reenter()
+
+    expect(calls).toEqual(['before0', 'before2', 'body2', 'after2'])
+  })
+
+  it('previous() from a body runs the destination once', async () => {
+    const { ctx, calls, fake } = setup({ body0: c => c.previous() })
+
+    fake.session.stepId = 1
+
+    await ctx.reenter()
+
+    expect(calls).toEqual(['before1', 'body1', 'after1'])
+  })
+
+  it('silent navigation from beforeStep skips the body and nothing else runs', async () => {
+    const { ctx, calls } = setup({ before: c => c.next({ silent: true }) })
+
+    await ctx.reenter()
+
+    expect(calls).toEqual(['before0'])
+    expect(ctx.stepId).toBe(1)
+  })
+
+  it('silent navigation from a body skips afterStep', async () => {
+    const { ctx, calls } = setup({ body0: c => c.next({ silent: true }) })
+
+    await ctx.reenter()
+
+    expect(calls).toEqual(['before0', 'body0'])
+  })
+})

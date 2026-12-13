@@ -8,7 +8,7 @@ export class StepSceneContext<S = SceneState> {
   private readonly steps: StepContextOptions<S>['steps']
   private readonly beforeStep: StepContextOptions<S>['beforeStep']
   private readonly afterStep: StepContextOptions<S>['afterStep']
-  private stepChanged = false
+  private navigations = 0
 
   constructor (options: StepContextOptions<S>) {
     this.payload = options.payload
@@ -34,7 +34,7 @@ export class StepSceneContext<S = SceneState> {
 
     session.stepId = stepId
     session.firstTime = true
-    this.stepChanged = true
+    this.navigations++
   }
 
   async reenter () {
@@ -46,27 +46,27 @@ export class StepSceneContext<S = SceneState> {
       return
     }
 
-    this.stepChanged = false
+    const navigations = this.navigations
 
     if (this.beforeStep) {
       await this.beforeStep(this.payload)
 
       // skip body if beforeStep navigated or left — running a stale handler would be wrong
-      if (this.shouldSkipBody()) {
+      if (this.shouldSkipBody(navigations)) {
         return
       }
     }
 
     await current(this.payload)
 
-    if (this.shouldSkipBody()) {
+    if (this.shouldSkipBody(navigations)) {
       return
     }
 
     if (this.afterStep) {
       await this.afterStep(this.payload)
 
-      if (this.shouldSkipBody()) {
+      if (this.shouldSkipBody(navigations)) {
         return
       }
     }
@@ -92,7 +92,7 @@ export class StepSceneContext<S = SceneState> {
     return this.go(this.stepId - 1, options)
   }
 
-  private shouldSkipBody () {
-    return this.payload.scene.lastAction === LastAction.Leave || this.stepChanged
+  private shouldSkipBody (navigations: number) {
+    return this.payload.scene.lastAction === LastAction.Leave || this.navigations !== navigations
   }
 }
