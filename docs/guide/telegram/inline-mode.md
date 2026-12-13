@@ -10,7 +10,7 @@ inline mode lets users trigger your bot by typing `@yourbot …` in any chat. te
 ```ts
 import { InlineQueryResult, InputMessageContent } from 'puregram'
 
-telegram.on('inline_query', query => query.answer([
+telegram.onInlineQuery(query => query.answer([
   InlineQueryResult.article({
     id: '1',
     title: 'hello world',
@@ -28,7 +28,7 @@ turn on inline mode in @BotFather with `/setinline` before telegram will deliver
 the `inline_query` update exposes an `answer` shortcut that fills `inline_query_id` automatically:
 
 ```ts
-telegram.on('inline_query', async (query) => {
+telegram.onInlineQuery(async (query) => {
   await query.answer([ /* InlineQueryResult entries */ ], {
     cache_time: 300,       // seconds; defaults to 300
     is_personal: true,     // don't share results between users
@@ -102,7 +102,7 @@ query.answer(myResults, {
 ```ts
 import { InlineQueryResult, InputMessageContent, InlineKeyboard } from 'puregram'
 
-telegram.on('inline_query', async (query) => {
+telegram.onInlineQuery(async (query) => {
   await query.answer([
     // article — sends custom text when picked
     InlineQueryResult.article({
@@ -182,7 +182,7 @@ InputMessageContent.rich.md('# hello\n\nwhat is **up**')
 import { rich } from '@puregram/rich'
 import { InlineQueryResult, InputMessageContent } from 'puregram'
 
-telegram.on('inline_query', async (query) => {
+telegram.onInlineQuery(async (query) => {
   await query.answer([
     InlineQueryResult.article({
       id: '1',
@@ -208,7 +208,7 @@ the optional `params` on `text` accepts camelCase `TelegramInputTextMessageConte
 when a user selects a result, telegram fires a `chosen_inline_result` update (requires enabling inline feedback in @BotFather):
 
 ```ts
-telegram.on('chosen_inline_result', (result) => {
+telegram.onChosenInlineResult((result) => {
   console.log(result.from.id, 'chose result', result.resultId, 'for query', result.query)
 
   // if the result had an inline keyboard, inlineMessageId lets you edit it

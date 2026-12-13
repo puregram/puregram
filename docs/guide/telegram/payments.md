@@ -129,7 +129,7 @@ await tg.api.sendInvoice({
     LabeledPrice.of('subscription', 499),
     LabeledPrice.of('service fee', 50)
   ],
-  provider_token: process.env.PAYMENT_TOKEN,
+  provider_token: process.env.PAYMENT_TOKEN!,
   need_name: true,
   need_email: true,
   is_flexible: true            // set to true when shipping is required
@@ -152,7 +152,7 @@ key `sendInvoice` fields:
 when `is_flexible: true`, telegram sends a `shipping_query` update before the user can proceed. respond via `update.answer(...)` or `tg.api.answerShippingQuery`:
 
 ```ts
-tg.on('shipping_query', async (query) => {
+tg.onShippingQuery(async (query) => {
   if (query.invoicePayload !== 'sub_1m') {
     return query.answer(false, { error_message: 'unknown product' })
   }
@@ -173,7 +173,7 @@ tg.on('shipping_query', async (query) => {
 after the user confirms their order, telegram sends a `pre_checkout_query`. **you must respond within 10 seconds** — either confirm or abort:
 
 ```ts
-tg.on('pre_checkout_query', async (query) => {
+tg.onPreCheckoutQuery(async (query) => {
   // validate stock, pricing, anything that can still fail
   const valid = await validateOrder(query.invoicePayload)
 
@@ -201,10 +201,10 @@ tg.on('pre_checkout_query', async (query) => {
 when the payment clears, telegram delivers a `successful_payment` service event (a `MessageUpdate` with `successful_payment` set). handle it to provision what was purchased:
 
 ```ts
-tg.on('successful_payment', (message) => {
-  const payment = message.raw.successful_payment
-  // payment.invoice_payload, payment.currency, payment.total_amount, etc.
-  console.log('paid', payment?.total_amount, payment?.currency)
+tg.onSuccessfulPayment((message) => {
+  const payment = message.successfulPayment
+  // payment.invoicePayload, payment.currency, payment.totalAmount, etc.
+  console.log('paid', payment?.totalAmount, payment?.currency)
 })
 ```
 
@@ -214,8 +214,8 @@ tg.on('successful_payment', (message) => {
 ```ts
 import { filters } from 'puregram'
 
-tg.on(filters.shippingPayload('sub_1m'), async (query) => { /* ... */ })
-tg.on(filters.preCheckoutPayload('sub_1m'), async (query) => { /* ... */ })
+tg.onShippingQuery(filters.shippingPayload('sub_1m'), async (query) => { /* ... */ })
+tg.onPreCheckoutQuery(filters.preCheckoutPayload('sub_1m'), async (query) => { /* ... */ })
 ```
 
 they are exported under the `filters` namespace
@@ -239,7 +239,7 @@ await tg.api.sendPaidMedia({
 when a user buys access, telegram fires a `purchased_paid_media` update with `update.from` (the buyer) and `update.paidMediaPayload` (the optional bot-defined payload you passed to `sendPaidMedia`)
 
 ```ts
-tg.on('purchased_paid_media', (update) => {
+tg.onPurchasedPaidMedia((update) => {
   console.log(update.from.id, 'purchased', update.paidMediaPayload)
 })
 ```

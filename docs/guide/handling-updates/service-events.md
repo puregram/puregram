@@ -70,9 +70,12 @@ service event classes extend `MessageShared` — the same base as `MessageUpdate
 use the generated `tg.on<Kind>` dispatcher for each event. the kind string is the same as the field name, camelCased into `on` + PascalCase:
 
 ```ts
+import { MessageUpdate } from 'puregram'
+
 tg.onPinnedMessage(async (update) => {
-  // update.pinnedMessage is the pinned TelegramMessage
-  console.log('pinned:', update.pinnedMessage?.id)
+  // update.pinnedMessage is a MessageUpdate, or an inaccessible message when the pinned one is gone
+  const pinned = update.pinnedMessage
+  console.log('pinned:', pinned instanceof MessageUpdate ? pinned.id : pinned?.message_id)
 })
 
 tg.onVideoChatStarted(async (update) => {
@@ -85,13 +88,7 @@ tg.onSuccessfulPayment(async (update) => {
 })
 ```
 
-you can also use `tg.on('kind_name', handler)` with the snake_case kind string:
-
-```ts
-tg.on('new_chat_members', async (update) => {
-  // update is typed as NewChatMembersUpdate
-})
-```
+`tg.on('kind_name', handler)` also takes the snake_case kind string, but its handler receives an `AnyUpdate`, so the typed `on*` form above is the one to use for built-in service events
 
 ## membership events
 
@@ -115,12 +112,15 @@ tg.onLeftChatMember(async (update) => {
 ## pinned message
 
 ```ts
+import { MessageUpdate } from 'puregram'
+
 tg.onPinnedMessage(async (update) => {
   const pinned = update.pinnedMessage
-  await update.send(
-    `message ${pinned?.id} was pinned`,
-    { reply_parameters: { message_id: pinned?.id ?? 0 } }
-  )
+  const id = pinned instanceof MessageUpdate ? pinned.id : pinned?.message_id
+
+  await update.send(`message ${id} was pinned`, {
+    reply_parameters: { message_id: id ?? 0 }
+  })
 })
 ```
 

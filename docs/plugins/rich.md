@@ -361,7 +361,7 @@ await telegram.api.sendRichMessage({
 import { rich } from '@puregram/rich'
 import { InlineQueryResult, InputMessageContent } from 'puregram'
 
-telegram.on('inline_query', async (query) => {
+telegram.onInlineQuery(async (query) => {
   await query.answer([
     InlineQueryResult.article({
       id: '1',
