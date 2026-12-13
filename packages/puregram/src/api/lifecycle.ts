@@ -251,7 +251,13 @@ async function runOnce (
       return json.result
     })
   } catch (error) {
-    const wrapped = await deps.hooks.runError(redactThrown(error, deps.options.token) as Error, ctx)
+    const redacted = redactThrown(error, deps.options.token)
+
+    if (external?.aborted === true) {
+      throw redacted
+    }
+
+    const wrapped = await deps.hooks.runError(redacted as Error, ctx)
 
     throw redactThrown(wrapped, deps.options.token)
   } finally {

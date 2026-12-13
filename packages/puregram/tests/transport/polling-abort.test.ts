@@ -49,6 +49,26 @@ describe('polling abort', () => {
     vi.useRealTimers()
   })
 
+  it('does not report the aborted long poll to onError hooks', async () => {
+    const { calls, client } = hangingClient()
+    const tg = new Telegram({ token: 'X', bot: STUB_BOT, httpClient: client })
+    const seen: Error[] = []
+
+    tg.useHook('onError', (error) => {
+      seen.push(error)
+    })
+
+    await tg.startPolling()
+    await flush()
+
+    expect(calls).toHaveLength(1)
+
+    await tg.shutdown()
+    await flush()
+
+    expect(seen).toEqual([])
+  })
+
   it('aborts the open long poll on shutdown and leaves no timer armed', async () => {
     const { calls, client } = hangingClient()
     const tg = new Telegram({ token: 'X', bot: STUB_BOT, httpClient: client })
