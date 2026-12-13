@@ -61,9 +61,9 @@ $ npm i -S @puregram/throttler
 
 `throttler()` registers a single `onBeforeRequest` hook at `'high'` priority. for every outbound bot api call:
 
-1. the **global** bucket is acquired (`globalPerSec` per `1s`)
-2. if the request targets a chat (`params.chat_id`), either the **per-chat** (private) or **per-group** bucket is acquired next
-3. each acquire is serialised behind a per-bucket fifo mutex so concurrent callers get fair, deterministic ordering — no thundering-herd
+1. the per-chat (private) or per-group bucket is taken first when the call targets a chat (`params.chat_id`), then the **global** bucket (`globalPerSec` per `1s`)
+2. each bucket is serialised behind a per-bucket fifo mutex so concurrent callers get fair, deterministic ordering — no thundering-herd
+3. slots are recorded only once every bucket has room, so a flooded chat never burns global capacity
 4. on acquire, a timestamp is recorded; expired stamps are pruned on every check
 
 methods in `excludeMethods` skip the whole pipeline. by default that's `getMe`, `getUpdates`, `getWebhookInfo`, `logOut`, `close` — control-plane calls that don't count toward send budgets
@@ -117,7 +117,7 @@ throttler(options?: ThrottlerOptions)
 | `perMethod` | `Record<string, { perChatPerSec?, perGroupPerMin? }>` | `{}` | per-method overrides of the per-chat / per-group caps. methods listed here get isolated buckets — see [per-method overrides](#per-method-overrides) |
 | `extractChatId` | `(method, params) => number \| undefined` | tries `params.chat_id` | derive the chat id this call targets. return `undefined` to skip per-chat / per-group bucketing |
 | `extractIsGroup` | `(chatId: number) => boolean` | `chatId < 0` | classify a chat id as a group/supergroup. telegram's convention is negative ids |
-| `maxQueueDepth` | `number` | `Infinity` | per-bucket queue depth before backpressure |
+| `maxQueueDepth` | `number` | `Infinity` | per-bucket queue depth before backpressure. must be positive (`0`/negative/`NaN` throw `RangeError`) |
 | `mode` | `'queue' \| 'drop'` | `'queue'` | what to do when `maxQueueDepth` is reached. `'drop'` throws `ThrottlerDroppedError` |
 | `excludeMethods` | `string[]` | `['getMe', 'getUpdates', 'getWebhookInfo', 'logOut', 'close']` | methods that bypass the throttler entirely |
 
