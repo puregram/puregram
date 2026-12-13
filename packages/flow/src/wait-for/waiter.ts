@@ -78,6 +78,46 @@ export class Waiter<K extends keyof UpdateKindMap, T = UpdateKindMap[K]> {
     }
   }
 
+  resolve (update: UpdateKindMap[K]) {
+    if (this.settledFlag) {
+      return
+    }
+
+    this.settledFlag = true
+
+    if (this.timer !== undefined) {
+      clearTimeout(this.timer)
+    }
+
+    this.detachSignal()
+
+    try {
+      const value = this.transformFn !== undefined
+        ? this.transformFn(update)
+        : (update as unknown as T)
+
+      this.resolveFn(value)
+    } catch (error) {
+      this.rejectFn(error)
+    }
+  }
+
+  cancel () {
+    if (this.settledFlag) {
+      return
+    }
+
+    this.settledFlag = true
+
+    if (this.timer !== undefined) {
+      clearTimeout(this.timer)
+    }
+
+    this.detachSignal()
+
+    this.rejectFn(new WaitForCancelled(this.kind))
+  }
+
   private test (update: UpdateKindMap[K]) {
     if (this.filterFn !== undefined && !this.filterFn(update)) {
       this.lastValidationFeedback = undefined
@@ -120,46 +160,6 @@ export class Waiter<K extends keyof UpdateKindMap, T = UpdateKindMap[K]> {
     this.detachSignal()
 
     this.rejectFn(error)
-  }
-
-  resolve (update: UpdateKindMap[K]) {
-    if (this.settledFlag) {
-      return
-    }
-
-    this.settledFlag = true
-
-    if (this.timer !== undefined) {
-      clearTimeout(this.timer)
-    }
-
-    this.detachSignal()
-
-    try {
-      const value = this.transformFn !== undefined
-        ? this.transformFn(update)
-        : (update as unknown as T)
-
-      this.resolveFn(value)
-    } catch (error) {
-      this.rejectFn(error)
-    }
-  }
-
-  cancel () {
-    if (this.settledFlag) {
-      return
-    }
-
-    this.settledFlag = true
-
-    if (this.timer !== undefined) {
-      clearTimeout(this.timer)
-    }
-
-    this.detachSignal()
-
-    this.rejectFn(new WaitForCancelled(this.kind))
   }
 
   private attachSignal (signal: AbortSignal) {
