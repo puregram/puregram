@@ -101,6 +101,8 @@ the plugin registers a high-priority `onUpdate` hook that:
 
 active-scene dispatch is **opt-out**: any update from a user with an active scene goes into that scene. use [`passthrough`](#options) to exempt specific updates (e.g. global `/help`, `/cancel`)
 
+a stored scene record, or a scene `state`, that isn't an object is treated as empty
+
 ### `update.scene`
 
 the per-update scene controller
