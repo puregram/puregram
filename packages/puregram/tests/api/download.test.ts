@@ -247,3 +247,26 @@ describe('download primitives', () => {
     await expect(download(deps, 'fid')).rejects.toThrow(/404/)
   })
 })
+
+describe('download token redaction', () => {
+  const secret = '123:SECRET-token'
+  const options = { ...baseOptions, token: secret }
+  const getFile = () => Promise.resolve({ file_id: 'f', file_unique_id: 'u', file_path: 'p/a.jpg' })
+
+  it('keeps the token out of http status errors', async () => {
+    const client = mockClient({ download: vi.fn().mockResolvedValue({ status: 404, body: null }) })
+    const error = await download({ options, httpClient: client, getFile }, 'f').then(() => undefined, (e: unknown) => e)
+
+    expect((error as Error).message).toContain('404')
+    expect((error as Error).message).not.toContain(secret)
+  })
+
+  it('keeps the token out of errors thrown by the transport', async () => {
+    const client = mockClient({
+      download: vi.fn().mockRejectedValue(new TypeError(`fetch failed https://api.telegram.org/file/bot${secret}/p/a.jpg`))
+    })
+    const error = await downloadStream({ options, httpClient: client, getFile }, 'f').then(() => undefined, (e: unknown) => e)
+
+    expect((error as Error).message).not.toContain(secret)
+  })
+})

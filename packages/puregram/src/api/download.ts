@@ -4,6 +4,7 @@ import type { HttpClient, HttpDownloadResponse } from '../http/client'
 import type { ResolvedTelegramOptions } from '../options'
 
 import { resolveDownloadTarget, type DownloadTarget } from './download-target'
+import { redactString, redactToken } from './redact'
 
 export { resolveDownloadTarget, type DownloadTarget } from './download-target'
 
@@ -37,7 +38,13 @@ async function fetchBody (deps: DownloadDeps, url: string) {
   const client = deps.httpClient
   const fn = client.download?.bind(client) ?? defaultDownload
 
-  return fn(url)
+  try {
+    return await fn(url)
+  } catch (error) {
+    redactToken(error, deps.options.token)
+
+    throw error
+  }
 }
 
 async function defaultDownload (url: string) {
@@ -46,13 +53,15 @@ async function defaultDownload (url: string) {
   return { status: response.status, body: response.body }
 }
 
-function ensureBody (response: HttpDownloadResponse, url: string) {
+function ensureBody (deps: DownloadDeps, response: HttpDownloadResponse, url: string) {
+  const shown = redactString(url, deps.options.token)
+
   if (response.status >= 400) {
-    throw new Error(`download failed: GET ${url} → ${response.status}`)
+    throw new Error(`download failed: GET ${shown} → ${response.status}`)
   }
 
   if (response.body === null) {
-    throw new Error(`download failed: GET ${url} → empty body`)
+    throw new Error(`download failed: GET ${shown} → empty body`)
   }
 
   return response.body
@@ -69,7 +78,7 @@ export async function download (deps: DownloadDeps, target: DownloadTarget) {
   }
 
   const response = await fetchBody(deps, url)
-  const body = ensureBody(response, url)
+  const body = ensureBody(deps, response, url)
   const chunks: Uint8Array[] = []
 
   for await (const chunk of body as AsyncIterable<Uint8Array>) {
@@ -90,7 +99,7 @@ export async function downloadStream (deps: DownloadDeps, target: DownloadTarget
   }
 
   const response = await fetchBody(deps, url)
-  const body = ensureBody(response, url)
+  const body = ensureBody(deps, response, url)
   const stream = await import('node:stream')
 
   return stream.Readable.fromWeb(body as never)
