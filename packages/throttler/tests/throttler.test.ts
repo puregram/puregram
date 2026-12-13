@@ -463,6 +463,27 @@ describe('throttler — per-method overrides', () => {
     expect(Date.now() - start).toBe(1_000)
   })
 
+  it('sub-unit perChatPerSec holds the second send for 1 / rate seconds', async () => {
+    const env = setup({
+      globalPerSec: 100,
+      perMethod: { sendVideo: { perChatPerSec: 0.2 } }
+    })
+
+    await env.run(ctx('sendVideo', { chat_id: 1, video: 'a' }))
+
+    let released = false
+    const pending = env.run(ctx('sendVideo', { chat_id: 1, video: 'b' })).then(() => {
+      released = true
+    })
+
+    await vi.advanceTimersByTimeAsync(4_999)
+    expect(released).toBe(false)
+
+    await vi.advanceTimersByTimeAsync(1)
+    await pending
+    expect(released).toBe(true)
+  })
+
   it('per-method group overrides are also honored', async () => {
     const env = setup({
       globalPerSec: 100,

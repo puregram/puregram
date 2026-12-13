@@ -3,6 +3,20 @@ import { describe, expect, it } from 'vitest'
 import { BucketRegistry, createWindow } from '../src/buckets'
 
 describe('createWindow — sliding window', () => {
+  it('keeps fractional rates at the documented pace', () => {
+    const slow = createWindow(0.2, 1_000)
+
+    slow.record(0)
+    expect(slow.msUntilSlot(4_999)).toBe(1)
+    expect(slow.msUntilSlot(5_000)).toBe(0)
+
+    const mixed = createWindow(1.5, 1_000)
+
+    mixed.record(0)
+    mixed.record(0)
+    expect(mixed.msUntilSlot(0)).toBe(4_000 / 3)
+  })
+
   it('allows up to `limit` recordings without wait', () => {
     const w = createWindow(3, 1_000)
 

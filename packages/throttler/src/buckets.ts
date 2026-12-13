@@ -15,7 +15,10 @@ export interface SlidingWindow {
 }
 
 /** sliding window of size `limit` over `windowMs`. timestamps stored newest-last */
-export function createWindow (limit: number, windowMs: number) {
+export function createWindow (rate: number, baseWindowMs: number) {
+  const scaled = Number.isFinite(rate) && rate > 0
+  const limit = scaled ? Math.ceil(rate) : rate
+  const windowMs = scaled ? baseWindowMs * limit / rate : baseWindowMs
   const stamps: number[] = []
 
   const prune = (now: number) => {
