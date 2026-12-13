@@ -12,6 +12,9 @@ import {
 
 export type { ScenePayload, SceneSessionState }
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null
+
 /**
  * per-update scene controller — attached as `update.scene` by the scenes plugin.
  * methods mutate `update.session.__scene`, which the session proxy flushes on dispatch end
@@ -156,7 +159,7 @@ export class SceneContext<S = SceneState> {
   }
 
   private updateSession () {
-    const sessionTarget: SceneSessionState = this.store.__scene ?? {}
+    const sessionTarget: SceneSessionState = isRecord(this.store.__scene) ? this.store.__scene : {}
 
     this.session = new Proxy<SceneSessionState>(sessionTarget, {
       set: (target, key, value: unknown) => {
@@ -169,7 +172,7 @@ export class SceneContext<S = SceneState> {
       }
     })
 
-    const stateTarget = (this.session.state ?? {}) as S & object
+    const stateTarget = (isRecord(this.session.state) ? this.session.state : {}) as S & object
 
     this.state = new Proxy<S & object>(stateTarget, {
       set: (target, key, value: unknown) => {
