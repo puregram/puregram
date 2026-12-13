@@ -40,6 +40,9 @@ by default `waitFor` throws `WaitForTimeout` when the timeout elapses. pass `nul
 | `'from'` | when only sender is extractable (e.g. shared widget queries) | wait for an update from the same user, across chats |
 | `'none'` | when neither is extractable | no auto-scope — only your `filter` runs |
 
+the default scope also pins the forum topic and the business connection of the source update (`match: 'chat'` / `'chat+from'`); a message from another topic or business connection does not satisfy the waiter
+
+
 ```ts
 // "anyone in this chat can reply"
 const anyReply = await message.flow.waitFor('message', { match: 'chat' })

@@ -58,13 +58,15 @@ use this when you don't have an incoming update to bind to — webhook endpoints
 
 ## options
 
-`prompt` extends `WaitForOptions` with three extra knobs:
+`prompt` extends `WaitForOptions` with extra knobs:
 
 | field | type | default | description |
 |---|---|---|---|
 | `kind` | `keyof UpdateKindMap` | `'message'` | which update kind closes this prompt. set to `'callback_query'` to wait for a button tap instead of a text reply |
 | `from` | `number` | sender of the source update | restrict to replies from a specific user id. pass `undefined` explicitly on `update.flow.prompt` to accept any user |
 | `reply_markup` | `InlineKeyboardMarkup \| ...` | none | keyboard attached to the outgoing prompt message |
+| `threadId` | `number` | topic of the source update | restrict to replies in this forum topic and send the prompt into it |
+| `businessConnectionId` | `string` | connection of the source update | restrict to replies on this business connection and send the prompt through it |
 
 all `WaitForOptions` fields also apply: `timeout`, `nullOnTimeout`, `consume`, `validate`, `transform`, `signal`, and (on `update.flow.prompt`) `match`
 

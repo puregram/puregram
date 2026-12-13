@@ -114,6 +114,8 @@ interface FlowHandleContext {
   id: string                 // the registered handle id
   chatId: number             // the chat the prompt was opened in
   fromId: number | undefined // scoped user id; undefined when accepting any user in chat
+  threadId?: number          // forum topic the prompt was pinned to
+  businessConnectionId?: string // business connection the prompt was pinned to
   payload: unknown           // verbatim from the prompt call site
   update: UpdateKindMap[K]   // the matched update (onTimeout: the trigger update)
 
@@ -157,6 +159,16 @@ tg.command('register', async (message) => {
 })
 ```
 
+## delivery semantics
+
+- **exactly once per process.** a record is claimed (read, validated, deleted) under a per-chat, per-kind lock before `onAnswer` runs, so two updates racing on one prompt answer it once; the loser passes through to your handlers. across processes sharing one storage the guarantee is only as strong as the backend: `KVStorage` has no atomic get-and-delete, so run one consumer per bot or use a backend with its own atomic claim
+- **throwing user code never leaves a poison record.** if `validate`, `transform` or `filter` throws, the record is deleted and the error is rethrown to `tg.catch`; `onAnswer` does not run and the update does not reach `next()`. on the in-memory path a throwing `filter` / `validate` rejects only that waiter's promise with the error and removes it; the update continues to the next waiter or to your handlers
+- **rejected answers.** persistent: a `validate` rejection consumes the update (the string, if any, is sent as feedback, attempts are bumped, the TTL is refreshed on ttl-capable storage) and never reaches your handlers. in-memory: the feedback is sent, the waiter stays armed, and the update **also** continues to your handlers. if sending the feedback fails, the update still continues and the send error is rethrown afterwards
+- **unregistered handler id.** a record whose id has no `flow.handle` throws `FlowHandlerMissing` once per id per process, keeps the record (a later boot that registers the handler resumes it) and lets later updates through instead of throwing on every one
+- **topics and business chats.** waiters armed from an update (`update.flow.*`) match only updates from the same forum topic and the same business connection, and prompts (including validate feedback) are sent with that update's `message_thread_id` / `business_connection_id`. `tg.flow.*` calls match any topic unless you pass `threadId` / `businessConnectionId`. persistent records pinned to a topic or connection use the key `chat:from:kind:t<thread>:b<connection>`; unpinned records keep the plain `chat:from:kind` key
+- **several bots on one storage.** keys carry no bot id, so two bots sharing a storage collide in private chats (same chat id, same user id). give each bot its own storage or a prefixed one (for example a separate redis key prefix or sqlite table per bot)
+- **`ctx.open` options.** `timeout` is an alias of `ttl` (`ttl` wins when both are given) and sets the record's expiry. `filter` is accepted for compatibility but ignored: a function cannot be persisted, put the predicate in `flow.handle(id, { filter })`
+
 ## typing handler payloads
 
 declaration-merge `FlowHandlers` to type `payload` end-to-end:
@@ -178,7 +190,7 @@ with this in place, `ctx.payload` in each handler resolves to the declared type 
 | error class | thrown when |
 |---|---|
 | `FlowPersistenceUnconfigured` | calling `flow.prompt({ id })` or `flow.waitFor({ id })` without `flow({ storage })` configured |
-| `FlowHandlerMissing` | a persisted record resolves on an incoming update but no `flow.handle(id, ...)` was registered for that id |
+| `FlowHandlerMissing` | a persisted record resolves on an incoming update but no `flow.handle(id, ...)` was registered for that id; thrown once per id per process, the record is kept and later updates pass through |
 | `FlowKindMismatch` | the `kind` passed at the call site (`flow.prompt({ id, kind })`) differs from the `kind` declared on `flow.handle(id, { kind })` |
 | `WaitForTimeout` | ephemeral path only — `timeout` elapsed and `nullOnTimeout` is `false` |
 | `WaitForCancelled` | `tg.flow.cancelAll()` was called (in-memory waiters only; persistent records are unaffected) |
@@ -191,7 +203,7 @@ interface FlowExtension {
   // ephemeral when called without `id`; persistent when called with `id` (requires storage)
   waitFor: <K extends keyof UpdateKindMap, T = UpdateKindMap[K]> (
     kind: K,
-    options?: WaitForOptions<K, T> & { id?: string, payload?: unknown, ttl?: number, chatId?: number, fromId?: number }
+    options?: WaitForOptions<K, T> & { id?: string, payload?: unknown, ttl?: number, chatId?: number, fromId?: number, threadId?: number, businessConnectionId?: string }
   ) => Promise<T | null>
 
   waitForCallbackQuery: (
