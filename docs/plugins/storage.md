@@ -134,8 +134,8 @@ interface SessionV3 {
 
 const storage = enhanceStorage<SessionV3>(new MemoryStorage(), {
   migrations: {
-    1: d => ({ ...d, role: 'guest' }),
-    2: d => ({ ...d, counter: (d as { counter?: number }).counter ?? 0 })
+    1: d => ({ ...(d as object), role: 'guest' }),
+    2: d => ({ ...(d as object), counter: (d as { counter?: number }).counter ?? 0 })
   }
 })
 ```

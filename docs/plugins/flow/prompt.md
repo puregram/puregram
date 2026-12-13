@@ -70,6 +70,8 @@ use this when you don't have an incoming update to bind to — webhook endpoints
 
 all `WaitForOptions` fields also apply: `timeout`, `nullOnTimeout`, `consume`, `validate`, `transform`, `signal`, and (on `update.flow.prompt`) `match`
 
+`transform` changes the resolved type only on `tg.flow.prompt(chat, text, options)`. `update.flow.prompt` is typed as returning the update whatever `transform` returns, so call `tg.flow.prompt` with the chat id when you need a typed transform
+
 ## chained multi-step prompts
 
 each `prompt` call arms a fresh `waitFor` independently. answers from earlier prompts don't bleed into later ones:

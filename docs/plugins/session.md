@@ -171,6 +171,8 @@ session({
 import { session, type KVStorage } from '@puregram/session'
 
 class JsonFileStorage<V> implements KVStorage<V> {
+  constructor (private readonly path: string) {}
+
   async get (key: string): Promise<V | undefined> { return undefined }
   async set (key: string, value: V): Promise<void> {}
   async delete (key: string): Promise<void> {}

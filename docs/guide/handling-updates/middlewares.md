@@ -33,7 +33,7 @@ import { filters } from 'puregram'
 
 tg.use(filters.chat.private, async (update, next) => {
   // update is narrowed — chat.type === 'private' is guaranteed
-  console.log('[private]', update.kind)
+  console.log('[private]', update.chat.id)
   await next()
 })
 ```

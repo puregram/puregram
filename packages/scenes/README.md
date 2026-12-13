@@ -371,12 +371,12 @@ new StepScene<MyState, MessageUpdate>('wizard', {
 
 ### inspecting another user's scene state
 
-scene state lives on the session, so `telegram.session.get(String(userId))` gives you the raw payload, including `__scene`:
+scene state lives on the session, so `telegram.session.get(key)` gives you the raw payload for a storage key (`user:<id>:chat:<id>` by default), including `__scene`:
 
 ```ts
-const raw = await telegram.session.get(String(userId)) as Record<string, unknown> ?? {}
+const raw = (await telegram.session.get(sessionKey) ?? {}) as { __scene?: Record<string, unknown> }
 
-console.log(raw.__scene?.current, raw.__scene?.stepId)
+console.log(raw.__scene)
 ```
 
 ### force-priming a user into a scene

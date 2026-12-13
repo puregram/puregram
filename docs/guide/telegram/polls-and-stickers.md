@@ -111,8 +111,7 @@ await tg.api.createNewStickerSet({
   stickers: [
     InputSticker.static(catId, ['🐱'], { keywords: ['cat', 'cute'] }),
     InputSticker.static(dogId, ['🐶'], { keywords: ['dog'] })
-  ],
-  sticker_format: 'static'
+  ]
 })
 
 // animated (.tgs) and video (.webm) stickers work the same way — upload, then reference
