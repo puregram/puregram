@@ -172,14 +172,19 @@ export class MessageThreadShortcuts {
         };
         ephemeral?: boolean;
     } = {}) {
-        return this.tg.api.sendAnimation({
-            chat_id: this.raw.chat.id,
-            message_thread_id: this.raw.message_thread_id as NonNullable<typeof this.raw.message_thread_id>,
-            ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
-            animation: animation,
-            ...params,
-            ...ephemeralSendParams(this.raw, params)
-        }).then(result => wrapMessageResult(result, this.tg));
+        try {
+            return this.tg.api.sendAnimation({
+                chat_id: this.raw.chat.id,
+                message_thread_id: this.raw.message_thread_id as NonNullable<typeof this.raw.message_thread_id>,
+                ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
+                animation: animation,
+                ...params,
+                ...ephemeralSendParams(this.raw, params)
+            }).then(result => wrapMessageResult(result, this.tg));
+        }
+        catch (error) {
+            return Promise.reject(error);
+        }
     }
     /**
      * reply shortcut for `tg.api.sendAnimation` — sets `reply_parameters` to this message — replying to an ephemeral message auto-fills `ephemeral_message_parameters.receiver_user_id` + `reply_parameters.ephemeral_message_id` (ephemeral responses only reach the receiver)
@@ -207,15 +212,20 @@ export class MessageThreadShortcuts {
         };
         ephemeral?: boolean;
     } = {}) {
-        return this.tg.api.sendAnimation({
-            chat_id: this.raw.chat.id,
-            message_thread_id: this.raw.message_thread_id as NonNullable<typeof this.raw.message_thread_id>,
-            ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
-            animation: animation,
-            ...params,
-            reply_parameters: { message_id: this.raw.message_id, ...params.reply_parameters },
-            ...ephemeralSendParams(this.raw, params)
-        }).then(result => wrapMessageResult(result, this.tg));
+        try {
+            return this.tg.api.sendAnimation({
+                chat_id: this.raw.chat.id,
+                message_thread_id: this.raw.message_thread_id as NonNullable<typeof this.raw.message_thread_id>,
+                ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
+                animation: animation,
+                ...params,
+                reply_parameters: { message_id: this.raw.message_id, ...params.reply_parameters },
+                ...ephemeralSendParams(this.raw, params)
+            }).then(result => wrapMessageResult(result, this.tg));
+        }
+        catch (error) {
+            return Promise.reject(error);
+        }
     }
     /**
      * shortcut for `tg.api.sendAudio` — replying to an ephemeral message auto-fills `ephemeral_message_parameters.receiver_user_id` + `reply_parameters.ephemeral_message_id` (ephemeral responses only reach the receiver)
@@ -241,14 +251,19 @@ export class MessageThreadShortcuts {
         };
         ephemeral?: boolean;
     } = {}) {
-        return this.tg.api.sendAudio({
-            chat_id: this.raw.chat.id,
-            message_thread_id: this.raw.message_thread_id as NonNullable<typeof this.raw.message_thread_id>,
-            ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
-            audio: audio,
-            ...params,
-            ...ephemeralSendParams(this.raw, params)
-        }).then(result => wrapMessageResult(result, this.tg));
+        try {
+            return this.tg.api.sendAudio({
+                chat_id: this.raw.chat.id,
+                message_thread_id: this.raw.message_thread_id as NonNullable<typeof this.raw.message_thread_id>,
+                ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
+                audio: audio,
+                ...params,
+                ...ephemeralSendParams(this.raw, params)
+            }).then(result => wrapMessageResult(result, this.tg));
+        }
+        catch (error) {
+            return Promise.reject(error);
+        }
     }
     /**
      * reply shortcut for `tg.api.sendAudio` — sets `reply_parameters` to this message — replying to an ephemeral message auto-fills `ephemeral_message_parameters.receiver_user_id` + `reply_parameters.ephemeral_message_id` (ephemeral responses only reach the receiver)
@@ -274,15 +289,20 @@ export class MessageThreadShortcuts {
         };
         ephemeral?: boolean;
     } = {}) {
-        return this.tg.api.sendAudio({
-            chat_id: this.raw.chat.id,
-            message_thread_id: this.raw.message_thread_id as NonNullable<typeof this.raw.message_thread_id>,
-            ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
-            audio: audio,
-            ...params,
-            reply_parameters: { message_id: this.raw.message_id, ...params.reply_parameters },
-            ...ephemeralSendParams(this.raw, params)
-        }).then(result => wrapMessageResult(result, this.tg));
+        try {
+            return this.tg.api.sendAudio({
+                chat_id: this.raw.chat.id,
+                message_thread_id: this.raw.message_thread_id as NonNullable<typeof this.raw.message_thread_id>,
+                ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
+                audio: audio,
+                ...params,
+                reply_parameters: { message_id: this.raw.message_id, ...params.reply_parameters },
+                ...ephemeralSendParams(this.raw, params)
+            }).then(result => wrapMessageResult(result, this.tg));
+        }
+        catch (error) {
+            return Promise.reject(error);
+        }
     }
     /**
      * shortcut for `tg.api.sendChatAction`
@@ -315,15 +335,20 @@ export class MessageThreadShortcuts {
         };
         ephemeral?: boolean;
     } = {}) {
-        return this.tg.api.sendContact({
-            chat_id: this.raw.chat.id,
-            message_thread_id: this.raw.message_thread_id as NonNullable<typeof this.raw.message_thread_id>,
-            ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
-            phone_number: phoneNumber,
-            first_name: firstName,
-            ...params,
-            ...ephemeralSendParams(this.raw, params)
-        }).then(result => wrapMessageResult(result, this.tg));
+        try {
+            return this.tg.api.sendContact({
+                chat_id: this.raw.chat.id,
+                message_thread_id: this.raw.message_thread_id as NonNullable<typeof this.raw.message_thread_id>,
+                ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
+                phone_number: phoneNumber,
+                first_name: firstName,
+                ...params,
+                ...ephemeralSendParams(this.raw, params)
+            }).then(result => wrapMessageResult(result, this.tg));
+        }
+        catch (error) {
+            return Promise.reject(error);
+        }
     }
     /**
      * reply shortcut for `tg.api.sendContact` — sets `reply_parameters` to this message — replying to an ephemeral message auto-fills `ephemeral_message_parameters.receiver_user_id` + `reply_parameters.ephemeral_message_id` (ephemeral responses only reach the receiver)
@@ -344,16 +369,21 @@ export class MessageThreadShortcuts {
         };
         ephemeral?: boolean;
     } = {}) {
-        return this.tg.api.sendContact({
-            chat_id: this.raw.chat.id,
-            message_thread_id: this.raw.message_thread_id as NonNullable<typeof this.raw.message_thread_id>,
-            ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
-            phone_number: phoneNumber,
-            first_name: firstName,
-            ...params,
-            reply_parameters: { message_id: this.raw.message_id, ...params.reply_parameters },
-            ...ephemeralSendParams(this.raw, params)
-        }).then(result => wrapMessageResult(result, this.tg));
+        try {
+            return this.tg.api.sendContact({
+                chat_id: this.raw.chat.id,
+                message_thread_id: this.raw.message_thread_id as NonNullable<typeof this.raw.message_thread_id>,
+                ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
+                phone_number: phoneNumber,
+                first_name: firstName,
+                ...params,
+                reply_parameters: { message_id: this.raw.message_id, ...params.reply_parameters },
+                ...ephemeralSendParams(this.raw, params)
+            }).then(result => wrapMessageResult(result, this.tg));
+        }
+        catch (error) {
+            return Promise.reject(error);
+        }
     }
     /**
      * shortcut for `tg.api.sendDice`
@@ -424,14 +454,19 @@ export class MessageThreadShortcuts {
         };
         ephemeral?: boolean;
     } = {}) {
-        return this.tg.api.sendDocument({
-            chat_id: this.raw.chat.id,
-            message_thread_id: this.raw.message_thread_id as NonNullable<typeof this.raw.message_thread_id>,
-            ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
-            document: document,
-            ...params,
-            ...ephemeralSendParams(this.raw, params)
-        }).then(result => wrapMessageResult(result, this.tg));
+        try {
+            return this.tg.api.sendDocument({
+                chat_id: this.raw.chat.id,
+                message_thread_id: this.raw.message_thread_id as NonNullable<typeof this.raw.message_thread_id>,
+                ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
+                document: document,
+                ...params,
+                ...ephemeralSendParams(this.raw, params)
+            }).then(result => wrapMessageResult(result, this.tg));
+        }
+        catch (error) {
+            return Promise.reject(error);
+        }
     }
     /**
      * reply shortcut for `tg.api.sendDocument` — sets `reply_parameters` to this message — replying to an ephemeral message auto-fills `ephemeral_message_parameters.receiver_user_id` + `reply_parameters.ephemeral_message_id` (ephemeral responses only reach the receiver)
@@ -455,15 +490,20 @@ export class MessageThreadShortcuts {
         };
         ephemeral?: boolean;
     } = {}) {
-        return this.tg.api.sendDocument({
-            chat_id: this.raw.chat.id,
-            message_thread_id: this.raw.message_thread_id as NonNullable<typeof this.raw.message_thread_id>,
-            ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
-            document: document,
-            ...params,
-            reply_parameters: { message_id: this.raw.message_id, ...params.reply_parameters },
-            ...ephemeralSendParams(this.raw, params)
-        }).then(result => wrapMessageResult(result, this.tg));
+        try {
+            return this.tg.api.sendDocument({
+                chat_id: this.raw.chat.id,
+                message_thread_id: this.raw.message_thread_id as NonNullable<typeof this.raw.message_thread_id>,
+                ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
+                document: document,
+                ...params,
+                reply_parameters: { message_id: this.raw.message_id, ...params.reply_parameters },
+                ...ephemeralSendParams(this.raw, params)
+            }).then(result => wrapMessageResult(result, this.tg));
+        }
+        catch (error) {
+            return Promise.reject(error);
+        }
     }
     /**
      * shortcut for `tg.api.sendGame`
@@ -615,15 +655,20 @@ export class MessageThreadShortcuts {
         };
         ephemeral?: boolean;
     } = {}) {
-        return this.tg.api.sendLivePhoto({
-            chat_id: this.raw.chat.id,
-            message_thread_id: this.raw.message_thread_id as NonNullable<typeof this.raw.message_thread_id>,
-            ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
-            live_photo: livePhoto,
-            photo: photo,
-            ...params,
-            ...ephemeralSendParams(this.raw, params)
-        }).then(result => wrapMessageResult(result, this.tg));
+        try {
+            return this.tg.api.sendLivePhoto({
+                chat_id: this.raw.chat.id,
+                message_thread_id: this.raw.message_thread_id as NonNullable<typeof this.raw.message_thread_id>,
+                ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
+                live_photo: livePhoto,
+                photo: photo,
+                ...params,
+                ...ephemeralSendParams(this.raw, params)
+            }).then(result => wrapMessageResult(result, this.tg));
+        }
+        catch (error) {
+            return Promise.reject(error);
+        }
     }
     /**
      * reply shortcut for `tg.api.sendLivePhoto` — sets `reply_parameters` to this message — replying to an ephemeral message auto-fills `ephemeral_message_parameters.receiver_user_id` + `reply_parameters.ephemeral_message_id` (ephemeral responses only reach the receiver)
@@ -647,16 +692,21 @@ export class MessageThreadShortcuts {
         };
         ephemeral?: boolean;
     } = {}) {
-        return this.tg.api.sendLivePhoto({
-            chat_id: this.raw.chat.id,
-            message_thread_id: this.raw.message_thread_id as NonNullable<typeof this.raw.message_thread_id>,
-            ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
-            live_photo: livePhoto,
-            photo: photo,
-            ...params,
-            reply_parameters: { message_id: this.raw.message_id, ...params.reply_parameters },
-            ...ephemeralSendParams(this.raw, params)
-        }).then(result => wrapMessageResult(result, this.tg));
+        try {
+            return this.tg.api.sendLivePhoto({
+                chat_id: this.raw.chat.id,
+                message_thread_id: this.raw.message_thread_id as NonNullable<typeof this.raw.message_thread_id>,
+                ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
+                live_photo: livePhoto,
+                photo: photo,
+                ...params,
+                reply_parameters: { message_id: this.raw.message_id, ...params.reply_parameters },
+                ...ephemeralSendParams(this.raw, params)
+            }).then(result => wrapMessageResult(result, this.tg));
+        }
+        catch (error) {
+            return Promise.reject(error);
+        }
     }
     /**
      * shortcut for `tg.api.sendLocation` — replying to an ephemeral message auto-fills `ephemeral_message_parameters.receiver_user_id` + `reply_parameters.ephemeral_message_id` (ephemeral responses only reach the receiver)
@@ -679,15 +729,20 @@ export class MessageThreadShortcuts {
         };
         ephemeral?: boolean;
     } = {}) {
-        return this.tg.api.sendLocation({
-            chat_id: this.raw.chat.id,
-            message_thread_id: this.raw.message_thread_id as NonNullable<typeof this.raw.message_thread_id>,
-            ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
-            latitude: latitude,
-            longitude: longitude,
-            ...params,
-            ...ephemeralSendParams(this.raw, params)
-        }).then(result => wrapMessageResult(result, this.tg));
+        try {
+            return this.tg.api.sendLocation({
+                chat_id: this.raw.chat.id,
+                message_thread_id: this.raw.message_thread_id as NonNullable<typeof this.raw.message_thread_id>,
+                ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
+                latitude: latitude,
+                longitude: longitude,
+                ...params,
+                ...ephemeralSendParams(this.raw, params)
+            }).then(result => wrapMessageResult(result, this.tg));
+        }
+        catch (error) {
+            return Promise.reject(error);
+        }
     }
     /**
      * reply shortcut for `tg.api.sendLocation` — sets `reply_parameters` to this message — replying to an ephemeral message auto-fills `ephemeral_message_parameters.receiver_user_id` + `reply_parameters.ephemeral_message_id` (ephemeral responses only reach the receiver)
@@ -710,16 +765,21 @@ export class MessageThreadShortcuts {
         };
         ephemeral?: boolean;
     } = {}) {
-        return this.tg.api.sendLocation({
-            chat_id: this.raw.chat.id,
-            message_thread_id: this.raw.message_thread_id as NonNullable<typeof this.raw.message_thread_id>,
-            ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
-            latitude: latitude,
-            longitude: longitude,
-            ...params,
-            reply_parameters: { message_id: this.raw.message_id, ...params.reply_parameters },
-            ...ephemeralSendParams(this.raw, params)
-        }).then(result => wrapMessageResult(result, this.tg));
+        try {
+            return this.tg.api.sendLocation({
+                chat_id: this.raw.chat.id,
+                message_thread_id: this.raw.message_thread_id as NonNullable<typeof this.raw.message_thread_id>,
+                ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
+                latitude: latitude,
+                longitude: longitude,
+                ...params,
+                reply_parameters: { message_id: this.raw.message_id, ...params.reply_parameters },
+                ...ephemeralSendParams(this.raw, params)
+            }).then(result => wrapMessageResult(result, this.tg));
+        }
+        catch (error) {
+            return Promise.reject(error);
+        }
     }
     /**
      * shortcut for `tg.api.sendMediaGroup`
@@ -780,14 +840,19 @@ export class MessageThreadShortcuts {
         };
         ephemeral?: boolean;
     } = {}) {
-        return this.tg.api.sendMessage({
-            chat_id: this.raw.chat.id,
-            message_thread_id: this.raw.message_thread_id as NonNullable<typeof this.raw.message_thread_id>,
-            ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
-            text: text,
-            ...params,
-            ...ephemeralSendParams(this.raw, params)
-        }).then(result => wrapMessageResult(result, this.tg));
+        try {
+            return this.tg.api.sendMessage({
+                chat_id: this.raw.chat.id,
+                message_thread_id: this.raw.message_thread_id as NonNullable<typeof this.raw.message_thread_id>,
+                ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
+                text: text,
+                ...params,
+                ...ephemeralSendParams(this.raw, params)
+            }).then(result => wrapMessageResult(result, this.tg));
+        }
+        catch (error) {
+            return Promise.reject(error);
+        }
     }
     /**
      * reply shortcut for `tg.api.sendMessage` — sets `reply_parameters` to this message — replying to an ephemeral message auto-fills `ephemeral_message_parameters.receiver_user_id` + `reply_parameters.ephemeral_message_id` (ephemeral responses only reach the receiver)
@@ -809,15 +874,20 @@ export class MessageThreadShortcuts {
         };
         ephemeral?: boolean;
     } = {}) {
-        return this.tg.api.sendMessage({
-            chat_id: this.raw.chat.id,
-            message_thread_id: this.raw.message_thread_id as NonNullable<typeof this.raw.message_thread_id>,
-            ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
-            text: text,
-            ...params,
-            reply_parameters: { message_id: this.raw.message_id, ...params.reply_parameters },
-            ...ephemeralSendParams(this.raw, params)
-        }).then(result => wrapMessageResult(result, this.tg));
+        try {
+            return this.tg.api.sendMessage({
+                chat_id: this.raw.chat.id,
+                message_thread_id: this.raw.message_thread_id as NonNullable<typeof this.raw.message_thread_id>,
+                ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
+                text: text,
+                ...params,
+                reply_parameters: { message_id: this.raw.message_id, ...params.reply_parameters },
+                ...ephemeralSendParams(this.raw, params)
+            }).then(result => wrapMessageResult(result, this.tg));
+        }
+        catch (error) {
+            return Promise.reject(error);
+        }
     }
     /**
      * shortcut for `tg.api.sendMessageDraft`
@@ -915,14 +985,19 @@ export class MessageThreadShortcuts {
         };
         ephemeral?: boolean;
     } = {}) {
-        return this.tg.api.sendPhoto({
-            chat_id: this.raw.chat.id,
-            message_thread_id: this.raw.message_thread_id as NonNullable<typeof this.raw.message_thread_id>,
-            ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
-            photo: photo,
-            ...params,
-            ...ephemeralSendParams(this.raw, params)
-        }).then(result => wrapMessageResult(result, this.tg));
+        try {
+            return this.tg.api.sendPhoto({
+                chat_id: this.raw.chat.id,
+                message_thread_id: this.raw.message_thread_id as NonNullable<typeof this.raw.message_thread_id>,
+                ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
+                photo: photo,
+                ...params,
+                ...ephemeralSendParams(this.raw, params)
+            }).then(result => wrapMessageResult(result, this.tg));
+        }
+        catch (error) {
+            return Promise.reject(error);
+        }
     }
     /**
      * reply shortcut for `tg.api.sendPhoto` — sets `reply_parameters` to this message — replying to an ephemeral message auto-fills `ephemeral_message_parameters.receiver_user_id` + `reply_parameters.ephemeral_message_id` (ephemeral responses only reach the receiver)
@@ -946,15 +1021,20 @@ export class MessageThreadShortcuts {
         };
         ephemeral?: boolean;
     } = {}) {
-        return this.tg.api.sendPhoto({
-            chat_id: this.raw.chat.id,
-            message_thread_id: this.raw.message_thread_id as NonNullable<typeof this.raw.message_thread_id>,
-            ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
-            photo: photo,
-            ...params,
-            reply_parameters: { message_id: this.raw.message_id, ...params.reply_parameters },
-            ...ephemeralSendParams(this.raw, params)
-        }).then(result => wrapMessageResult(result, this.tg));
+        try {
+            return this.tg.api.sendPhoto({
+                chat_id: this.raw.chat.id,
+                message_thread_id: this.raw.message_thread_id as NonNullable<typeof this.raw.message_thread_id>,
+                ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
+                photo: photo,
+                ...params,
+                reply_parameters: { message_id: this.raw.message_id, ...params.reply_parameters },
+                ...ephemeralSendParams(this.raw, params)
+            }).then(result => wrapMessageResult(result, this.tg));
+        }
+        catch (error) {
+            return Promise.reject(error);
+        }
     }
     /**
      * shortcut for `tg.api.sendPoll`
@@ -1064,14 +1144,19 @@ export class MessageThreadShortcuts {
         };
         ephemeral?: boolean;
     } = {}) {
-        return this.tg.api.sendRichMessage({
-            chat_id: this.raw.chat.id,
-            message_thread_id: this.raw.message_thread_id as NonNullable<typeof this.raw.message_thread_id>,
-            ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
-            rich_message: richMessage,
-            ...params,
-            ...ephemeralSendParams(this.raw, params)
-        }).then(result => wrapMessageResult(result, this.tg));
+        try {
+            return this.tg.api.sendRichMessage({
+                chat_id: this.raw.chat.id,
+                message_thread_id: this.raw.message_thread_id as NonNullable<typeof this.raw.message_thread_id>,
+                ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
+                rich_message: richMessage,
+                ...params,
+                ...ephemeralSendParams(this.raw, params)
+            }).then(result => wrapMessageResult(result, this.tg));
+        }
+        catch (error) {
+            return Promise.reject(error);
+        }
     }
     /**
      * reply shortcut for `tg.api.sendRichMessage` — sets `reply_parameters` to this message — replying to an ephemeral message auto-fills `ephemeral_message_parameters.receiver_user_id` + `reply_parameters.ephemeral_message_id` (ephemeral responses only reach the receiver)
@@ -1090,15 +1175,20 @@ export class MessageThreadShortcuts {
         };
         ephemeral?: boolean;
     } = {}) {
-        return this.tg.api.sendRichMessage({
-            chat_id: this.raw.chat.id,
-            message_thread_id: this.raw.message_thread_id as NonNullable<typeof this.raw.message_thread_id>,
-            ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
-            rich_message: richMessage,
-            ...params,
-            reply_parameters: { message_id: this.raw.message_id, ...params.reply_parameters },
-            ...ephemeralSendParams(this.raw, params)
-        }).then(result => wrapMessageResult(result, this.tg));
+        try {
+            return this.tg.api.sendRichMessage({
+                chat_id: this.raw.chat.id,
+                message_thread_id: this.raw.message_thread_id as NonNullable<typeof this.raw.message_thread_id>,
+                ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
+                rich_message: richMessage,
+                ...params,
+                reply_parameters: { message_id: this.raw.message_id, ...params.reply_parameters },
+                ...ephemeralSendParams(this.raw, params)
+            }).then(result => wrapMessageResult(result, this.tg));
+        }
+        catch (error) {
+            return Promise.reject(error);
+        }
     }
     /**
      * shortcut for `tg.api.sendRichMessageDraft`
@@ -1184,14 +1274,19 @@ export class MessageThreadShortcuts {
         };
         ephemeral?: boolean;
     } = {}) {
-        return this.tg.api.sendSticker({
-            chat_id: this.raw.chat.id,
-            message_thread_id: this.raw.message_thread_id as NonNullable<typeof this.raw.message_thread_id>,
-            ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
-            sticker: sticker,
-            ...params,
-            ...ephemeralSendParams(this.raw, params)
-        }).then(result => wrapMessageResult(result, this.tg));
+        try {
+            return this.tg.api.sendSticker({
+                chat_id: this.raw.chat.id,
+                message_thread_id: this.raw.message_thread_id as NonNullable<typeof this.raw.message_thread_id>,
+                ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
+                sticker: sticker,
+                ...params,
+                ...ephemeralSendParams(this.raw, params)
+            }).then(result => wrapMessageResult(result, this.tg));
+        }
+        catch (error) {
+            return Promise.reject(error);
+        }
     }
     /**
      * reply shortcut for `tg.api.sendSticker` — sets `reply_parameters` to this message — replying to an ephemeral message auto-fills `ephemeral_message_parameters.receiver_user_id` + `reply_parameters.ephemeral_message_id` (ephemeral responses only reach the receiver)
@@ -1211,15 +1306,20 @@ export class MessageThreadShortcuts {
         };
         ephemeral?: boolean;
     } = {}) {
-        return this.tg.api.sendSticker({
-            chat_id: this.raw.chat.id,
-            message_thread_id: this.raw.message_thread_id as NonNullable<typeof this.raw.message_thread_id>,
-            ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
-            sticker: sticker,
-            ...params,
-            reply_parameters: { message_id: this.raw.message_id, ...params.reply_parameters },
-            ...ephemeralSendParams(this.raw, params)
-        }).then(result => wrapMessageResult(result, this.tg));
+        try {
+            return this.tg.api.sendSticker({
+                chat_id: this.raw.chat.id,
+                message_thread_id: this.raw.message_thread_id as NonNullable<typeof this.raw.message_thread_id>,
+                ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
+                sticker: sticker,
+                ...params,
+                reply_parameters: { message_id: this.raw.message_id, ...params.reply_parameters },
+                ...ephemeralSendParams(this.raw, params)
+            }).then(result => wrapMessageResult(result, this.tg));
+        }
+        catch (error) {
+            return Promise.reject(error);
+        }
     }
     /**
      * shortcut for `tg.api.sendVenue` — replying to an ephemeral message auto-fills `ephemeral_message_parameters.receiver_user_id` + `reply_parameters.ephemeral_message_id` (ephemeral responses only reach the receiver)
@@ -1242,17 +1342,22 @@ export class MessageThreadShortcuts {
         };
         ephemeral?: boolean;
     } = {}) {
-        return this.tg.api.sendVenue({
-            chat_id: this.raw.chat.id,
-            message_thread_id: this.raw.message_thread_id as NonNullable<typeof this.raw.message_thread_id>,
-            ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
-            latitude: latitude,
-            longitude: longitude,
-            title: title,
-            address: address,
-            ...params,
-            ...ephemeralSendParams(this.raw, params)
-        }).then(result => wrapMessageResult(result, this.tg));
+        try {
+            return this.tg.api.sendVenue({
+                chat_id: this.raw.chat.id,
+                message_thread_id: this.raw.message_thread_id as NonNullable<typeof this.raw.message_thread_id>,
+                ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
+                latitude: latitude,
+                longitude: longitude,
+                title: title,
+                address: address,
+                ...params,
+                ...ephemeralSendParams(this.raw, params)
+            }).then(result => wrapMessageResult(result, this.tg));
+        }
+        catch (error) {
+            return Promise.reject(error);
+        }
     }
     /**
      * reply shortcut for `tg.api.sendVenue` — sets `reply_parameters` to this message — replying to an ephemeral message auto-fills `ephemeral_message_parameters.receiver_user_id` + `reply_parameters.ephemeral_message_id` (ephemeral responses only reach the receiver)
@@ -1275,18 +1380,23 @@ export class MessageThreadShortcuts {
         };
         ephemeral?: boolean;
     } = {}) {
-        return this.tg.api.sendVenue({
-            chat_id: this.raw.chat.id,
-            message_thread_id: this.raw.message_thread_id as NonNullable<typeof this.raw.message_thread_id>,
-            ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
-            latitude: latitude,
-            longitude: longitude,
-            title: title,
-            address: address,
-            ...params,
-            reply_parameters: { message_id: this.raw.message_id, ...params.reply_parameters },
-            ...ephemeralSendParams(this.raw, params)
-        }).then(result => wrapMessageResult(result, this.tg));
+        try {
+            return this.tg.api.sendVenue({
+                chat_id: this.raw.chat.id,
+                message_thread_id: this.raw.message_thread_id as NonNullable<typeof this.raw.message_thread_id>,
+                ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
+                latitude: latitude,
+                longitude: longitude,
+                title: title,
+                address: address,
+                ...params,
+                reply_parameters: { message_id: this.raw.message_id, ...params.reply_parameters },
+                ...ephemeralSendParams(this.raw, params)
+            }).then(result => wrapMessageResult(result, this.tg));
+        }
+        catch (error) {
+            return Promise.reject(error);
+        }
     }
     /**
      * shortcut for `tg.api.sendVideo` — replying to an ephemeral message auto-fills `ephemeral_message_parameters.receiver_user_id` + `reply_parameters.ephemeral_message_id` (ephemeral responses only reach the receiver)
@@ -1317,14 +1427,19 @@ export class MessageThreadShortcuts {
         };
         ephemeral?: boolean;
     } = {}) {
-        return this.tg.api.sendVideo({
-            chat_id: this.raw.chat.id,
-            message_thread_id: this.raw.message_thread_id as NonNullable<typeof this.raw.message_thread_id>,
-            ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
-            video: video,
-            ...params,
-            ...ephemeralSendParams(this.raw, params)
-        }).then(result => wrapMessageResult(result, this.tg));
+        try {
+            return this.tg.api.sendVideo({
+                chat_id: this.raw.chat.id,
+                message_thread_id: this.raw.message_thread_id as NonNullable<typeof this.raw.message_thread_id>,
+                ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
+                video: video,
+                ...params,
+                ...ephemeralSendParams(this.raw, params)
+            }).then(result => wrapMessageResult(result, this.tg));
+        }
+        catch (error) {
+            return Promise.reject(error);
+        }
     }
     /**
      * reply shortcut for `tg.api.sendVideo` — sets `reply_parameters` to this message — replying to an ephemeral message auto-fills `ephemeral_message_parameters.receiver_user_id` + `reply_parameters.ephemeral_message_id` (ephemeral responses only reach the receiver)
@@ -1355,15 +1470,20 @@ export class MessageThreadShortcuts {
         };
         ephemeral?: boolean;
     } = {}) {
-        return this.tg.api.sendVideo({
-            chat_id: this.raw.chat.id,
-            message_thread_id: this.raw.message_thread_id as NonNullable<typeof this.raw.message_thread_id>,
-            ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
-            video: video,
-            ...params,
-            reply_parameters: { message_id: this.raw.message_id, ...params.reply_parameters },
-            ...ephemeralSendParams(this.raw, params)
-        }).then(result => wrapMessageResult(result, this.tg));
+        try {
+            return this.tg.api.sendVideo({
+                chat_id: this.raw.chat.id,
+                message_thread_id: this.raw.message_thread_id as NonNullable<typeof this.raw.message_thread_id>,
+                ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
+                video: video,
+                ...params,
+                reply_parameters: { message_id: this.raw.message_id, ...params.reply_parameters },
+                ...ephemeralSendParams(this.raw, params)
+            }).then(result => wrapMessageResult(result, this.tg));
+        }
+        catch (error) {
+            return Promise.reject(error);
+        }
     }
     /**
      * shortcut for `tg.api.sendVideoNote` — replying to an ephemeral message auto-fills `ephemeral_message_parameters.receiver_user_id` + `reply_parameters.ephemeral_message_id` (ephemeral responses only reach the receiver)
@@ -1385,14 +1505,19 @@ export class MessageThreadShortcuts {
         };
         ephemeral?: boolean;
     } = {}) {
-        return this.tg.api.sendVideoNote({
-            chat_id: this.raw.chat.id,
-            message_thread_id: this.raw.message_thread_id as NonNullable<typeof this.raw.message_thread_id>,
-            ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
-            video_note: videoNote,
-            ...params,
-            ...ephemeralSendParams(this.raw, params)
-        }).then(result => wrapMessageResult(result, this.tg));
+        try {
+            return this.tg.api.sendVideoNote({
+                chat_id: this.raw.chat.id,
+                message_thread_id: this.raw.message_thread_id as NonNullable<typeof this.raw.message_thread_id>,
+                ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
+                video_note: videoNote,
+                ...params,
+                ...ephemeralSendParams(this.raw, params)
+            }).then(result => wrapMessageResult(result, this.tg));
+        }
+        catch (error) {
+            return Promise.reject(error);
+        }
     }
     /**
      * reply shortcut for `tg.api.sendVideoNote` — sets `reply_parameters` to this message — replying to an ephemeral message auto-fills `ephemeral_message_parameters.receiver_user_id` + `reply_parameters.ephemeral_message_id` (ephemeral responses only reach the receiver)
@@ -1414,15 +1539,20 @@ export class MessageThreadShortcuts {
         };
         ephemeral?: boolean;
     } = {}) {
-        return this.tg.api.sendVideoNote({
-            chat_id: this.raw.chat.id,
-            message_thread_id: this.raw.message_thread_id as NonNullable<typeof this.raw.message_thread_id>,
-            ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
-            video_note: videoNote,
-            ...params,
-            reply_parameters: { message_id: this.raw.message_id, ...params.reply_parameters },
-            ...ephemeralSendParams(this.raw, params)
-        }).then(result => wrapMessageResult(result, this.tg));
+        try {
+            return this.tg.api.sendVideoNote({
+                chat_id: this.raw.chat.id,
+                message_thread_id: this.raw.message_thread_id as NonNullable<typeof this.raw.message_thread_id>,
+                ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
+                video_note: videoNote,
+                ...params,
+                reply_parameters: { message_id: this.raw.message_id, ...params.reply_parameters },
+                ...ephemeralSendParams(this.raw, params)
+            }).then(result => wrapMessageResult(result, this.tg));
+        }
+        catch (error) {
+            return Promise.reject(error);
+        }
     }
     /**
      * shortcut for `tg.api.sendVoice` — replying to an ephemeral message auto-fills `ephemeral_message_parameters.receiver_user_id` + `reply_parameters.ephemeral_message_id` (ephemeral responses only reach the receiver)
@@ -1445,14 +1575,19 @@ export class MessageThreadShortcuts {
         };
         ephemeral?: boolean;
     } = {}) {
-        return this.tg.api.sendVoice({
-            chat_id: this.raw.chat.id,
-            message_thread_id: this.raw.message_thread_id as NonNullable<typeof this.raw.message_thread_id>,
-            ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
-            voice: voice,
-            ...params,
-            ...ephemeralSendParams(this.raw, params)
-        }).then(result => wrapMessageResult(result, this.tg));
+        try {
+            return this.tg.api.sendVoice({
+                chat_id: this.raw.chat.id,
+                message_thread_id: this.raw.message_thread_id as NonNullable<typeof this.raw.message_thread_id>,
+                ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
+                voice: voice,
+                ...params,
+                ...ephemeralSendParams(this.raw, params)
+            }).then(result => wrapMessageResult(result, this.tg));
+        }
+        catch (error) {
+            return Promise.reject(error);
+        }
     }
     /**
      * reply shortcut for `tg.api.sendVoice` — sets `reply_parameters` to this message — replying to an ephemeral message auto-fills `ephemeral_message_parameters.receiver_user_id` + `reply_parameters.ephemeral_message_id` (ephemeral responses only reach the receiver)
@@ -1475,15 +1610,20 @@ export class MessageThreadShortcuts {
         };
         ephemeral?: boolean;
     } = {}) {
-        return this.tg.api.sendVoice({
-            chat_id: this.raw.chat.id,
-            message_thread_id: this.raw.message_thread_id as NonNullable<typeof this.raw.message_thread_id>,
-            ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
-            voice: voice,
-            ...params,
-            reply_parameters: { message_id: this.raw.message_id, ...params.reply_parameters },
-            ...ephemeralSendParams(this.raw, params)
-        }).then(result => wrapMessageResult(result, this.tg));
+        try {
+            return this.tg.api.sendVoice({
+                chat_id: this.raw.chat.id,
+                message_thread_id: this.raw.message_thread_id as NonNullable<typeof this.raw.message_thread_id>,
+                ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
+                voice: voice,
+                ...params,
+                reply_parameters: { message_id: this.raw.message_id, ...params.reply_parameters },
+                ...ephemeralSendParams(this.raw, params)
+            }).then(result => wrapMessageResult(result, this.tg));
+        }
+        catch (error) {
+            return Promise.reject(error);
+        }
     }
     /**
      * shortcut for `tg.api.sendWidget`
@@ -1550,14 +1690,19 @@ export class MessageThreadShortcuts {
         };
         ephemeral?: boolean;
     } = {}) {
-        return this.tg.api.sendRichMessage({
-            chat_id: this.raw.chat.id,
-            message_thread_id: this.raw.message_thread_id as NonNullable<typeof this.raw.message_thread_id>,
-            ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
-            rich_message: richMessage,
-            ...params,
-            ...ephemeralSendParams(this.raw, params)
-        }).then(result => wrapMessageResult(result, this.tg));
+        try {
+            return this.tg.api.sendRichMessage({
+                chat_id: this.raw.chat.id,
+                message_thread_id: this.raw.message_thread_id as NonNullable<typeof this.raw.message_thread_id>,
+                ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
+                rich_message: richMessage,
+                ...params,
+                ...ephemeralSendParams(this.raw, params)
+            }).then(result => wrapMessageResult(result, this.tg));
+        }
+        catch (error) {
+            return Promise.reject(error);
+        }
     }
     /**
      * reply shortcut for `tg.api.sendRichMessage` — sets `reply_parameters` to this message — replying to an ephemeral message auto-fills `ephemeral_message_parameters.receiver_user_id` + `reply_parameters.ephemeral_message_id` (ephemeral responses only reach the receiver)
@@ -1576,15 +1721,20 @@ export class MessageThreadShortcuts {
         };
         ephemeral?: boolean;
     } = {}) {
-        return this.tg.api.sendRichMessage({
-            chat_id: this.raw.chat.id,
-            message_thread_id: this.raw.message_thread_id as NonNullable<typeof this.raw.message_thread_id>,
-            ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
-            rich_message: richMessage,
-            ...params,
-            reply_parameters: { message_id: this.raw.message_id, ...params.reply_parameters },
-            ...ephemeralSendParams(this.raw, params)
-        }).then(result => wrapMessageResult(result, this.tg));
+        try {
+            return this.tg.api.sendRichMessage({
+                chat_id: this.raw.chat.id,
+                message_thread_id: this.raw.message_thread_id as NonNullable<typeof this.raw.message_thread_id>,
+                ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
+                rich_message: richMessage,
+                ...params,
+                reply_parameters: { message_id: this.raw.message_id, ...params.reply_parameters },
+                ...ephemeralSendParams(this.raw, params)
+            }).then(result => wrapMessageResult(result, this.tg));
+        }
+        catch (error) {
+            return Promise.reject(error);
+        }
     }
     /**
      * shortcut for `tg.api.sendRichMessageDraft`
@@ -4350,7 +4500,7 @@ class MessageShared {
      * edit this message to rich content (build it with @puregram/rich)
      */
     editRich(richMessage: TelegramInputRichMessage | RichLike, params?: Omit<EditMessageTextParams, "chat_id" | "message_id" | "rich_message" | "text">): Promise<MessageUpdate | true> {
-        return this.tg.api.editMessageText({ chat_id: this.raw.chat.id, message_id: this.raw.message_id, rich_message: richMessage, ...params }).then(result => wrapMessageResult(result, this.tg));
+        return this.tg.api.editMessageText({ chat_id: this.raw.chat.id, message_id: this.raw.message_id, rich_message: richMessage, ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }), ...params }).then(result => wrapMessageResult(result, this.tg));
     }
     is<K extends UpdateKind>(kind: K): this is UpdateKindMap[K] {
         return this.kind === kind as unknown;
@@ -4589,6 +4739,9 @@ class MessageShared {
                 ...params
             });
         }
+        if (this.raw.business_connection_id != null) {
+            return this.tg.api.deleteBusinessMessages({ business_connection_id: this.raw.business_connection_id, message_ids: [this.raw.message_id] });
+        }
         return this.tg.api.deleteMessage({
             chat_id: this.raw.chat.id,
             message_id: this.raw.message_id,
@@ -4609,9 +4762,12 @@ class MessageShared {
         });
     }
     /**
-     * shortcut for `tg.api.deleteMessages`
+     * shortcut for `tg.api.deleteMessages` — routes to `tg.api.deleteBusinessMessages` when this message belongs to a business connection
      */
     deleteMany(messageIds: number[], params: {} = {}) {
+        if (this.raw.business_connection_id != null) {
+            return this.tg.api.deleteBusinessMessages({ business_connection_id: this.raw.business_connection_id, message_ids: messageIds });
+        }
         return this.tg.api.deleteMessages({
             chat_id: this.raw.chat.id,
             message_ids: messageIds,
@@ -5179,13 +5335,19 @@ class MessageShared {
         };
         ephemeral?: boolean;
     } = {}) {
-        return this.tg.api.sendAnimation({
-            chat_id: this.raw.chat.id,
-            ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
-            animation: animation,
-            ...params,
-            ...ephemeralSendParams(this.raw, params)
-        }).then(result => wrapMessageResult(result, this.tg));
+        try {
+            return this.tg.api.sendAnimation({
+                chat_id: this.raw.chat.id,
+                ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
+                ...this.raw.direct_messages_topic != null ? { direct_messages_topic_id: this.raw.direct_messages_topic.topic_id } : {},
+                animation: animation,
+                ...params,
+                ...ephemeralSendParams(this.raw, params)
+            }).then(result => wrapMessageResult(result, this.tg));
+        }
+        catch (error) {
+            return Promise.reject(error);
+        }
     }
     /**
      * reply shortcut for `tg.api.sendAnimation` — sets `reply_parameters` to this message — replying to an ephemeral message auto-fills `ephemeral_message_parameters.receiver_user_id` + `reply_parameters.ephemeral_message_id` (ephemeral responses only reach the receiver)
@@ -5214,14 +5376,20 @@ class MessageShared {
         };
         ephemeral?: boolean;
     } = {}) {
-        return this.tg.api.sendAnimation({
-            chat_id: this.raw.chat.id,
-            ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
-            animation: animation,
-            ...params,
-            reply_parameters: { message_id: this.raw.message_id, ...params.reply_parameters },
-            ...ephemeralSendParams(this.raw, params)
-        }).then(result => wrapMessageResult(result, this.tg));
+        try {
+            return this.tg.api.sendAnimation({
+                chat_id: this.raw.chat.id,
+                ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
+                ...this.raw.direct_messages_topic != null ? { direct_messages_topic_id: this.raw.direct_messages_topic.topic_id } : {},
+                animation: animation,
+                ...params,
+                reply_parameters: { message_id: this.raw.message_id, ...params.reply_parameters },
+                ...ephemeralSendParams(this.raw, params)
+            }).then(result => wrapMessageResult(result, this.tg));
+        }
+        catch (error) {
+            return Promise.reject(error);
+        }
     }
     /**
      * shortcut for `tg.api.sendAudio` — replying to an ephemeral message auto-fills `ephemeral_message_parameters.receiver_user_id` + `reply_parameters.ephemeral_message_id` (ephemeral responses only reach the receiver)
@@ -5248,13 +5416,19 @@ class MessageShared {
         };
         ephemeral?: boolean;
     } = {}) {
-        return this.tg.api.sendAudio({
-            chat_id: this.raw.chat.id,
-            ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
-            audio: audio,
-            ...params,
-            ...ephemeralSendParams(this.raw, params)
-        }).then(result => wrapMessageResult(result, this.tg));
+        try {
+            return this.tg.api.sendAudio({
+                chat_id: this.raw.chat.id,
+                ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
+                ...this.raw.direct_messages_topic != null ? { direct_messages_topic_id: this.raw.direct_messages_topic.topic_id } : {},
+                audio: audio,
+                ...params,
+                ...ephemeralSendParams(this.raw, params)
+            }).then(result => wrapMessageResult(result, this.tg));
+        }
+        catch (error) {
+            return Promise.reject(error);
+        }
     }
     /**
      * reply shortcut for `tg.api.sendAudio` — sets `reply_parameters` to this message — replying to an ephemeral message auto-fills `ephemeral_message_parameters.receiver_user_id` + `reply_parameters.ephemeral_message_id` (ephemeral responses only reach the receiver)
@@ -5281,14 +5455,20 @@ class MessageShared {
         };
         ephemeral?: boolean;
     } = {}) {
-        return this.tg.api.sendAudio({
-            chat_id: this.raw.chat.id,
-            ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
-            audio: audio,
-            ...params,
-            reply_parameters: { message_id: this.raw.message_id, ...params.reply_parameters },
-            ...ephemeralSendParams(this.raw, params)
-        }).then(result => wrapMessageResult(result, this.tg));
+        try {
+            return this.tg.api.sendAudio({
+                chat_id: this.raw.chat.id,
+                ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
+                ...this.raw.direct_messages_topic != null ? { direct_messages_topic_id: this.raw.direct_messages_topic.topic_id } : {},
+                audio: audio,
+                ...params,
+                reply_parameters: { message_id: this.raw.message_id, ...params.reply_parameters },
+                ...ephemeralSendParams(this.raw, params)
+            }).then(result => wrapMessageResult(result, this.tg));
+        }
+        catch (error) {
+            return Promise.reject(error);
+        }
     }
     /**
      * shortcut for `tg.api.sendChatAction`
@@ -5362,14 +5542,20 @@ class MessageShared {
         };
         ephemeral?: boolean;
     } = {}) {
-        return this.tg.api.sendContact({
-            chat_id: this.raw.chat.id,
-            ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
-            phone_number: phoneNumber,
-            first_name: firstName,
-            ...params,
-            ...ephemeralSendParams(this.raw, params)
-        }).then(result => wrapMessageResult(result, this.tg));
+        try {
+            return this.tg.api.sendContact({
+                chat_id: this.raw.chat.id,
+                ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
+                ...this.raw.direct_messages_topic != null ? { direct_messages_topic_id: this.raw.direct_messages_topic.topic_id } : {},
+                phone_number: phoneNumber,
+                first_name: firstName,
+                ...params,
+                ...ephemeralSendParams(this.raw, params)
+            }).then(result => wrapMessageResult(result, this.tg));
+        }
+        catch (error) {
+            return Promise.reject(error);
+        }
     }
     /**
      * reply shortcut for `tg.api.sendContact` — sets `reply_parameters` to this message — replying to an ephemeral message auto-fills `ephemeral_message_parameters.receiver_user_id` + `reply_parameters.ephemeral_message_id` (ephemeral responses only reach the receiver)
@@ -5391,15 +5577,21 @@ class MessageShared {
         };
         ephemeral?: boolean;
     } = {}) {
-        return this.tg.api.sendContact({
-            chat_id: this.raw.chat.id,
-            ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
-            phone_number: phoneNumber,
-            first_name: firstName,
-            ...params,
-            reply_parameters: { message_id: this.raw.message_id, ...params.reply_parameters },
-            ...ephemeralSendParams(this.raw, params)
-        }).then(result => wrapMessageResult(result, this.tg));
+        try {
+            return this.tg.api.sendContact({
+                chat_id: this.raw.chat.id,
+                ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
+                ...this.raw.direct_messages_topic != null ? { direct_messages_topic_id: this.raw.direct_messages_topic.topic_id } : {},
+                phone_number: phoneNumber,
+                first_name: firstName,
+                ...params,
+                reply_parameters: { message_id: this.raw.message_id, ...params.reply_parameters },
+                ...ephemeralSendParams(this.raw, params)
+            }).then(result => wrapMessageResult(result, this.tg));
+        }
+        catch (error) {
+            return Promise.reject(error);
+        }
     }
     /**
      * shortcut for `tg.api.sendDice`
@@ -5421,6 +5613,7 @@ class MessageShared {
         return this.tg.api.sendDice({
             chat_id: this.raw.chat.id,
             ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
+            ...this.raw.direct_messages_topic != null ? { direct_messages_topic_id: this.raw.direct_messages_topic.topic_id } : {},
             ...params
         }).then(result => wrapMessageResult(result, this.tg));
     }
@@ -5444,6 +5637,7 @@ class MessageShared {
         return this.tg.api.sendDice({
             chat_id: this.raw.chat.id,
             ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
+            ...this.raw.direct_messages_topic != null ? { direct_messages_topic_id: this.raw.direct_messages_topic.topic_id } : {},
             ...params,
             reply_parameters: { message_id: this.raw.message_id, ...params.reply_parameters }
         }).then(result => wrapMessageResult(result, this.tg));
@@ -5471,13 +5665,19 @@ class MessageShared {
         };
         ephemeral?: boolean;
     } = {}) {
-        return this.tg.api.sendDocument({
-            chat_id: this.raw.chat.id,
-            ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
-            document: document,
-            ...params,
-            ...ephemeralSendParams(this.raw, params)
-        }).then(result => wrapMessageResult(result, this.tg));
+        try {
+            return this.tg.api.sendDocument({
+                chat_id: this.raw.chat.id,
+                ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
+                ...this.raw.direct_messages_topic != null ? { direct_messages_topic_id: this.raw.direct_messages_topic.topic_id } : {},
+                document: document,
+                ...params,
+                ...ephemeralSendParams(this.raw, params)
+            }).then(result => wrapMessageResult(result, this.tg));
+        }
+        catch (error) {
+            return Promise.reject(error);
+        }
     }
     /**
      * reply shortcut for `tg.api.sendDocument` — sets `reply_parameters` to this message — replying to an ephemeral message auto-fills `ephemeral_message_parameters.receiver_user_id` + `reply_parameters.ephemeral_message_id` (ephemeral responses only reach the receiver)
@@ -5502,14 +5702,20 @@ class MessageShared {
         };
         ephemeral?: boolean;
     } = {}) {
-        return this.tg.api.sendDocument({
-            chat_id: this.raw.chat.id,
-            ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
-            document: document,
-            ...params,
-            reply_parameters: { message_id: this.raw.message_id, ...params.reply_parameters },
-            ...ephemeralSendParams(this.raw, params)
-        }).then(result => wrapMessageResult(result, this.tg));
+        try {
+            return this.tg.api.sendDocument({
+                chat_id: this.raw.chat.id,
+                ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
+                ...this.raw.direct_messages_topic != null ? { direct_messages_topic_id: this.raw.direct_messages_topic.topic_id } : {},
+                document: document,
+                ...params,
+                reply_parameters: { message_id: this.raw.message_id, ...params.reply_parameters },
+                ...ephemeralSendParams(this.raw, params)
+            }).then(result => wrapMessageResult(result, this.tg));
+        }
+        catch (error) {
+            return Promise.reject(error);
+        }
     }
     /**
      * shortcut for `tg.api.sendGame`
@@ -5609,6 +5815,7 @@ class MessageShared {
     }) {
         return this.tg.api.sendInvoice({
             chat_id: this.raw.chat.id,
+            ...this.raw.direct_messages_topic != null ? { direct_messages_topic_id: this.raw.direct_messages_topic.topic_id } : {},
             ...params
         }).then(result => wrapMessageResult(result, this.tg));
     }
@@ -5651,6 +5858,7 @@ class MessageShared {
     }) {
         return this.tg.api.sendInvoice({
             chat_id: this.raw.chat.id,
+            ...this.raw.direct_messages_topic != null ? { direct_messages_topic_id: this.raw.direct_messages_topic.topic_id } : {},
             ...params,
             reply_parameters: { message_id: this.raw.message_id, ...params.reply_parameters }
         }).then(result => wrapMessageResult(result, this.tg));
@@ -5678,14 +5886,20 @@ class MessageShared {
         };
         ephemeral?: boolean;
     } = {}) {
-        return this.tg.api.sendLivePhoto({
-            chat_id: this.raw.chat.id,
-            ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
-            live_photo: livePhoto,
-            photo: photo,
-            ...params,
-            ...ephemeralSendParams(this.raw, params)
-        }).then(result => wrapMessageResult(result, this.tg));
+        try {
+            return this.tg.api.sendLivePhoto({
+                chat_id: this.raw.chat.id,
+                ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
+                ...this.raw.direct_messages_topic != null ? { direct_messages_topic_id: this.raw.direct_messages_topic.topic_id } : {},
+                live_photo: livePhoto,
+                photo: photo,
+                ...params,
+                ...ephemeralSendParams(this.raw, params)
+            }).then(result => wrapMessageResult(result, this.tg));
+        }
+        catch (error) {
+            return Promise.reject(error);
+        }
     }
     /**
      * reply shortcut for `tg.api.sendLivePhoto` — sets `reply_parameters` to this message — replying to an ephemeral message auto-fills `ephemeral_message_parameters.receiver_user_id` + `reply_parameters.ephemeral_message_id` (ephemeral responses only reach the receiver)
@@ -5710,15 +5924,21 @@ class MessageShared {
         };
         ephemeral?: boolean;
     } = {}) {
-        return this.tg.api.sendLivePhoto({
-            chat_id: this.raw.chat.id,
-            ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
-            live_photo: livePhoto,
-            photo: photo,
-            ...params,
-            reply_parameters: { message_id: this.raw.message_id, ...params.reply_parameters },
-            ...ephemeralSendParams(this.raw, params)
-        }).then(result => wrapMessageResult(result, this.tg));
+        try {
+            return this.tg.api.sendLivePhoto({
+                chat_id: this.raw.chat.id,
+                ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
+                ...this.raw.direct_messages_topic != null ? { direct_messages_topic_id: this.raw.direct_messages_topic.topic_id } : {},
+                live_photo: livePhoto,
+                photo: photo,
+                ...params,
+                reply_parameters: { message_id: this.raw.message_id, ...params.reply_parameters },
+                ...ephemeralSendParams(this.raw, params)
+            }).then(result => wrapMessageResult(result, this.tg));
+        }
+        catch (error) {
+            return Promise.reject(error);
+        }
     }
     /**
      * shortcut for `tg.api.sendLocation` — replying to an ephemeral message auto-fills `ephemeral_message_parameters.receiver_user_id` + `reply_parameters.ephemeral_message_id` (ephemeral responses only reach the receiver)
@@ -5742,14 +5962,20 @@ class MessageShared {
         };
         ephemeral?: boolean;
     } = {}) {
-        return this.tg.api.sendLocation({
-            chat_id: this.raw.chat.id,
-            ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
-            latitude: latitude,
-            longitude: longitude,
-            ...params,
-            ...ephemeralSendParams(this.raw, params)
-        }).then(result => wrapMessageResult(result, this.tg));
+        try {
+            return this.tg.api.sendLocation({
+                chat_id: this.raw.chat.id,
+                ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
+                ...this.raw.direct_messages_topic != null ? { direct_messages_topic_id: this.raw.direct_messages_topic.topic_id } : {},
+                latitude: latitude,
+                longitude: longitude,
+                ...params,
+                ...ephemeralSendParams(this.raw, params)
+            }).then(result => wrapMessageResult(result, this.tg));
+        }
+        catch (error) {
+            return Promise.reject(error);
+        }
     }
     /**
      * reply shortcut for `tg.api.sendLocation` — sets `reply_parameters` to this message — replying to an ephemeral message auto-fills `ephemeral_message_parameters.receiver_user_id` + `reply_parameters.ephemeral_message_id` (ephemeral responses only reach the receiver)
@@ -5773,15 +5999,21 @@ class MessageShared {
         };
         ephemeral?: boolean;
     } = {}) {
-        return this.tg.api.sendLocation({
-            chat_id: this.raw.chat.id,
-            ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
-            latitude: latitude,
-            longitude: longitude,
-            ...params,
-            reply_parameters: { message_id: this.raw.message_id, ...params.reply_parameters },
-            ...ephemeralSendParams(this.raw, params)
-        }).then(result => wrapMessageResult(result, this.tg));
+        try {
+            return this.tg.api.sendLocation({
+                chat_id: this.raw.chat.id,
+                ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
+                ...this.raw.direct_messages_topic != null ? { direct_messages_topic_id: this.raw.direct_messages_topic.topic_id } : {},
+                latitude: latitude,
+                longitude: longitude,
+                ...params,
+                reply_parameters: { message_id: this.raw.message_id, ...params.reply_parameters },
+                ...ephemeralSendParams(this.raw, params)
+            }).then(result => wrapMessageResult(result, this.tg));
+        }
+        catch (error) {
+            return Promise.reject(error);
+        }
     }
     /**
      * shortcut for `tg.api.sendMediaGroup`
@@ -5798,6 +6030,7 @@ class MessageShared {
         return this.tg.api.sendMediaGroup({
             chat_id: this.raw.chat.id,
             ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
+            ...this.raw.direct_messages_topic != null ? { direct_messages_topic_id: this.raw.direct_messages_topic.topic_id } : {},
             media: media,
             ...params
         }).then(result => wrapMessageResult(result, this.tg));
@@ -5817,6 +6050,7 @@ class MessageShared {
         return this.tg.api.sendMediaGroup({
             chat_id: this.raw.chat.id,
             ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
+            ...this.raw.direct_messages_topic != null ? { direct_messages_topic_id: this.raw.direct_messages_topic.topic_id } : {},
             media: media,
             ...params,
             reply_parameters: { message_id: this.raw.message_id, ...params.reply_parameters }
@@ -5843,13 +6077,19 @@ class MessageShared {
         };
         ephemeral?: boolean;
     } = {}) {
-        return this.tg.api.sendMessage({
-            chat_id: this.raw.chat.id,
-            ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
-            text: text,
-            ...params,
-            ...ephemeralSendParams(this.raw, params)
-        }).then(result => wrapMessageResult(result, this.tg));
+        try {
+            return this.tg.api.sendMessage({
+                chat_id: this.raw.chat.id,
+                ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
+                ...this.raw.direct_messages_topic != null ? { direct_messages_topic_id: this.raw.direct_messages_topic.topic_id } : {},
+                text: text,
+                ...params,
+                ...ephemeralSendParams(this.raw, params)
+            }).then(result => wrapMessageResult(result, this.tg));
+        }
+        catch (error) {
+            return Promise.reject(error);
+        }
     }
     /**
      * reply shortcut for `tg.api.sendMessage` — sets `reply_parameters` to this message — replying to an ephemeral message auto-fills `ephemeral_message_parameters.receiver_user_id` + `reply_parameters.ephemeral_message_id` (ephemeral responses only reach the receiver)
@@ -5872,14 +6112,20 @@ class MessageShared {
         };
         ephemeral?: boolean;
     } = {}) {
-        return this.tg.api.sendMessage({
-            chat_id: this.raw.chat.id,
-            ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
-            text: text,
-            ...params,
-            reply_parameters: { message_id: this.raw.message_id, ...params.reply_parameters },
-            ...ephemeralSendParams(this.raw, params)
-        }).then(result => wrapMessageResult(result, this.tg));
+        try {
+            return this.tg.api.sendMessage({
+                chat_id: this.raw.chat.id,
+                ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
+                ...this.raw.direct_messages_topic != null ? { direct_messages_topic_id: this.raw.direct_messages_topic.topic_id } : {},
+                text: text,
+                ...params,
+                reply_parameters: { message_id: this.raw.message_id, ...params.reply_parameters },
+                ...ephemeralSendParams(this.raw, params)
+            }).then(result => wrapMessageResult(result, this.tg));
+        }
+        catch (error) {
+            return Promise.reject(error);
+        }
     }
     /**
      * shortcut for `tg.api.sendMessageDraft`
@@ -5921,6 +6167,7 @@ class MessageShared {
         return this.tg.api.sendPaidMedia({
             chat_id: this.raw.chat.id,
             ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
+            ...this.raw.direct_messages_topic != null ? { direct_messages_topic_id: this.raw.direct_messages_topic.topic_id } : {},
             star_count: starCount,
             media: media,
             ...params
@@ -5949,6 +6196,7 @@ class MessageShared {
         return this.tg.api.sendPaidMedia({
             chat_id: this.raw.chat.id,
             ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
+            ...this.raw.direct_messages_topic != null ? { direct_messages_topic_id: this.raw.direct_messages_topic.topic_id } : {},
             star_count: starCount,
             media: media,
             ...params,
@@ -5978,13 +6226,19 @@ class MessageShared {
         };
         ephemeral?: boolean;
     } = {}) {
-        return this.tg.api.sendPhoto({
-            chat_id: this.raw.chat.id,
-            ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
-            photo: photo,
-            ...params,
-            ...ephemeralSendParams(this.raw, params)
-        }).then(result => wrapMessageResult(result, this.tg));
+        try {
+            return this.tg.api.sendPhoto({
+                chat_id: this.raw.chat.id,
+                ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
+                ...this.raw.direct_messages_topic != null ? { direct_messages_topic_id: this.raw.direct_messages_topic.topic_id } : {},
+                photo: photo,
+                ...params,
+                ...ephemeralSendParams(this.raw, params)
+            }).then(result => wrapMessageResult(result, this.tg));
+        }
+        catch (error) {
+            return Promise.reject(error);
+        }
     }
     /**
      * reply shortcut for `tg.api.sendPhoto` — sets `reply_parameters` to this message — replying to an ephemeral message auto-fills `ephemeral_message_parameters.receiver_user_id` + `reply_parameters.ephemeral_message_id` (ephemeral responses only reach the receiver)
@@ -6009,14 +6263,20 @@ class MessageShared {
         };
         ephemeral?: boolean;
     } = {}) {
-        return this.tg.api.sendPhoto({
-            chat_id: this.raw.chat.id,
-            ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
-            photo: photo,
-            ...params,
-            reply_parameters: { message_id: this.raw.message_id, ...params.reply_parameters },
-            ...ephemeralSendParams(this.raw, params)
-        }).then(result => wrapMessageResult(result, this.tg));
+        try {
+            return this.tg.api.sendPhoto({
+                chat_id: this.raw.chat.id,
+                ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
+                ...this.raw.direct_messages_topic != null ? { direct_messages_topic_id: this.raw.direct_messages_topic.topic_id } : {},
+                photo: photo,
+                ...params,
+                reply_parameters: { message_id: this.raw.message_id, ...params.reply_parameters },
+                ...ephemeralSendParams(this.raw, params)
+            }).then(result => wrapMessageResult(result, this.tg));
+        }
+        catch (error) {
+            return Promise.reject(error);
+        }
     }
     /**
      * shortcut for `tg.api.sendPoll`
@@ -6127,13 +6387,19 @@ class MessageShared {
         };
         ephemeral?: boolean;
     } = {}) {
-        return this.tg.api.sendRichMessage({
-            chat_id: this.raw.chat.id,
-            ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
-            rich_message: richMessage,
-            ...params,
-            ...ephemeralSendParams(this.raw, params)
-        }).then(result => wrapMessageResult(result, this.tg));
+        try {
+            return this.tg.api.sendRichMessage({
+                chat_id: this.raw.chat.id,
+                ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
+                ...this.raw.direct_messages_topic != null ? { direct_messages_topic_id: this.raw.direct_messages_topic.topic_id } : {},
+                rich_message: richMessage,
+                ...params,
+                ...ephemeralSendParams(this.raw, params)
+            }).then(result => wrapMessageResult(result, this.tg));
+        }
+        catch (error) {
+            return Promise.reject(error);
+        }
     }
     /**
      * reply shortcut for `tg.api.sendRichMessage` — sets `reply_parameters` to this message — replying to an ephemeral message auto-fills `ephemeral_message_parameters.receiver_user_id` + `reply_parameters.ephemeral_message_id` (ephemeral responses only reach the receiver)
@@ -6153,14 +6419,20 @@ class MessageShared {
         };
         ephemeral?: boolean;
     } = {}) {
-        return this.tg.api.sendRichMessage({
-            chat_id: this.raw.chat.id,
-            ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
-            rich_message: richMessage,
-            ...params,
-            reply_parameters: { message_id: this.raw.message_id, ...params.reply_parameters },
-            ...ephemeralSendParams(this.raw, params)
-        }).then(result => wrapMessageResult(result, this.tg));
+        try {
+            return this.tg.api.sendRichMessage({
+                chat_id: this.raw.chat.id,
+                ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
+                ...this.raw.direct_messages_topic != null ? { direct_messages_topic_id: this.raw.direct_messages_topic.topic_id } : {},
+                rich_message: richMessage,
+                ...params,
+                reply_parameters: { message_id: this.raw.message_id, ...params.reply_parameters },
+                ...ephemeralSendParams(this.raw, params)
+            }).then(result => wrapMessageResult(result, this.tg));
+        }
+        catch (error) {
+            return Promise.reject(error);
+        }
     }
     /**
      * shortcut for `tg.api.sendRichMessageDraft`
@@ -6247,13 +6519,19 @@ class MessageShared {
         };
         ephemeral?: boolean;
     } = {}) {
-        return this.tg.api.sendSticker({
-            chat_id: this.raw.chat.id,
-            ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
-            sticker: sticker,
-            ...params,
-            ...ephemeralSendParams(this.raw, params)
-        }).then(result => wrapMessageResult(result, this.tg));
+        try {
+            return this.tg.api.sendSticker({
+                chat_id: this.raw.chat.id,
+                ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
+                ...this.raw.direct_messages_topic != null ? { direct_messages_topic_id: this.raw.direct_messages_topic.topic_id } : {},
+                sticker: sticker,
+                ...params,
+                ...ephemeralSendParams(this.raw, params)
+            }).then(result => wrapMessageResult(result, this.tg));
+        }
+        catch (error) {
+            return Promise.reject(error);
+        }
     }
     /**
      * reply shortcut for `tg.api.sendSticker` — sets `reply_parameters` to this message — replying to an ephemeral message auto-fills `ephemeral_message_parameters.receiver_user_id` + `reply_parameters.ephemeral_message_id` (ephemeral responses only reach the receiver)
@@ -6274,14 +6552,20 @@ class MessageShared {
         };
         ephemeral?: boolean;
     } = {}) {
-        return this.tg.api.sendSticker({
-            chat_id: this.raw.chat.id,
-            ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
-            sticker: sticker,
-            ...params,
-            reply_parameters: { message_id: this.raw.message_id, ...params.reply_parameters },
-            ...ephemeralSendParams(this.raw, params)
-        }).then(result => wrapMessageResult(result, this.tg));
+        try {
+            return this.tg.api.sendSticker({
+                chat_id: this.raw.chat.id,
+                ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
+                ...this.raw.direct_messages_topic != null ? { direct_messages_topic_id: this.raw.direct_messages_topic.topic_id } : {},
+                sticker: sticker,
+                ...params,
+                reply_parameters: { message_id: this.raw.message_id, ...params.reply_parameters },
+                ...ephemeralSendParams(this.raw, params)
+            }).then(result => wrapMessageResult(result, this.tg));
+        }
+        catch (error) {
+            return Promise.reject(error);
+        }
     }
     /**
      * shortcut for `tg.api.sendVenue` — replying to an ephemeral message auto-fills `ephemeral_message_parameters.receiver_user_id` + `reply_parameters.ephemeral_message_id` (ephemeral responses only reach the receiver)
@@ -6305,16 +6589,22 @@ class MessageShared {
         };
         ephemeral?: boolean;
     } = {}) {
-        return this.tg.api.sendVenue({
-            chat_id: this.raw.chat.id,
-            ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
-            latitude: latitude,
-            longitude: longitude,
-            title: title,
-            address: address,
-            ...params,
-            ...ephemeralSendParams(this.raw, params)
-        }).then(result => wrapMessageResult(result, this.tg));
+        try {
+            return this.tg.api.sendVenue({
+                chat_id: this.raw.chat.id,
+                ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
+                ...this.raw.direct_messages_topic != null ? { direct_messages_topic_id: this.raw.direct_messages_topic.topic_id } : {},
+                latitude: latitude,
+                longitude: longitude,
+                title: title,
+                address: address,
+                ...params,
+                ...ephemeralSendParams(this.raw, params)
+            }).then(result => wrapMessageResult(result, this.tg));
+        }
+        catch (error) {
+            return Promise.reject(error);
+        }
     }
     /**
      * reply shortcut for `tg.api.sendVenue` — sets `reply_parameters` to this message — replying to an ephemeral message auto-fills `ephemeral_message_parameters.receiver_user_id` + `reply_parameters.ephemeral_message_id` (ephemeral responses only reach the receiver)
@@ -6338,17 +6628,23 @@ class MessageShared {
         };
         ephemeral?: boolean;
     } = {}) {
-        return this.tg.api.sendVenue({
-            chat_id: this.raw.chat.id,
-            ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
-            latitude: latitude,
-            longitude: longitude,
-            title: title,
-            address: address,
-            ...params,
-            reply_parameters: { message_id: this.raw.message_id, ...params.reply_parameters },
-            ...ephemeralSendParams(this.raw, params)
-        }).then(result => wrapMessageResult(result, this.tg));
+        try {
+            return this.tg.api.sendVenue({
+                chat_id: this.raw.chat.id,
+                ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
+                ...this.raw.direct_messages_topic != null ? { direct_messages_topic_id: this.raw.direct_messages_topic.topic_id } : {},
+                latitude: latitude,
+                longitude: longitude,
+                title: title,
+                address: address,
+                ...params,
+                reply_parameters: { message_id: this.raw.message_id, ...params.reply_parameters },
+                ...ephemeralSendParams(this.raw, params)
+            }).then(result => wrapMessageResult(result, this.tg));
+        }
+        catch (error) {
+            return Promise.reject(error);
+        }
     }
     /**
      * shortcut for `tg.api.sendVideo` — replying to an ephemeral message auto-fills `ephemeral_message_parameters.receiver_user_id` + `reply_parameters.ephemeral_message_id` (ephemeral responses only reach the receiver)
@@ -6380,13 +6676,19 @@ class MessageShared {
         };
         ephemeral?: boolean;
     } = {}) {
-        return this.tg.api.sendVideo({
-            chat_id: this.raw.chat.id,
-            ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
-            video: video,
-            ...params,
-            ...ephemeralSendParams(this.raw, params)
-        }).then(result => wrapMessageResult(result, this.tg));
+        try {
+            return this.tg.api.sendVideo({
+                chat_id: this.raw.chat.id,
+                ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
+                ...this.raw.direct_messages_topic != null ? { direct_messages_topic_id: this.raw.direct_messages_topic.topic_id } : {},
+                video: video,
+                ...params,
+                ...ephemeralSendParams(this.raw, params)
+            }).then(result => wrapMessageResult(result, this.tg));
+        }
+        catch (error) {
+            return Promise.reject(error);
+        }
     }
     /**
      * reply shortcut for `tg.api.sendVideo` — sets `reply_parameters` to this message — replying to an ephemeral message auto-fills `ephemeral_message_parameters.receiver_user_id` + `reply_parameters.ephemeral_message_id` (ephemeral responses only reach the receiver)
@@ -6418,14 +6720,20 @@ class MessageShared {
         };
         ephemeral?: boolean;
     } = {}) {
-        return this.tg.api.sendVideo({
-            chat_id: this.raw.chat.id,
-            ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
-            video: video,
-            ...params,
-            reply_parameters: { message_id: this.raw.message_id, ...params.reply_parameters },
-            ...ephemeralSendParams(this.raw, params)
-        }).then(result => wrapMessageResult(result, this.tg));
+        try {
+            return this.tg.api.sendVideo({
+                chat_id: this.raw.chat.id,
+                ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
+                ...this.raw.direct_messages_topic != null ? { direct_messages_topic_id: this.raw.direct_messages_topic.topic_id } : {},
+                video: video,
+                ...params,
+                reply_parameters: { message_id: this.raw.message_id, ...params.reply_parameters },
+                ...ephemeralSendParams(this.raw, params)
+            }).then(result => wrapMessageResult(result, this.tg));
+        }
+        catch (error) {
+            return Promise.reject(error);
+        }
     }
     /**
      * shortcut for `tg.api.sendVideoNote` — replying to an ephemeral message auto-fills `ephemeral_message_parameters.receiver_user_id` + `reply_parameters.ephemeral_message_id` (ephemeral responses only reach the receiver)
@@ -6448,13 +6756,19 @@ class MessageShared {
         };
         ephemeral?: boolean;
     } = {}) {
-        return this.tg.api.sendVideoNote({
-            chat_id: this.raw.chat.id,
-            ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
-            video_note: videoNote,
-            ...params,
-            ...ephemeralSendParams(this.raw, params)
-        }).then(result => wrapMessageResult(result, this.tg));
+        try {
+            return this.tg.api.sendVideoNote({
+                chat_id: this.raw.chat.id,
+                ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
+                ...this.raw.direct_messages_topic != null ? { direct_messages_topic_id: this.raw.direct_messages_topic.topic_id } : {},
+                video_note: videoNote,
+                ...params,
+                ...ephemeralSendParams(this.raw, params)
+            }).then(result => wrapMessageResult(result, this.tg));
+        }
+        catch (error) {
+            return Promise.reject(error);
+        }
     }
     /**
      * reply shortcut for `tg.api.sendVideoNote` — sets `reply_parameters` to this message — replying to an ephemeral message auto-fills `ephemeral_message_parameters.receiver_user_id` + `reply_parameters.ephemeral_message_id` (ephemeral responses only reach the receiver)
@@ -6477,14 +6791,20 @@ class MessageShared {
         };
         ephemeral?: boolean;
     } = {}) {
-        return this.tg.api.sendVideoNote({
-            chat_id: this.raw.chat.id,
-            ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
-            video_note: videoNote,
-            ...params,
-            reply_parameters: { message_id: this.raw.message_id, ...params.reply_parameters },
-            ...ephemeralSendParams(this.raw, params)
-        }).then(result => wrapMessageResult(result, this.tg));
+        try {
+            return this.tg.api.sendVideoNote({
+                chat_id: this.raw.chat.id,
+                ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
+                ...this.raw.direct_messages_topic != null ? { direct_messages_topic_id: this.raw.direct_messages_topic.topic_id } : {},
+                video_note: videoNote,
+                ...params,
+                reply_parameters: { message_id: this.raw.message_id, ...params.reply_parameters },
+                ...ephemeralSendParams(this.raw, params)
+            }).then(result => wrapMessageResult(result, this.tg));
+        }
+        catch (error) {
+            return Promise.reject(error);
+        }
     }
     /**
      * shortcut for `tg.api.sendVoice` — replying to an ephemeral message auto-fills `ephemeral_message_parameters.receiver_user_id` + `reply_parameters.ephemeral_message_id` (ephemeral responses only reach the receiver)
@@ -6508,13 +6828,19 @@ class MessageShared {
         };
         ephemeral?: boolean;
     } = {}) {
-        return this.tg.api.sendVoice({
-            chat_id: this.raw.chat.id,
-            ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
-            voice: voice,
-            ...params,
-            ...ephemeralSendParams(this.raw, params)
-        }).then(result => wrapMessageResult(result, this.tg));
+        try {
+            return this.tg.api.sendVoice({
+                chat_id: this.raw.chat.id,
+                ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
+                ...this.raw.direct_messages_topic != null ? { direct_messages_topic_id: this.raw.direct_messages_topic.topic_id } : {},
+                voice: voice,
+                ...params,
+                ...ephemeralSendParams(this.raw, params)
+            }).then(result => wrapMessageResult(result, this.tg));
+        }
+        catch (error) {
+            return Promise.reject(error);
+        }
     }
     /**
      * reply shortcut for `tg.api.sendVoice` — sets `reply_parameters` to this message — replying to an ephemeral message auto-fills `ephemeral_message_parameters.receiver_user_id` + `reply_parameters.ephemeral_message_id` (ephemeral responses only reach the receiver)
@@ -6538,14 +6864,20 @@ class MessageShared {
         };
         ephemeral?: boolean;
     } = {}) {
-        return this.tg.api.sendVoice({
-            chat_id: this.raw.chat.id,
-            ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
-            voice: voice,
-            ...params,
-            reply_parameters: { message_id: this.raw.message_id, ...params.reply_parameters },
-            ...ephemeralSendParams(this.raw, params)
-        }).then(result => wrapMessageResult(result, this.tg));
+        try {
+            return this.tg.api.sendVoice({
+                chat_id: this.raw.chat.id,
+                ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
+                ...this.raw.direct_messages_topic != null ? { direct_messages_topic_id: this.raw.direct_messages_topic.topic_id } : {},
+                voice: voice,
+                ...params,
+                reply_parameters: { message_id: this.raw.message_id, ...params.reply_parameters },
+                ...ephemeralSendParams(this.raw, params)
+            }).then(result => wrapMessageResult(result, this.tg));
+        }
+        catch (error) {
+            return Promise.reject(error);
+        }
     }
     /**
      * shortcut for `tg.api.sendWidget`
@@ -6831,13 +7163,19 @@ class MessageShared {
         };
         ephemeral?: boolean;
     } = {}) {
-        return this.tg.api.sendRichMessage({
-            chat_id: this.raw.chat.id,
-            ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
-            rich_message: richMessage,
-            ...params,
-            ...ephemeralSendParams(this.raw, params)
-        }).then(result => wrapMessageResult(result, this.tg));
+        try {
+            return this.tg.api.sendRichMessage({
+                chat_id: this.raw.chat.id,
+                ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
+                ...this.raw.direct_messages_topic != null ? { direct_messages_topic_id: this.raw.direct_messages_topic.topic_id } : {},
+                rich_message: richMessage,
+                ...params,
+                ...ephemeralSendParams(this.raw, params)
+            }).then(result => wrapMessageResult(result, this.tg));
+        }
+        catch (error) {
+            return Promise.reject(error);
+        }
     }
     /**
      * reply shortcut for `tg.api.sendRichMessage` — sets `reply_parameters` to this message — replying to an ephemeral message auto-fills `ephemeral_message_parameters.receiver_user_id` + `reply_parameters.ephemeral_message_id` (ephemeral responses only reach the receiver)
@@ -6857,14 +7195,20 @@ class MessageShared {
         };
         ephemeral?: boolean;
     } = {}) {
-        return this.tg.api.sendRichMessage({
-            chat_id: this.raw.chat.id,
-            ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
-            rich_message: richMessage,
-            ...params,
-            reply_parameters: { message_id: this.raw.message_id, ...params.reply_parameters },
-            ...ephemeralSendParams(this.raw, params)
-        }).then(result => wrapMessageResult(result, this.tg));
+        try {
+            return this.tg.api.sendRichMessage({
+                chat_id: this.raw.chat.id,
+                ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }),
+                ...this.raw.direct_messages_topic != null ? { direct_messages_topic_id: this.raw.direct_messages_topic.topic_id } : {},
+                rich_message: richMessage,
+                ...params,
+                reply_parameters: { message_id: this.raw.message_id, ...params.reply_parameters },
+                ...ephemeralSendParams(this.raw, params)
+            }).then(result => wrapMessageResult(result, this.tg));
+        }
+        catch (error) {
+            return Promise.reject(error);
+        }
     }
     /**
      * shortcut for `tg.api.sendRichMessageDraft`
@@ -8943,7 +9287,7 @@ export class GuestMessageUpdate {
      * edit this message to rich content (build it with @puregram/rich)
      */
     editRich(richMessage: TelegramInputRichMessage | RichLike, params?: Omit<EditMessageTextParams, "chat_id" | "message_id" | "rich_message" | "text">): Promise<MessageUpdate | true> {
-        return this.tg.api.editMessageText({ chat_id: this.raw.chat.id, message_id: this.raw.message_id, rich_message: richMessage, ...params }).then(result => wrapMessageResult(result, this.tg));
+        return this.tg.api.editMessageText({ chat_id: this.raw.chat.id, message_id: this.raw.message_id, rich_message: richMessage, ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }), ...params }).then(result => wrapMessageResult(result, this.tg));
     }
     is<K extends UpdateKind>(kind: K): this is UpdateKindMap[K] {
         return this.kind === kind as unknown;
@@ -9416,7 +9760,8 @@ export class CallbackQueryUpdate {
      */
     edit(text: string | Formattable, params?: Omit<EditMessageTextParams, "chat_id" | "message_id" | "inline_message_id" | "text">): Promise<MessageUpdate | true> {
         const m = this.raw.message;
-        const ref = this.raw.inline_message_id != null ? { inline_message_id: this.raw.inline_message_id } : m != null ? { chat_id: m.chat.id, message_id: m.message_id } : undefined;
+        const bc = m != null && "business_connection_id" in m ? m.business_connection_id : undefined;
+        const ref = this.raw.inline_message_id != null ? { inline_message_id: this.raw.inline_message_id } : m != null ? { chat_id: m.chat.id, message_id: m.message_id, ...(bc != null && { business_connection_id: bc }) } : undefined;
         if (ref == null) {
             throw new TypeError("callback query carries neither message nor inline_message_id");
         }
@@ -9427,7 +9772,8 @@ export class CallbackQueryUpdate {
      */
     editCaption(params?: Omit<EditMessageCaptionParams, "chat_id" | "message_id" | "inline_message_id">): Promise<MessageUpdate | true> {
         const m = this.raw.message;
-        const ref = this.raw.inline_message_id != null ? { inline_message_id: this.raw.inline_message_id } : m != null ? { chat_id: m.chat.id, message_id: m.message_id } : undefined;
+        const bc = m != null && "business_connection_id" in m ? m.business_connection_id : undefined;
+        const ref = this.raw.inline_message_id != null ? { inline_message_id: this.raw.inline_message_id } : m != null ? { chat_id: m.chat.id, message_id: m.message_id, ...(bc != null && { business_connection_id: bc }) } : undefined;
         if (ref == null) {
             throw new TypeError("callback query carries neither message nor inline_message_id");
         }
@@ -9438,7 +9784,8 @@ export class CallbackQueryUpdate {
      */
     editMedia(media: EditMessageMediaParams["media"], params?: Omit<EditMessageMediaParams, "chat_id" | "message_id" | "inline_message_id" | "media">): Promise<MessageUpdate | true> {
         const m = this.raw.message;
-        const ref = this.raw.inline_message_id != null ? { inline_message_id: this.raw.inline_message_id } : m != null ? { chat_id: m.chat.id, message_id: m.message_id } : undefined;
+        const bc = m != null && "business_connection_id" in m ? m.business_connection_id : undefined;
+        const ref = this.raw.inline_message_id != null ? { inline_message_id: this.raw.inline_message_id } : m != null ? { chat_id: m.chat.id, message_id: m.message_id, ...(bc != null && { business_connection_id: bc }) } : undefined;
         if (ref == null) {
             throw new TypeError("callback query carries neither message nor inline_message_id");
         }
@@ -9449,7 +9796,8 @@ export class CallbackQueryUpdate {
      */
     editReplyMarkup(params?: Omit<EditMessageReplyMarkupParams, "chat_id" | "message_id" | "inline_message_id">): Promise<MessageUpdate | true> {
         const m = this.raw.message;
-        const ref = this.raw.inline_message_id != null ? { inline_message_id: this.raw.inline_message_id } : m != null ? { chat_id: m.chat.id, message_id: m.message_id } : undefined;
+        const bc = m != null && "business_connection_id" in m ? m.business_connection_id : undefined;
+        const ref = this.raw.inline_message_id != null ? { inline_message_id: this.raw.inline_message_id } : m != null ? { chat_id: m.chat.id, message_id: m.message_id, ...(bc != null && { business_connection_id: bc }) } : undefined;
         if (ref == null) {
             throw new TypeError("callback query carries neither message nor inline_message_id");
         }
@@ -9460,19 +9808,24 @@ export class CallbackQueryUpdate {
      */
     editRich(richMessage: TelegramInputRichMessage | RichLike, params?: Omit<EditMessageTextParams, "chat_id" | "message_id" | "inline_message_id" | "rich_message" | "text">): Promise<MessageUpdate | true> {
         const m = this.raw.message;
-        const ref = this.raw.inline_message_id != null ? { inline_message_id: this.raw.inline_message_id } : m != null ? { chat_id: m.chat.id, message_id: m.message_id } : undefined;
+        const bc = m != null && "business_connection_id" in m ? m.business_connection_id : undefined;
+        const ref = this.raw.inline_message_id != null ? { inline_message_id: this.raw.inline_message_id } : m != null ? { chat_id: m.chat.id, message_id: m.message_id, ...(bc != null && { business_connection_id: bc }) } : undefined;
         if (ref == null) {
             throw new TypeError("callback query carries neither message nor inline_message_id");
         }
         return this.tg.api.editMessageText({ ...ref, rich_message: richMessage, ...params }).then(result => wrapMessageResult(result, this.tg));
     }
     /**
-     * shortcut for `tg.api.deleteMessage` on the message this callback query came from. throws when the query carries only `inline_message_id`
+     * shortcut for `tg.api.deleteMessage` on the message this callback query came from — routes to `tg.api.deleteBusinessMessages` for business messages. throws when the query carries only `inline_message_id`
      */
     delete(params?: Omit<DeleteMessageParams, "chat_id" | "message_id">): Promise<true> {
         const m = this.raw.message;
         if (m == null) {
             throw new TypeError("cannot delete using inline_message_id \u2014 deleteMessage needs chat_id + message_id");
+        }
+        const bc = "business_connection_id" in m ? m.business_connection_id : undefined;
+        if (bc != null) {
+            return this.tg.api.deleteBusinessMessages({ business_connection_id: bc, message_ids: [m.message_id] });
         }
         return this.tg.api.deleteMessage({ chat_id: m.chat.id, message_id: m.message_id, ...params });
     }
@@ -14570,7 +14923,7 @@ export class ChatJoinRequestUpdate {
         };
     } = {}) {
         return this.tg.api.sendAnimation({
-            chat_id: this.raw.chat.id,
+            chat_id: this.raw.user_chat_id,
             animation: animation,
             ...params
         }).then(result => wrapMessageResult(result, this.tg));
@@ -14601,7 +14954,7 @@ export class ChatJoinRequestUpdate {
         };
     } = {}) {
         return this.tg.api.sendAudio({
-            chat_id: this.raw.chat.id,
+            chat_id: this.raw.user_chat_id,
             audio: audio,
             ...params
         }).then(result => wrapMessageResult(result, this.tg));
@@ -14614,7 +14967,7 @@ export class ChatJoinRequestUpdate {
         message_thread_id?: number;
     } = {}) {
         return this.tg.api.sendChatAction({
-            chat_id: this.raw.chat.id,
+            chat_id: this.raw.user_chat_id,
             action: action,
             ...params
         });
@@ -14643,7 +14996,7 @@ export class ChatJoinRequestUpdate {
         };
     }) {
         return this.tg.api.sendChecklist({
-            chat_id: this.raw.chat.id,
+            chat_id: this.raw.user_chat_id,
             checklist: checklist,
             ...params
         }).then(result => wrapMessageResult(result, this.tg));
@@ -14669,7 +15022,7 @@ export class ChatJoinRequestUpdate {
         };
     } = {}) {
         return this.tg.api.sendContact({
-            chat_id: this.raw.chat.id,
+            chat_id: this.raw.user_chat_id,
             phone_number: phoneNumber,
             first_name: firstName,
             ...params
@@ -14694,7 +15047,7 @@ export class ChatJoinRequestUpdate {
         };
     } = {}) {
         return this.tg.api.sendDice({
-            chat_id: this.raw.chat.id,
+            chat_id: this.raw.user_chat_id,
             ...params
         }).then(result => wrapMessageResult(result, this.tg));
     }
@@ -14722,7 +15075,7 @@ export class ChatJoinRequestUpdate {
         };
     } = {}) {
         return this.tg.api.sendDocument({
-            chat_id: this.raw.chat.id,
+            chat_id: this.raw.user_chat_id,
             document: document,
             ...params
         }).then(result => wrapMessageResult(result, this.tg));
@@ -14743,7 +15096,7 @@ export class ChatJoinRequestUpdate {
         };
     } = {}) {
         return this.tg.api.sendGame({
-            chat_id: this.raw.chat.id,
+            chat_id: this.raw.user_chat_id,
             game_short_name: gameShortName,
             ...params
         }).then(result => wrapMessageResult(result, this.tg));
@@ -14802,7 +15155,7 @@ export class ChatJoinRequestUpdate {
         };
     }) {
         return this.tg.api.sendInvoice({
-            chat_id: this.raw.chat.id,
+            chat_id: this.raw.user_chat_id,
             ...params
         }).then(result => wrapMessageResult(result, this.tg));
     }
@@ -14830,7 +15183,7 @@ export class ChatJoinRequestUpdate {
         };
     } = {}) {
         return this.tg.api.sendLivePhoto({
-            chat_id: this.raw.chat.id,
+            chat_id: this.raw.user_chat_id,
             live_photo: livePhoto,
             photo: photo,
             ...params
@@ -14859,7 +15212,7 @@ export class ChatJoinRequestUpdate {
         };
     } = {}) {
         return this.tg.api.sendLocation({
-            chat_id: this.raw.chat.id,
+            chat_id: this.raw.user_chat_id,
             latitude: latitude,
             longitude: longitude,
             ...params
@@ -14879,7 +15232,7 @@ export class ChatJoinRequestUpdate {
         reply_parameters?: TelegramReplyParameters;
     } = {}) {
         return this.tg.api.sendMediaGroup({
-            chat_id: this.raw.chat.id,
+            chat_id: this.raw.user_chat_id,
             media: media,
             ...params
         }).then(result => wrapMessageResult(result, this.tg));
@@ -14906,7 +15259,7 @@ export class ChatJoinRequestUpdate {
         };
     } = {}) {
         return this.tg.api.sendMessage({
-            chat_id: this.raw.chat.id,
+            chat_id: this.raw.user_chat_id,
             text: text,
             ...params
         }).then(result => wrapMessageResult(result, this.tg));
@@ -14922,7 +15275,7 @@ export class ChatJoinRequestUpdate {
         keep_on_stop?: boolean;
     } = {}) {
         return this.tg.api.sendMessageDraft({
-            chat_id: this.raw.chat.id,
+            chat_id: this.raw.user_chat_id,
             draft_id: draftId,
             text: text,
             ...params
@@ -14950,7 +15303,7 @@ export class ChatJoinRequestUpdate {
         };
     } = {}) {
         return this.tg.api.sendPaidMedia({
-            chat_id: this.raw.chat.id,
+            chat_id: this.raw.user_chat_id,
             star_count: starCount,
             media: media,
             ...params
@@ -14980,7 +15333,7 @@ export class ChatJoinRequestUpdate {
         };
     } = {}) {
         return this.tg.api.sendPhoto({
-            chat_id: this.raw.chat.id,
+            chat_id: this.raw.user_chat_id,
             photo: photo,
             ...params
         }).then(result => wrapMessageResult(result, this.tg));
@@ -15024,7 +15377,7 @@ export class ChatJoinRequestUpdate {
         };
     } = {}) {
         return this.tg.api.sendPoll({
-            chat_id: this.raw.chat.id,
+            chat_id: this.raw.user_chat_id,
             question: question,
             options: options,
             ...params
@@ -15049,7 +15402,7 @@ export class ChatJoinRequestUpdate {
         };
     } = {}) {
         return this.tg.api.sendRichMessage({
-            chat_id: this.raw.chat.id,
+            chat_id: this.raw.user_chat_id,
             rich_message: richMessage,
             ...params
         }).then(result => wrapMessageResult(result, this.tg));
@@ -15063,7 +15416,7 @@ export class ChatJoinRequestUpdate {
         keep_on_stop?: boolean;
     } = {}) {
         return this.tg.api.sendRichMessageDraft({
-            chat_id: this.raw.chat.id,
+            chat_id: this.raw.user_chat_id,
             draft_id: draftId,
             rich_message: richMessage,
             ...params
@@ -15089,7 +15442,7 @@ export class ChatJoinRequestUpdate {
         };
     } = {}) {
         return this.tg.api.sendSharedWidget({
-            chat_id: this.raw.chat.id,
+            chat_id: this.raw.user_chat_id,
             widget_id: widgetId,
             ...params
         }).then(result => wrapMessageResult(result, this.tg));
@@ -15114,7 +15467,7 @@ export class ChatJoinRequestUpdate {
         };
     } = {}) {
         return this.tg.api.sendSticker({
-            chat_id: this.raw.chat.id,
+            chat_id: this.raw.user_chat_id,
             sticker: sticker,
             ...params
         }).then(result => wrapMessageResult(result, this.tg));
@@ -15142,7 +15495,7 @@ export class ChatJoinRequestUpdate {
         };
     } = {}) {
         return this.tg.api.sendVenue({
-            chat_id: this.raw.chat.id,
+            chat_id: this.raw.user_chat_id,
             latitude: latitude,
             longitude: longitude,
             title: title,
@@ -15181,7 +15534,7 @@ export class ChatJoinRequestUpdate {
         };
     } = {}) {
         return this.tg.api.sendVideo({
-            chat_id: this.raw.chat.id,
+            chat_id: this.raw.user_chat_id,
             video: video,
             ...params
         }).then(result => wrapMessageResult(result, this.tg));
@@ -15208,7 +15561,7 @@ export class ChatJoinRequestUpdate {
         };
     } = {}) {
         return this.tg.api.sendVideoNote({
-            chat_id: this.raw.chat.id,
+            chat_id: this.raw.user_chat_id,
             video_note: videoNote,
             ...params
         }).then(result => wrapMessageResult(result, this.tg));
@@ -15236,7 +15589,7 @@ export class ChatJoinRequestUpdate {
         };
     } = {}) {
         return this.tg.api.sendVoice({
-            chat_id: this.raw.chat.id,
+            chat_id: this.raw.user_chat_id,
             voice: voice,
             ...params
         }).then(result => wrapMessageResult(result, this.tg));
@@ -15246,7 +15599,7 @@ export class ChatJoinRequestUpdate {
      */
     sendWidget<W extends WidgetInput>(widget: W, params: Omit<WidgetSendOptions<W>, "chat_id"> = {} as Omit<WidgetSendOptions<W>, "chat_id">) {
         return this.tg.api.sendWidget({
-            chat_id: this.raw.chat.id,
+            chat_id: this.raw.user_chat_id,
             ...widgetSendParams(widget, params)
         }).then(result => wrapMessageResult(result, this.tg));
     }
@@ -15492,7 +15845,7 @@ export class ChatJoinRequestUpdate {
         keep_on_stop?: boolean;
     } = {}) {
         return this.tg.api.sendMessageDraft({
-            chat_id: this.raw.chat.id,
+            chat_id: this.raw.user_chat_id,
             draft_id: draftId,
             text: text,
             ...params
@@ -15517,7 +15870,7 @@ export class ChatJoinRequestUpdate {
         };
     } = {}) {
         return this.tg.api.sendRichMessage({
-            chat_id: this.raw.chat.id,
+            chat_id: this.raw.user_chat_id,
             rich_message: richMessage,
             ...params
         }).then(result => wrapMessageResult(result, this.tg));
@@ -15531,7 +15884,7 @@ export class ChatJoinRequestUpdate {
         keep_on_stop?: boolean;
     } = {}) {
         return this.tg.api.sendRichMessageDraft({
-            chat_id: this.raw.chat.id,
+            chat_id: this.raw.user_chat_id,
             draft_id: draftId,
             rich_message: richMessage,
             ...params

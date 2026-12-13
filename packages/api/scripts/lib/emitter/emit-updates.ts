@@ -1479,6 +1479,10 @@ function emitShortcutMethod (sc: BoundShortcut, widenedArgs: Map<string, Set<str
         )
       ]
 
+  const businessDeleteStatements = sc.businessDelete === undefined
+    ? []
+    : parseStatements(`if (this.raw.business_connection_id != null) { return this.tg.api.deleteBusinessMessages({ business_connection_id: this.raw.business_connection_id, message_ids: ${sc.businessDelete === 'single' ? '[this.raw.message_id]' : 'messageIds'} }); }`)
+
   const call = ts.factory.createCallExpression(
     ts.factory.createPropertyAccessExpression(
       ts.factory.createPropertyAccessExpression(
@@ -1491,6 +1495,9 @@ function emitShortcutMethod (sc: BoundShortcut, widenedArgs: Map<string, Set<str
     [
       ts.factory.createObjectLiteralExpression([
         ...filledProps,
+        ...(sc.directTopic === true
+          ? [ts.factory.createSpreadAssignment(parseExpression('this.raw.direct_messages_topic != null ? { direct_messages_topic_id: this.raw.direct_messages_topic.topic_id } : {}'))]
+          : []),
         ...positionalProps,
         ...(!isWidget ? [ts.factory.createSpreadAssignment(ts.factory.createIdentifier('params'))] : []),
         ...replyProps,
@@ -1498,10 +1505,21 @@ function emitShortcutMethod (sc: BoundShortcut, widenedArgs: Map<string, Set<str
       ], true)
     ]
   )
-  const body = ts.factory.createBlock([
+  const bodyStatements = [
     ...twinStatements,
+    ...businessDeleteStatements,
     ts.factory.createReturnStatement(wrapShortcutResult(call, sc.wrapsMessage))
-  ], true)
+  ]
+  const body = ts.factory.createBlock(
+    sc.ephemeralSend === true
+      ? [ts.factory.createTryStatement(
+          ts.factory.createBlock(bodyStatements, true),
+          ts.factory.createCatchClause('error', ts.factory.createBlock(parseStatements('return Promise.reject(error);'), true)),
+          undefined
+        )]
+      : bodyStatements,
+    true
+  )
 
   const positionalArgs = new Set(positionals.map(p => p.schemaArg))
   const restArgs = sc.userArgs.filter(a => !positionalArgs.has(a.name))
@@ -1649,19 +1667,33 @@ function emitShortcutMethod (sc: BoundShortcut, widenedArgs: Map<string, Set<str
     methodBody
   )
 
-  const ephemeralNote = sc.ephemeralTwin !== undefined
-    ? ` — routes to \`tg.api.${sc.ephemeralTwin}\` when this message is ephemeral`
-    : sc.ephemeralSend === true
-      ? ' — replying to an ephemeral message auto-fills `ephemeral_message_parameters.receiver_user_id` + `reply_parameters.ephemeral_message_id` (ephemeral responses only reach the receiver)'
-      : sc.callbackEphemeral === true
-        ? ' — pass `ephemeral: true` or `ephemeral_message_parameters` to send an ephemeral response; callback-only sends may omit the chat argument'
-        : ''
+  const ephemeralNote = shortcutNote(sc)
 
   const doc = sc.reply
     ? `reply shortcut for \`tg.api.${sc.method}\` — sets \`reply_parameters\` to this message${ephemeralNote}`
     : `shortcut for \`tg.api.${sc.method}\`${ephemeralNote}`
 
   return jsDoc(doc, method)
+}
+
+function shortcutNote (sc: BoundShortcut) {
+  if (sc.ephemeralTwin !== undefined) {
+    return ` — routes to \`tg.api.${sc.ephemeralTwin}\` when this message is ephemeral`
+  }
+
+  if (sc.businessDelete !== undefined) {
+    return ' — routes to `tg.api.deleteBusinessMessages` when this message belongs to a business connection'
+  }
+
+  if (sc.ephemeralSend === true) {
+    return ' — replying to an ephemeral message auto-fills `ephemeral_message_parameters.receiver_user_id` + `reply_parameters.ephemeral_message_id` (ephemeral responses only reach the receiver)'
+  }
+
+  if (sc.callbackEphemeral === true) {
+    return ' — pass `ephemeral: true` or `ephemeral_message_parameters` to send an ephemeral response; callback-only sends may omit the chat argument'
+  }
+
+  return ''
 }
 
 // companion class backing `update.thread`. holds raw + tg like an update and carries the same

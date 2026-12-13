@@ -141,11 +141,11 @@ describe('ephemeral send injection', () => {
     expect(calls[0]!.params.ephemeral).toBeUndefined()
   })
 
-  it('refuses ephemeral: true outside an ephemeral context', () => {
+  it('refuses ephemeral: true outside an ephemeral context', async () => {
     const { tg, calls } = recordingTg()
     const update = new MessageUpdate(REGULAR_RAW as never, tg)
 
-    expect(() => update.send('secret', { ephemeral: true })).toThrow(TypeError)
+    await expect(update.send('secret', { ephemeral: true })).rejects.toThrow(TypeError)
     expect(calls).toHaveLength(0)
   })
 

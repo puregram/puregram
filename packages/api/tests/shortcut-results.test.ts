@@ -20,7 +20,8 @@ function fixture (sent: TelegramMessage = message(42)) {
     editMessageText: vi.fn().mockResolvedValue({ ...sent, text: 'done' }),
     editMessageCaption: vi.fn().mockResolvedValue(sent),
     editEphemeralMessageText: vi.fn().mockResolvedValue(true),
-    deleteMessage: vi.fn().mockResolvedValue(true)
+    deleteMessage: vi.fn().mockResolvedValue(true),
+    deleteBusinessMessages: vi.fn().mockResolvedValue(true)
   }
   const tg = { api } as unknown as TelegramLike
 
@@ -49,7 +50,7 @@ describe('editable shortcut results', () => {
     expect(edited).toBeInstanceOf(MessageUpdate)
     expect(edited).toMatchObject({ text: 'done' })
     await sent.delete()
-    expect(api.deleteMessage).toHaveBeenCalledWith({ chat_id: -100, message_id: 42 })
+    expect(api.deleteBusinessMessages).toHaveBeenCalledWith({ business_connection_id: 'business', message_ids: [42] })
   })
 
   it('returns editable media from thread-scoped replies', async () => {

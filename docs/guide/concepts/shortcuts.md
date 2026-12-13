@@ -185,6 +185,8 @@ tg.onMessage(async (message) => {
 })
 ```
 
+inside a thread, an incoming ephemeral command is answered ephemerally just like with the plain shortcuts (`ephemeral: false` opts out)
+
 `thread` is `undefined` when the message isn't in a thread — a normal group message, a channel post, the forum's *General* topic — so reach for it with `?.`. or narrow with `hasMessageThreadId()` to drop the `?.`:
 
 ```ts
@@ -213,6 +215,8 @@ messages from a business account (the `business_message` / `edited_business_mess
 tg.onBusinessMessage(message => message.reply('handled on the business connection'))
 ```
 
+`delete` / `deleteMany` on a business message call `deleteBusinessMessages` (the regular `deleteMessage` cannot address business chats), and `editRich` plus a callback query's `edit*` / `delete` forward the connection too
+
 it's filled only when the message actually has one, and it's dropped from the shortcut's params — so to act as the bot itself rather than the business account, drop to `tg.api`:
 
 ```ts
@@ -220,6 +224,10 @@ tg.onBusinessMessage(message =>
   tg.api.sendMessage({ chat_id: message.chat.id, text: 'from the bot, not the business' })
 )
 ```
+
+## join requests and direct messages chats
+
+on a `chat_join_request` update the `send` family (`send`, `sendPhoto`, `sendChatAction`, ...) targets `user_chat_id`, the private chat with the applicant, because that is the only chat where the bot may message them; `approve()` / `decline()` and the other chat-level shortcuts keep using the group or channel the request is for. in a channel's direct messages chat, `send` / `reply` and the other send shortcuts fill `direct_messages_topic_id` from the message's `direct_messages_topic`; pass it yourself to override
 
 ## ephemeral messages
 

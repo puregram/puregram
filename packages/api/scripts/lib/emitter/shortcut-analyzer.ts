@@ -1,7 +1,7 @@
 import type { Schema, SchemaField, SchemaMethod } from '../schema-types'
 
 import { hasMessageResult } from './shortcut-results'
-import { buildUpdateKinds, shortcutNameFor, replyVerbForSendName, SHORTCUT_ALIASES, BUSINESS_ANCHOR, EPHEMERAL_METHOD_TWINS, THREAD_ANCHOR, type ShortcutAnchor, type UpdateKindSpec } from './updates-config'
+import { buildUpdateKinds, shortcutNameFor, replyVerbForSendName, SHORTCUT_ALIASES, BUSINESS_ANCHOR, EPHEMERAL_METHOD_TWINS, JOIN_REQUEST_USER_CHAT_ANCHOR, THREAD_ANCHOR, type ShortcutAnchor, type UpdateKindSpec } from './updates-config'
 
 export interface ReplyBinding {
   verb: string
@@ -23,6 +23,8 @@ export interface BoundShortcut {
   ephemeralTwin?: string
   // callback-query send — fills the query id into ephemeral_message_parameters when the caller passes it
   callbackEphemeral?: boolean
+  directTopic?: boolean
+  businessDelete?: 'single' | 'many'
 }
 
 export interface ShortcutAnalysis {
@@ -69,7 +71,8 @@ export function analyzeShortcuts (schema: Schema, kinds: UpdateKindSpec[] = buil
         continue
       }
 
-      const bound = augmentEphemeral(augmentBusiness(raw, kind, schema), kind, schema)
+      const augmented = augmentEphemeral(augmentBusiness(raw, kind, schema), kind, schema)
+      const bound = augmentDirectTopic(augmentBusinessDelete(augmented, kind, schema), kind, schema, method)
 
       result.byKind[kind.kindName]!.push(bound)
 
@@ -106,6 +109,29 @@ function augmentBusiness (bound: BoundShortcut, kind: UpdateKindSpec, schema: Sc
     filledArgs: [...bound.filledArgs, anchor],
     userArgs: bound.userArgs.filter(a => a.name !== 'business_connection_id')
   }
+}
+
+const BUSINESS_DELETES: Record<string, 'single' | 'many'> = {
+  deleteMessage: 'single',
+  deleteMessages: 'many'
+}
+
+function augmentDirectTopic (bound: BoundShortcut, kind: UpdateKindSpec, schema: Schema, method: SchemaMethod) {
+  if (MESSAGE_TRANSFERS[method.name] === true || !payloadHasField(kind, schema, 'direct_messages_topic') || !method.arguments.some(a => a.name === 'direct_messages_topic_id')) {
+    return bound
+  }
+
+  return { ...bound, directTopic: true }
+}
+
+function augmentBusinessDelete (bound: BoundShortcut, kind: UpdateKindSpec, schema: Schema) {
+  const mode = BUSINESS_DELETES[bound.method]
+
+  if (mode === undefined || !payloadHasField(kind, schema, 'business_connection_id') || !schema.methods.some(m => m.name === 'deleteBusinessMessages')) {
+    return bound
+  }
+
+  return { ...bound, businessDelete: mode }
 }
 
 function augmentEphemeral (bound: BoundShortcut, kind: UpdateKindSpec, schema: Schema) {
@@ -158,7 +184,9 @@ function bindMethod (kind: UpdateKindSpec, method: SchemaMethod) {
       return (transfer && a.schemaArg === 'chat_id' ? 'from_chat_id' : a.schemaArg) === arg.name
     })
 
-    if (anchor) {
+    if (anchor && kind.kindName === 'chat_join_request' && method.name.startsWith('send') && method.name !== 'sendGift' && anchor.schemaArg === 'chat_id') {
+      filledArgs.push(JOIN_REQUEST_USER_CHAT_ANCHOR)
+    } else if (anchor) {
       filledArgs.push(transfer && anchor.schemaArg === 'chat_id' ? { ...anchor, schemaArg: 'from_chat_id' } : anchor)
     } else {
       userArgs.push(arg)

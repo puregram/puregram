@@ -80,6 +80,11 @@ export const THREAD_ANCHOR: ShortcutAnchor = {
   nonNull: true
 }
 
+export const JOIN_REQUEST_USER_CHAT_ANCHOR: ShortcutAnchor = {
+  schemaArg: 'chat_id',
+  accessPath: ['raw', 'user_chat_id']
+}
+
 export const BUSINESS_ANCHOR: ShortcutAnchor = {
   schemaArg: 'business_connection_id',
   accessPath: ['raw', 'business_connection_id'],
@@ -132,7 +137,7 @@ const MESSAGE_EXTRAS: UpdateExtra[] = [
 
   { kind: 'method', name: 'react', params: 'reaction: string | TelegramReactionType[], params?: Omit<SetMessageReactionParams, "chat_id" | "message_id" | "reaction">', body: 'return this.tg.api.setMessageReaction({ chat_id: this.raw.chat.id, message_id: this.raw.message_id, reaction: typeof reaction === "string" ? [{ type: "emoji", emoji: reaction }] : reaction, ...params })', returnType: 'Promise<true>', jsdoc: 'react to this message — an emoji string for the common case, or a reaction array for custom / multiple' },
 
-  { kind: 'method', name: 'editRich', params: 'richMessage: TelegramInputRichMessage | RichLike, params?: Omit<EditMessageTextParams, "chat_id" | "message_id" | "rich_message" | "text">', body: 'return this.tg.api.editMessageText({ chat_id: this.raw.chat.id, message_id: this.raw.message_id, rich_message: richMessage, ...params }).then(result => wrapMessageResult(result, this.tg))', returnType: 'Promise<MessageUpdate | true>', jsdoc: 'edit this message to rich content (build it with @puregram/rich)' }
+  { kind: 'method', name: 'editRich', params: 'richMessage: TelegramInputRichMessage | RichLike, params?: Omit<EditMessageTextParams, "chat_id" | "message_id" | "rich_message" | "text">', body: 'return this.tg.api.editMessageText({ chat_id: this.raw.chat.id, message_id: this.raw.message_id, rich_message: richMessage, ...(this.raw.business_connection_id != null && { business_connection_id: this.raw.business_connection_id }), ...params }).then(result => wrapMessageResult(result, this.tg))', returnType: 'Promise<MessageUpdate | true>', jsdoc: 'edit this message to rich content (build it with @puregram/rich)' }
 ]
 
 const MESSAGE_REACTION_EXTRAS: UpdateExtra[] = [
@@ -143,7 +148,7 @@ const MESSAGE_REACTION_EXTRAS: UpdateExtra[] = [
 
 // message-or-inline anchor shared by the edit-family shortcuts below — a callback query
 // always originates from a button press, so exactly one of the two refs is present
-const CBQ_MESSAGE_REF = 'const m = this.raw.message; const ref = this.raw.inline_message_id != null ? { inline_message_id: this.raw.inline_message_id } : m != null ? { chat_id: m.chat.id, message_id: m.message_id } : undefined; if (ref == null) { throw new TypeError("callback query carries neither message nor inline_message_id"); } '
+const CBQ_MESSAGE_REF = 'const m = this.raw.message; const bc = m != null && "business_connection_id" in m ? m.business_connection_id : undefined; const ref = this.raw.inline_message_id != null ? { inline_message_id: this.raw.inline_message_id } : m != null ? { chat_id: m.chat.id, message_id: m.message_id, ...(bc != null && { business_connection_id: bc }) } : undefined; if (ref == null) { throw new TypeError("callback query carries neither message nor inline_message_id"); } '
 
 const CALLBACK_QUERY_EXTRAS: UpdateExtra[] = [
   { kind: 'getter', name: 'chatId', expression: 'this.raw.message?.chat.id', returnType: 'number | undefined', jsdoc: 'shortcut for `message?.chat.id`' },
@@ -156,7 +161,7 @@ const CALLBACK_QUERY_EXTRAS: UpdateExtra[] = [
   { kind: 'method', name: 'editMedia', params: 'media: EditMessageMediaParams["media"], params?: Omit<EditMessageMediaParams, "chat_id" | "message_id" | "inline_message_id" | "media">', body: CBQ_MESSAGE_REF + 'return this.tg.api.editMessageMedia({ ...ref, media, ...params }).then(result => wrapMessageResult(result, this.tg))', returnType: 'Promise<MessageUpdate | true>', jsdoc: 'shortcut for `tg.api.editMessageMedia` on the message this callback query came from — edits by `inline_message_id` resolve `true`' },
   { kind: 'method', name: 'editReplyMarkup', params: 'params?: Omit<EditMessageReplyMarkupParams, "chat_id" | "message_id" | "inline_message_id">', body: CBQ_MESSAGE_REF + 'return this.tg.api.editMessageReplyMarkup({ ...ref, ...params }).then(result => wrapMessageResult(result, this.tg))', returnType: 'Promise<MessageUpdate | true>', jsdoc: 'shortcut for `tg.api.editMessageReplyMarkup` on the message this callback query came from — the pager pattern: swap the keyboard in place. edits by `inline_message_id` resolve `true`' },
   { kind: 'method', name: 'editRich', params: 'richMessage: TelegramInputRichMessage | RichLike, params?: Omit<EditMessageTextParams, "chat_id" | "message_id" | "inline_message_id" | "rich_message" | "text">', body: CBQ_MESSAGE_REF + 'return this.tg.api.editMessageText({ ...ref, rich_message: richMessage, ...params }).then(result => wrapMessageResult(result, this.tg))', returnType: 'Promise<MessageUpdate | true>', jsdoc: 'edit the message this callback query came from to rich content (build it with @puregram/rich) — edits by `inline_message_id` resolve `true`' },
-  { kind: 'method', name: 'delete', params: 'params?: Omit<DeleteMessageParams, "chat_id" | "message_id">', body: 'const m = this.raw.message; if (m == null) { throw new TypeError("cannot delete using inline_message_id — deleteMessage needs chat_id + message_id"); } return this.tg.api.deleteMessage({ chat_id: m.chat.id, message_id: m.message_id, ...params })', returnType: 'Promise<true>', jsdoc: 'shortcut for `tg.api.deleteMessage` on the message this callback query came from. throws when the query carries only `inline_message_id`' }
+  { kind: 'method', name: 'delete', params: 'params?: Omit<DeleteMessageParams, "chat_id" | "message_id">', body: 'const m = this.raw.message; if (m == null) { throw new TypeError("cannot delete using inline_message_id — deleteMessage needs chat_id + message_id"); } const bc = "business_connection_id" in m ? m.business_connection_id : undefined; if (bc != null) { return this.tg.api.deleteBusinessMessages({ business_connection_id: bc, message_ids: [m.message_id] }); } return this.tg.api.deleteMessage({ chat_id: m.chat.id, message_id: m.message_id, ...params })', returnType: 'Promise<true>', jsdoc: 'shortcut for `tg.api.deleteMessage` on the message this callback query came from — routes to `tg.api.deleteBusinessMessages` for business messages. throws when the query carries only `inline_message_id`' }
 ]
 const WIDGET_QUERY_EXTRAS: UpdateExtra[] = [
   { kind: 'method', name: 'editWidgetData', params: 'params?: Omit<EditMessageWidgetDataParams, "chat_id" | "message_id" | "inline_message_id">', body: 'const ref = this.raw.inline_message_id != null ? { inline_message_id: this.raw.inline_message_id } : this.raw.chat != null && this.raw.message_id != null ? { chat_id: this.raw.chat.id, message_id: this.raw.message_id } : undefined; if (ref == null) { throw new TypeError("widget query carries neither message nor inline_message_id"); } return this.tg.api.editMessageWidgetData({ ...ref, ...params })', returnType: 'Promise<true>' }
