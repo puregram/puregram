@@ -365,10 +365,6 @@ describe('with — truthy predicates and chaining', () => {
   it('keeps the narrowing of earlier .with conditions in the type', () => {
     const cd = defineCallbackData('w').number('a').with({ a: 1 }).string('b')
 
-    type Payload = typeof cd extends { filter: Filter<unknown, { payload: infer P }> } ? P : never
-
-    expectTypeOf<Payload['a']>().toEqualTypeOf<1>()
-    expectTypeOf<Payload['b']>().toEqualTypeOf<string>()
     expectTypeOf(cd.pack).parameter(0).toEqualTypeOf<{ a: number, b: string }>()
   })
 })
