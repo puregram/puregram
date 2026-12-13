@@ -313,7 +313,7 @@ describe('enhanceStorage()', () => {
       vi.setSystemTime(1_000)
 
       const base = new MemoryStorage()
-      const s = enhanceStorage<string>(base, { millisecondPrecision: true })
+      const s = enhanceStorage<string>(base)
 
       await base.set('dead', { __v: 0, __exp: 1_500, data: 'x' })
       await base.set('live', { __v: 0, __exp: 9_000, data: 'y' })
@@ -331,6 +331,69 @@ describe('enhanceStorage()', () => {
       expect(await s.has('live')).toBe(true)
       expect(await s.has('dead')).toBe(false)
       expect(await base.has('dead')).toBe(false)
+    })
+    it('runs touch in order with set and delete on the same key', async () => {
+      const log: string[] = []
+      const gate = Promise.withResolvers<void>()
+      const base: TtlStorage<unknown> = {
+        get: () => Promise.resolve(undefined),
+        set: async (key) => {
+          await gate.promise; log.push(`set ${key}`)
+        },
+        delete: (key) => {
+          log.push(`delete ${key}`)
+
+          return Promise.resolve()
+        },
+        has: () => Promise.resolve(false),
+        touch: (key) => {
+          log.push(`touch ${key}`)
+
+          return Promise.resolve()
+        }
+      }
+      const s = enhanceStorage<number>(base)
+
+      const ops = [s.set('k', 1), s.touch('k'), s.delete('k'), s.touch('k')]
+
+      await Promise.resolve()
+
+      expect(log).toEqual([])
+
+      gate.resolve()
+      await Promise.all(ops)
+
+      expect(log).toEqual(['set k', 'touch k', 'delete k', 'touch k'])
+    })
+
+    it('touch does not revive an expired envelope', async () => {
+      vi.useFakeTimers()
+      vi.setSystemTime(1_000)
+
+      const base = Object.assign(new MemoryStorage(), { touch: () => Promise.resolve() })
+      const s = enhanceStorage<string>(base)
+
+      await base.set('k', { __v: 0, __exp: 1_500, data: 'x' })
+
+      vi.setSystemTime(2_000)
+      await s.touch('k')
+
+      expect(await s.has('k')).toBe(false)
+      expect(await s.get('k')).toBeUndefined()
+      expect(await base.has('k')).toBe(false)
+    })
+
+    it('has is true for legacy unversioned values and enveloped undefined', async () => {
+      const base = new MemoryStorage()
+      const s = enhanceStorage<unknown>(base)
+
+      await base.set('legacy', { name: 'a' })
+      await base.set('empty', { __v: 0, data: undefined })
+
+      expect(await s.has('legacy')).toBe(true)
+      expect(await s.has('empty')).toBe(true)
+      expect(await s.has('missing')).toBe(false)
+      expect(await base.get('legacy')).toEqual({ name: 'a' })
     })
   })
 })

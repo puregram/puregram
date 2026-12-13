@@ -6,7 +6,7 @@ import { isTtlStorage } from './kv-storage'
 export interface EnhanceStorageOptions {
   /**
    * when set, `set` keeps a still-future `__exp` (unix ms) already on the stored envelope instead of
-   * dropping it, and `keys` skips entries whose `__exp` has passed. an expired `__exp` is never carried over
+   * dropping it. an expired `__exp` is never carried over
    */
   millisecondPrecision?: boolean
   /**
@@ -47,7 +47,8 @@ const latestVersion = (migrations: Record<number, unknown>) => {
  * wraps a base {@link KVStorage} with versioned migrations and optional
  * per-entry expiry encoded inline as `__exp`. envelope keys (`__v`, `__exp`,
  * `data`) are namespaced to minimise collision with user payloads.
- * `touch` is forwarded when the base is a {@link TtlStorage}, so sliding ttl survives the wrapper
+ * `touch` is forwarded when the base is a {@link TtlStorage}, so sliding ttl survives the wrapper.
+ * `keys` skips expired entries; it reads each entry (one `get` per key) and may be stale under concurrent writes
  */
 export function enhanceStorage<V> (base: TtlStorage<unknown>, opts?: EnhanceStorageOptions): TtlStorage<V>
 export function enhanceStorage<V> (base: KVStorage<unknown>, opts?: EnhanceStorageOptions): KVStorage<V>
@@ -167,17 +168,15 @@ export function enhanceStorage<V> (base: KVStorage<unknown>, opts: EnhanceStorag
   const baseKeys = base.keys
 
   if (baseKeys !== undefined) {
-    enhanced.keys = opts.millisecondPrecision === true
-      ? async function * () {
-        for await (const key of baseKeys.call(base)) {
-          const raw = await base.get(key)
+    enhanced.keys = async function * () {
+      for await (const key of baseKeys.call(base)) {
+        const raw = await base.get(key)
 
-          if (!isEnvelope(raw) || !isExpired(raw)) {
-            yield key
-          }
+        if (!isEnvelope(raw) || !isExpired(raw)) {
+          yield key
         }
       }
-      : baseKeys.bind(base)
+    }
   }
 
   if (isTtlStorage(base)) {
