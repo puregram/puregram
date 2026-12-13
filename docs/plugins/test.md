@@ -242,6 +242,8 @@ env.onApi('sendMessage', apiError(429, 'Too Many Requests', { retry_after: 1 }),
 env.onApi('sendMessage', { message_id: 1, date: 0, chat: { id: 1, type: 'private' } })
 ```
 
+`opts.mutateWorld: true` keeps the world-state mutations (e.g. appending the synthetic message to chat history) even when the reply is overridden; it defaults to `false`, so an overridden call leaves the world untouched
+
 #### `apiError(code, description, parameters?)`
 
 returns an error sentinel that makes the bot see a real bot-api error response:
