@@ -172,6 +172,30 @@ describe('WebApp.validate', () => {
 
     expect(() => WebApp.validate({ initData, token: TEST_TOKEN, throwError: true })).toThrow(Error)
   })
+
+  it('rejects initData with a duplicated field name', () => {
+    const initData = signInitData(TEST_TOKEN, fields)
+    const forged = `user=${encodeURIComponent('{"id":1,"first_name":"Evil"}')}&${initData}`
+
+    expect(new URLSearchParams(forged).get('user')).toContain('Evil')
+    expect(WebApp.validate({ initData: forged, token: TEST_TOKEN })).toBe(false)
+    expect(() => WebApp.validate({ initData: forged, token: TEST_TOKEN, throwError: true })).toThrow('duplicate')
+  })
+
+  it('enforces expiresIn against auth_date', () => {
+    const now = Math.floor(Date.now() / 1000)
+    const fresh = signInitData(TEST_TOKEN, { ...fields, auth_date: String(now - 10) })
+    const stale = signInitData(TEST_TOKEN, { ...fields, auth_date: String(now - 4000) })
+    const noDate = signInitData(TEST_TOKEN, { user: fields.user })
+    const badDate = signInitData(TEST_TOKEN, { ...fields, auth_date: 'soon' })
+
+    expect(WebApp.validate({ initData: fresh, token: TEST_TOKEN, expiresIn: 3600 })).toBe(true)
+    expect(WebApp.validate({ initData: stale, token: TEST_TOKEN, expiresIn: 3600 })).toBe(false)
+    expect(WebApp.validate({ initData: stale, token: TEST_TOKEN })).toBe(true)
+    expect(WebApp.validate({ initData: noDate, token: TEST_TOKEN, expiresIn: 3600 })).toBe(false)
+    expect(WebApp.validate({ initData: badDate, token: TEST_TOKEN, expiresIn: 3600 })).toBe(false)
+    expect(() => WebApp.validate({ initData: stale, token: TEST_TOKEN, expiresIn: 3600, throwError: true })).toThrow('expired')
+  })
 })
 
 describe('WebApp portable runtime', () => {

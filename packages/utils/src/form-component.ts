@@ -3,7 +3,7 @@ import { Stream } from '@zxing/text-encoding/cjs/common/Stream.js'
 import { finished } from '@zxing/text-encoding/cjs/encoding/finished.js'
 import { Buffer as PortableBuffer } from 'buffer/index.js'
 
-const ByteBuffer: typeof globalThis.Buffer | typeof PortableBuffer = globalThis.Buffer ?? PortableBuffer
+export const ByteBuffer: typeof globalThis.Buffer | typeof PortableBuffer = globalThis.Buffer ?? PortableBuffer
 
 export function decodeFormComponent (value: string) {
   const bytes = ByteBuffer.from(value.replace(/\+/g, ' '), 'utf8')

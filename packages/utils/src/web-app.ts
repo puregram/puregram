@@ -1,11 +1,9 @@
 import { hmac } from '@noble/hashes/hmac.js'
 import { sha256 } from '@noble/hashes/sha2.js'
 import { bytesToHex } from '@noble/hashes/utils.js'
-import { Buffer as PortableBuffer } from 'buffer/index.js'
 
-import { decodeFormComponent } from './form-component'
+import { ByteBuffer, decodeFormComponent } from './form-component'
 
-const ByteBuffer: typeof globalThis.Buffer | typeof PortableBuffer = globalThis.Buffer ?? PortableBuffer
 const WEB_APP_DATA = ByteBuffer.from('WebAppData', 'utf8')
 
 export interface WebAppValidateParams {
@@ -17,6 +15,35 @@ export interface WebAppValidateParams {
   token?: string
   /** if `true`, throws on invalid initData instead of returning `false` (default `false`) */
   throwError?: boolean
+  /** maximum age of `auth_date` in seconds. when set, older initData (or one without a valid `auth_date`) is invalid */
+  expiresIn?: number
+}
+
+function invalid (reason: string, throwError: boolean) {
+  if (throwError) {
+    throw new Error(`WebApp.validate: ${reason}`)
+  }
+
+  return false
+}
+
+function parseInitDataEntries (initData: string) {
+  const query = initData.startsWith('?') ? initData.slice(1) : initData
+  const entries: [string, string][] = []
+
+  for (const field of query.split('&')) {
+    if (field.length === 0) {
+      continue
+    }
+
+    const separator = field.indexOf('=')
+    const name = separator === -1 ? field : field.slice(0, separator)
+    const value = separator === -1 ? '' : field.slice(separator + 1)
+
+    entries.push([decodeFormComponent(name), decodeFormComponent(value)])
+  }
+
+  return entries
 }
 
 /**
@@ -40,22 +67,7 @@ export class WebApp {
   }
 
   static parseInitData (initData: string) {
-    const query = initData.startsWith('?') ? initData.slice(1) : initData
-    const entries: [string, string][] = []
-
-    for (const field of query.split('&')) {
-      if (field.length === 0) {
-        continue
-      }
-
-      const separator = field.indexOf('=')
-      const name = separator === -1 ? field : field.slice(0, separator)
-      const value = separator === -1 ? '' : field.slice(separator + 1)
-
-      entries.push([decodeFormComponent(name), decodeFormComponent(value)])
-    }
-
-    return Object.fromEntries(entries)
+    return Object.fromEntries(parseInitDataEntries(initData))
   }
 
   /** computes the HMAC SHA256 hex digest of an `initData` against the given secret key */
@@ -78,11 +90,16 @@ export class WebApp {
       throw new TypeError('WebApp.validate: either `key` or `token` must be provided')
     }
 
-    const data = WebApp.parseInitData(initData)
+    const entries = parseInitDataEntries(initData)
+    const data = Object.fromEntries(entries)
     const hash = data.hash
 
     if (hash === undefined) {
       throw new TypeError('WebApp.validate: initData has no `hash` field')
+    }
+
+    if (new Set(entries.map(([name]) => name)).size !== entries.length) {
+      return invalid('initData has duplicate fields', throwError)
     }
 
     const key = params.key ?? WebApp.generateSecretKey(params.token as string)
@@ -93,12 +110,22 @@ export class WebApp {
       mismatch |= expected.charCodeAt(i) ^ hash.charCodeAt(i)
     }
 
-    const valid = mismatch === 0
-
-    if (!valid && throwError) {
-      throw new Error('WebApp.validate: initData hash mismatch')
+    if (mismatch !== 0) {
+      return invalid('initData hash mismatch', throwError)
     }
 
-    return valid
+    if (params.expiresIn !== undefined) {
+      const authDate = data.auth_date
+
+      if (authDate === undefined || !/^\d+$/.test(authDate)) {
+        return invalid('initData has no valid `auth_date` field', throwError)
+      }
+
+      if (Date.now() / 1000 - Number(authDate) > params.expiresIn) {
+        return invalid('initData has expired', throwError)
+      }
+    }
+
+    return true
   }
 }
