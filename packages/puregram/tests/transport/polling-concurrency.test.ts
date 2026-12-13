@@ -318,4 +318,59 @@ describe('polling restart', () => {
     gates[1]?.()
     tg.stopPolling()
   })
+
+  it('counts in-flight dispatches when the cap goes from unbounded to bounded and wakes waiters on a raise', async () => {
+    const tg = new Telegram({ token: 'X', swallowDispatchErrors: true })
+    const batches = [
+      { concurrency: undefined as number | undefined, updates: [makeUpdate(1, 1), makeUpdate(2, 2)] },
+      { concurrency: 3, updates: [makeUpdate(3, 3), makeUpdate(4, 4)] },
+      { concurrency: 4, updates: [] as ReturnType<typeof makeUpdate>[] }
+    ]
+    let phase = -1
+
+    stubApi(tg, {
+      getMe: () => ({ id: 0, is_bot: true, first_name: 'bot', username: 'testbot' }),
+      getUpdates: () => {
+        const next = batches[phase]
+
+        phase = -1
+
+        return next === undefined ? new Promise(resolve => setTimeout(() => resolve([]), 5)) : next.updates
+      }
+    })
+
+    const started: number[] = []
+    const gates = new Map<number, VoidFunction>()
+
+    tg.onMessage(async (m) => {
+      started.push(m.raw.message_id)
+      await new Promise<void>((resolve) => {
+        gates.set(m.raw.message_id, resolve)
+      })
+    })
+
+    phase = 0
+    await tg.startPolling()
+    await new Promise(resolve => setTimeout(resolve, 20))
+    tg.stopPolling()
+
+    phase = 1
+    await tg.startPolling({ concurrency: 3 })
+    await new Promise(resolve => setTimeout(resolve, 30))
+
+    expect(started).toEqual([1, 2, 3])
+
+    tg.stopPolling()
+    phase = 2
+    await tg.startPolling({ concurrency: 4 })
+    await new Promise(resolve => setTimeout(resolve, 30))
+
+    expect(started).toEqual([1, 2, 3, 4])
+
+    for (const release of gates.values()) {
+      release()
+    }
+
+    tg.stopPolling()
+  })
 })

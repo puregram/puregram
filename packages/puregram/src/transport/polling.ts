@@ -62,9 +62,8 @@ export class PollingTransport {
   private generation = 0
   private fetchChain: Promise<unknown> = Promise.resolve()
 
-  private slots = Infinity
-  private slotsInitialized = false
-  private slotCap = Infinity
+  private cap = Infinity
+  private holding = 0
   private readonly waiters: (() => void)[] = []
   private readonly keyQueues = new Map<string, KeyQueue>()
 
@@ -232,12 +231,11 @@ export class PollingTransport {
     }
 
     this.retries = 0
+    this.syncCap(options.concurrency ?? Infinity)
 
     if (!updates || updates.length === 0) {
       return
     }
-
-    this.syncSlots(options.concurrency ?? Infinity)
 
     // dispatch each update without awaiting — keeping this serial deadlocks any handler that
     // awaits a future update (e.g. tg.flow.waitFor / prompt called mid-handler). middleware onion
@@ -247,7 +245,7 @@ export class PollingTransport {
 
       const raw = update as unknown as Record<string, unknown>
       const key = options.sequentializeBy?.(update)
-      const promise = this.scheduleDispatch(raw, options, key)
+      const promise = this.scheduleDispatch(raw, key)
 
       this.inFlight += 1
 
@@ -257,22 +255,13 @@ export class PollingTransport {
     }
   }
 
-  private syncSlots (cap: number) {
-    if (!this.slotsInitialized || cap === Infinity || this.slotCap === Infinity) {
-      if (!this.slotsInitialized || cap !== this.slotCap) {
-        this.slots = cap
-      }
-    } else {
-      this.slots += cap - this.slotCap
-    }
-
-    this.slotCap = cap
-    this.slotsInitialized = true
+  private syncCap (cap: number) {
+    this.cap = cap
+    this.wakeWaiters()
   }
 
   private scheduleDispatch (
     raw: Record<string, unknown>,
-    options: StartPollingOptions,
     key: string | undefined
   ) {
     if (key !== undefined && key !== '') {
@@ -280,7 +269,7 @@ export class PollingTransport {
       const previous = queue?.tail ?? Promise.resolve()
       const pendingBefore = queue?.pending ?? 0
 
-      const chained = previous.then(() => this.runDispatch(raw, options))
+      const chained = previous.then(() => this.runDispatch(raw))
       const next: KeyQueue = { tail: chained, pending: pendingBefore + 1 }
 
       this.keyQueues.set(key, next)
@@ -303,15 +292,11 @@ export class PollingTransport {
       return cleanup.catch(() => {})
     }
 
-    return this.runDispatch(raw, options)
+    return this.runDispatch(raw)
   }
 
-  private async runDispatch (raw: Record<string, unknown>, options: StartPollingOptions) {
-    const cap = options.concurrency ?? Infinity
-
-    if (cap !== Infinity) {
-      await this.acquireSlot()
-    }
+  private async runDispatch (raw: Record<string, unknown>) {
+    await this.acquireSlot()
 
     try {
       await this.deps.buildAndDispatch(raw)
@@ -319,15 +304,13 @@ export class PollingTransport {
       debug('handler threw: %O', error)
       this.deps.onError(error as Error, raw)
     } finally {
-      if (cap !== Infinity) {
-        this.releaseSlot()
-      }
+      this.releaseSlot()
     }
   }
 
   private acquireSlot () {
-    if (this.slots > 0) {
-      this.slots -= 1
+    if (this.holding < this.cap) {
+      this.holding += 1
 
       return Promise.resolve()
     }
@@ -338,15 +321,15 @@ export class PollingTransport {
   }
 
   private releaseSlot () {
-    const next = this.waiters.shift()
+    this.holding -= 1
+    this.wakeWaiters()
+  }
 
-    if (next !== undefined) {
-      next()
-
-      return
+  private wakeWaiters () {
+    while (this.holding < this.cap && this.waiters.length > 0) {
+      this.holding += 1
+      this.waiters.shift()?.()
     }
-
-    this.slots += 1
   }
 
   private waitForCapacity (max: number) {
