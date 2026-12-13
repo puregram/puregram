@@ -3,42 +3,58 @@ import type { UpdateKindMap } from '@puregram/api'
 export interface ExtractedScope {
   chat: number | string | undefined
   from: number | undefined
+  thread?: number
+  businessConnectionId?: string
 }
 
 export type Extractor = (update: { kind: string, raw: unknown }) => ExtractedScope
 
-interface ChatRaw {
- chat?: { id?: number | string }
-}
-interface FromRaw {
- from?: { id?: number }
+interface MessageRaw {
+  chat?: { id?: number | string }
+  from?: { id?: number }
+  message_thread_id?: number
+  is_topic_message?: boolean
+  business_connection_id?: string
 }
 interface CallbackRaw {
- message?: { chat?: { id?: number | string } }, from?: { id?: number }
+  message?: MessageRaw
+  from?: { id?: number }
 }
 
 const chatFromRaw = (raw: unknown) =>
-  (raw as ChatRaw).chat?.id
+  (raw as MessageRaw).chat?.id
 
 const fromFromRaw = (raw: unknown) =>
-  (raw as FromRaw).from?.id
+  (raw as MessageRaw).from?.id
+
+function withRouting (scope: ExtractedScope, raw: MessageRaw | undefined) {
+  if (raw?.is_topic_message === true && raw.message_thread_id !== undefined) {
+    scope.thread = raw.message_thread_id
+  }
+
+  if (raw?.business_connection_id !== undefined) {
+    scope.businessConnectionId = raw.business_connection_id
+  }
+
+  return scope
+}
 
 // shared extractor for kinds whose raw payload is TelegramMessage-shaped
 // (`message`, `edited_message`, `business_message`, message-derived service events)
-const messageShapedExtractor: Extractor = u => ({
+const messageShapedExtractor: Extractor = u => withRouting({
   chat: chatFromRaw(u.raw),
   from: fromFromRaw(u.raw)
-})
+}, u.raw as MessageRaw)
 
-const channelPostExtractor: Extractor = u => ({
+const channelPostExtractor: Extractor = u => withRouting({
   chat: chatFromRaw(u.raw),
   from: undefined
-})
+}, u.raw as MessageRaw)
 
 const callbackQueryExtractor: Extractor = (u) => {
   const raw = u.raw as CallbackRaw
 
-  return { chat: raw.message?.chat?.id, from: raw.from?.id }
+  return withRouting({ chat: raw.message?.chat?.id, from: raw.from?.id }, raw.message)
 }
 
 const MESSAGE_KINDS = [
@@ -105,4 +121,25 @@ export const EXTRACTORS: Partial<Record<string, Extractor>> = {
   chat_member: messageShapedExtractor,
   my_chat_member: messageShapedExtractor,
   chat_join_request: messageShapedExtractor
+}
+
+interface UpdateLike {
+  kind?: string
+  raw?: unknown
+  chat?: { id?: number | string }
+  from?: { id?: number }
+}
+
+/** scope of a wrapped update; falls back to the update's own `chat` / `from` when its kind has no extractor */
+export function scopeOf (update: unknown) {
+  const u = update as UpdateLike
+  const extractor = u.kind === undefined ? undefined : EXTRACTORS[u.kind]
+  const scope: ExtractedScope = extractor !== undefined && u.raw !== undefined
+    ? extractor(u as { kind: string, raw: unknown })
+    : { chat: undefined, from: undefined }
+
+  scope.chat ??= u.chat?.id
+  scope.from ??= u.from?.id
+
+  return scope
 }
