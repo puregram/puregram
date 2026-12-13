@@ -237,11 +237,15 @@ session({
 
 the default keyer produces `user:<id>:chat:<id>` — same user gets independent sessions in different chats. pass a custom `getStorageKey` to revert to v2-style per-user-regardless-of-chat behavior
 
+`message_thread_id` is not part of the default key, so every forum topic of a chat shares one session per user. add `thread: update.messageThreadId` to the descriptor to split topics
+
 bot api 10.4 message widget queries use the same composite key. inline and shared-widget queries have a sender but no chat, so their default session key is `user:<id>`.
 
 ## concurrent updates
 
 each update loads its own copy of the session and saves it when its handler ends, so two updates for the same key running at once are last-write-wins: two quick messages that both increment a counter can leave it at 1. there is no built-in per-key lock
+
+that holds for storages that serialize (redis, sqlite, kv). `MemoryStorage` hands every update the stored object itself, so concurrent updates see each other's writes immediately and a handler that mutates the session and then throws still leaves the mutation behind, where a serializing backend would have dropped it. do not rely on either behavior
 
 `startPolling({ sequentializeBy })` is such a lock: updates sharing a key run one after another, and the next one starts only when the previous handler has finished. do not combine it with handlers that wait for a later update from the same key (`flow.waitFor`, `prompt`, scenes), they would block the queue until the wait times out. with those, keep state changes idempotent or commutative instead, or use atomic storage operations
 
