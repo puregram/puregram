@@ -96,7 +96,7 @@ if you want the underlying constant: `import { UPDATE_KINDS } from 'puregram'` â
 ## stopping
 
 ```ts
-tg.stopPolling()      // halts the poll loop; in-flight handlers keep running
+tg.stopPolling()      // halts the poll loop and aborts the open getUpdates; running handlers keep going
 
 await tg.shutdown()   // stops polling, drains in-flight handlers, then fires onShutdown plugin hooks
 ```
@@ -120,6 +120,19 @@ process.on('SIGTERM', async () => {
 ::: warning one polling session at a time
 calling `startPolling` twice on the same `Telegram` instance throws. telegram also returns `409` if two processes run `getUpdates` for the same token simultaneously â€” the loop detects this and stops itself
 :::
+
+## delivery guarantees
+
+telegram considers an update confirmed as soon as `getUpdates` is called with an `offset` higher than its `update_id`, and forgets unconfirmed updates after 24 hours. puregram calls `getUpdates` again right after it dispatches a batch, so the offset moves past that batch while its handlers are still running
+
+- **a handler that is running when the process crashes is lost.** its update was confirmed by the next poll, so telegram will not send it again. delivery to handlers is at-most-once
+- **a batch that never reached the handlers is delivered again.** `stopPolling()` and `shutdown()` abort the `getUpdates` request that is open, and its batch is not dispatched and its offset is not advanced, so telegram sends it on the next start. a crash while a poll is open behaves the same way
+- **an orderly `shutdown()` loses nothing that was started.** the loop stops asking for new batches, running and queued handlers finish, and only then do the `onShutdown` hooks run. `stopPolling()` alone does not wait for handlers
+- **the offset survives `stopPolling()` and `startPolling()`** on the same `Telegram` instance, so a restart continues where the loop stopped. a new process starts from telegram's own cursor unless you pass `offset`
+- **`dropPendingUpdates` wins over `offset`.** the backlog is confirmed on telegram's side before the loop starts, so a lower `offset` cannot bring it back; a higher `offset` skips ahead
+- **an update id that comes back in a later batch runs twice** unless `dedupeUpdates` is on
+- **a rejected handler does not stop the loop.** the error goes to `tg.catch(...)` and the next update is dispatched as usual
+- **network errors** are retried after `apiWait` ms and count against `apiRetryLimit`; any successful poll resets the count. `apiRetryLimit: -1` retries forever, including after a `409`. with a finite limit a `409` stops the loop at once. stopping cancels a pending retry wait
 
 ## see also
 

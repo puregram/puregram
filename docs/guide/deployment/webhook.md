@@ -150,6 +150,18 @@ disable it only when a proxy or firewall strips non-empty 200 bodies:
 tg.webhookHandler({ webhookReply: false })
 ```
 
+## delivery guarantees
+
+telegram sends each update as an https `POST` and treats a `2xx` response as delivered. for any other response it repeats the request and gives up after a reasonable number of attempts
+
+- **`webhookReply: false`** answers `200` as soon as the update is admitted, before the handler runs. a handler that throws or is cut off by a crash is not retried by telegram
+- **`webhookReply: true` (default)** answers `200` when the first reply-eligible api call is claimed, when the handler settles, when the handler calls `shutdown()`, or after `timeoutMilliseconds`, whichever comes first. a handler that throws before claiming still produces an empty `200`: the error goes to `tg.catch(...)`, never to telegram
+- **only the client that owns the delivery can claim its reply.** an api call made through another `Telegram` instance inside the handler goes over http
+- **`shutdown()` answers `503`** to deliveries that arrive while it runs, so telegram sends them again later, and waits for every handler it already accepted. a handler that is still running when the process is killed is lost: its `200` is already out
+- **a delivery that arrives after `shutdown()` finished starts the bot again**, runs `onInit` hooks and dispatches. stop the http listener, or call `deleteWebhook`, if you do not want that
+- **a redelivered `update_id` runs twice** unless `dedupeUpdates` is on. with it on, the second delivery is answered `200` at once, even while the first is still running or has failed
+- **wrong or missing `secretToken`** answers `401` before the bot starts and before anything is dispatched
+
 ## see also
 
 - [polling](/guide/deployment/polling) — simpler transport, no public URL needed
