@@ -311,6 +311,14 @@ export function stream () {
         enumerable: true
       })
 
+      tg.useHook('onInit', () => {
+        tg.registerCleanup(() => {
+          ext.stopAll()
+
+          return Promise.resolve()
+        })
+      })
+
       return ext as StreamExtension
     }
   })
