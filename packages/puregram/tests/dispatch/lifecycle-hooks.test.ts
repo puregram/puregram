@@ -1,8 +1,9 @@
+import type { TelegramBotFullInfo } from '@puregram/api'
 import { describe, expect, it } from 'vitest'
 
 import { Telegram } from '../../src/telegram'
 
-const STUB_BOT = { id: 1, is_bot: true, first_name: 'stub', username: 'stubbot' } as const
+const STUB_BOT = { id: 1, is_bot: true, first_name: 'stub', username: 'stubbot' } as TelegramBotFullInfo
 
 function offline () {
   return new Telegram({
