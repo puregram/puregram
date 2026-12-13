@@ -135,7 +135,7 @@ field deadlines persist across serialized storage and cold invocations. TTL-bear
 | option | type | default | description |
 |---|---|---|---|
 | `storage` | `KVStorage<unknown>` | `new MemoryStorage()` | backing store. swap in any `KVStorage` — including `LruMemoryStorage`, `@puregram/storage-redis`, `@puregram/storage-sqlite`, or a custom adapter. `TtlStorage` (sliding-window expiry) is auto-detected via `isTtlStorage` |
-| `getStorageKey` | `(update) => string \| StorageKeyDescriptor \| undefined` | `(u) => ({ chat: u.chat?.id, user: u.from?.id })`, plus a leading `business:<connection id>` for business updates | how to derive the per-update storage key. `undefined` → skip session for that update |
+| `getStorageKey` | `(update) => string \| StorageKeyDescriptor \| undefined` | `(u) => ({ chat: u.chat?.id, user: u.from?.id })`, `business:<connection id>:chat:<id>` for business updates | how to derive the per-update storage key. `undefined` → skip session for that update |
 | `initial` | `(update) => SessionData` | `() => ({})` | initial value when the storage entry is missing |
 | `lazy` | `boolean` | `false` | when `true`, defers `storage.get` until `update.session` is accessed inside the handler — saves a get+set pair when the handler doesn't need session. **do not enable when `@puregram/scenes` is loaded** |
 
@@ -241,21 +241,26 @@ bot api 10.4 message widget queries use the same composite key. inline and share
 
 ## concurrent updates
 
-each update loads its own copy of the session and saves it when its handler ends, so two updates for the same key running at once are last-write-wins: two quick messages that both increment a counter can leave it at 1. there is deliberately no per-key lock, since a lock held across the handler would deadlock handlers that wait for a future update (`flow.waitFor`)
+each update loads its own copy of the session and saves it when its handler ends, so two updates for the same key running at once are last-write-wins: two quick messages that both increment a counter can leave it at 1. there is no built-in per-key lock
 
-to serialize same-key updates, key polling dispatch like the session:
+`startPolling({ sequentializeBy })` is such a lock: updates sharing a key run one after another, and the next one starts only when the previous handler has finished. do not combine it with handlers that wait for a later update from the same key (`flow.waitFor`, `prompt`, scenes), they would block the queue until the wait times out. with those, keep state changes idempotent or commutative instead, or use atomic storage operations
 
 ```ts
 await telegram.startPolling({
-  sequentializeBy: raw => String(raw.message?.from?.id ?? raw.callback_query?.from.id ?? '')
+  sequentializeBy: (raw) => {
+    const from = raw.message?.from ?? raw.edited_message?.from ?? raw.business_message?.from ??
+      raw.edited_business_message?.from ?? raw.callback_query?.from
+
+    return from === undefined ? undefined : String(from.id)
+  }
 })
 ```
 
-updates sharing a key run in fifo order, the rest stay parallel; an empty or `undefined` key opts out. webhook mode has no equivalent option: updates are dispatched as they arrive, so queue per key yourself or accept last-write-wins
+an empty or `undefined` key opts that update out of queueing; updates with other keys still run in parallel. the snippet covers the common kinds only, extend it for the rest. webhook mode has no equivalent option: updates are dispatched as they arrive
 
 ## storage keys
 
-business updates (`business_message` and friends) get a leading `business:<connection id>` segment, so each business connection has its own sessions apart from the customer's direct chat with the bot. sessions written for business updates before this segment existed live under the old key (`user:<id>:chat:<id>`) and are not migrated
+business updates (messages, edits, deletions, and callback queries on business messages) are keyed per conversation as `business:<connection id>:chat:<chat id>`, so the customer, the business owner and deletion events all share one session, apart from the customer's direct chat with the bot and from other business connections. business sessions written before this change live under the old key (`user:<id>:chat:<id>`) and are not migrated
 
 two bots sharing one storage collide on the default keys; namespace them in `getStorageKey`:
 

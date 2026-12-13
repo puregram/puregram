@@ -63,7 +63,7 @@ export interface SessionOptions {
    * to skip session for that update
    *
    * default: `(u) => ({ chat: u.chat?.id, user: u.from?.id })` — chat-scoped per user,
-   * plus a leading `business:<connection id>` segment for business updates
+   * `business:<connection id>:chat:<id>` for business updates
    */
   getStorageKey?: (update: AnyUpdate) => string | StorageKeyDescriptor | undefined
   /** initial session value when storage is empty (default: `() => ({})`) */
