@@ -1,5 +1,15 @@
 import { replaceChars } from './escape'
 
+const wrapEscaping = (source: string, delimiter: string, wrap: (part: string) => string) => (
+  source === ''
+    ? wrap('')
+    : source.split(delimiter).map(part => part === '' ? '' : wrap(part)).join(`\\${delimiter}`)
+)
+
+const wrapLink = (source: string, target: string) => (
+  source.split(']').map(part => part === '' ? '' : `[${part}](${target})`).join(']')
+)
+
 /** markdown parse mode */
 export class Markdown {
   static parseMode = 'Markdown' as const
@@ -15,32 +25,36 @@ export class Markdown {
 
   /** escape all the danger characters */
   static escape (source: string) {
-    return replaceChars(source, ['*', '_', '[', ']', '`'])
+    return replaceChars(source, ['*', '_', '[', '`'])
   }
 
   /** bold text */
   static bold (source: string, escape = true) {
-    return `*${escape ? replaceChars(source, '*') : source}*`
+    return escape ? wrapEscaping(source, '*', part => `*${part}*`) : `*${source}*`
   }
 
   /** italic text */
   static italic (source: string, escape = true) {
-    return `_${escape ? replaceChars(source, '_') : source}_`
+    return escape ? wrapEscaping(source, '_', part => `_${part}_`) : `_${source}_`
   }
 
   /** uRL with text */
   static url (source: string, link: string, escape = true) {
-    return `[${escape ? replaceChars(source, '[]') : source}](${escape ? link.replace(/\)/g, '%29') : link})`
+    const target = escape ? link.replace(/\)/g, '%29') : link
+
+    return escape ? wrapLink(source, target) : `[${source}](${target})`
   }
 
   /** mention the user */
   static mention (source: string, id: number | string, escape = true) {
-    return `[${escape ? replaceChars(source, '[]') : source}](tg://user?id=${id})`
+    const target = `tg://user?id=${id}`
+
+    return escape ? wrapLink(source, target) : `[${source}](${target})`
   }
 
   /** preformatted code */
   static code (source: string, escape = true) {
-    return `\`${escape ? replaceChars(source, '`') : source}\``
+    return escape ? wrapEscaping(source, '`', part => `\`${part}\``) : `\`${source}\``
   }
 
   /** preformatted code */
