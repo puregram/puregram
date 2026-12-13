@@ -72,7 +72,7 @@ register update kinds that telegram doesn't send — see [custom updates](/guide
 | member | description |
 | --- | --- |
 | `tg.start()` | run init hooks and the start-time `getMe`, without starting a transport |
-| `tg.shutdown()` | run cleanup callbacks and shutdown hooks |
+| `tg.shutdown()` | stop intake, run cleanup callbacks, wait for in-flight handlers, then run shutdown hooks |
 | `tg.registerCleanup(fn)` | register a callback to run on `shutdown()` |
 | `tg.startPolling(options?)` | start long polling — see [polling](/guide/deployment/polling) |
 | `tg.stopPolling()` | stop the polling loop |

@@ -101,7 +101,13 @@ tg.stopPolling()      // halts the poll loop; in-flight handlers keep running
 await tg.shutdown()   // stops polling, drains in-flight handlers, then fires onShutdown plugin hooks
 ```
 
-`shutdown()` is safe to call more than once (concurrent calls share one run), and from inside a handler (that handler is not waited for). a `startPolling()` or `startWebhook()` still starting when `shutdown()` runs resolves without starting anything: `startWebhook` returns a result with `server: undefined`. webhook deliveries that arrive while the drain runs get a `503`, so telegram redelivers them
+`shutdown()` runs in this order: it stops intake, runs every `registerCleanup` callback (plugins use these to cancel waiters and live streams), waits for in-flight handlers, then runs every `onShutdown` hook. concurrent calls share one run, and a later call returns at once until the bot starts again
+
+- **from inside a handler.** the handler that calls `shutdown()` is no longer waited for, so `await tg.shutdown()` there doesn't deadlock, even when several handlers do it at once or an outside `shutdown()` is already running. the code after the `await` runs once the hooks are done. updates queued behind that handler (same `sequentializeBy` key, or waiting for a `concurrency` slot) still run before the hooks
+- **failures.** a throwing cleanup or hook doesn't skip the rest. `shutdown()` then rejects with the hook's error (an `AggregateError` when several failed); `Telegram` logs cleanup errors under `puregram:dispatch` instead of rejecting. either way the bot can be started again
+- **from a cleanup or an `onShutdown` hook**, `shutdown()` returns at once
+- **from a plugin `install` or an `onInit` hook**, `shutdown()` cancels the start: the teardown runs right away, the rest of the `onInit` hooks are skipped, and `start()` rejects
+- **starting and stopping at once.** a `startPolling()` or `startWebhook()` still starting when `shutdown()` runs resolves without starting anything: `startWebhook` returns a result with `server: undefined`. webhook deliveries that arrive while the drain runs get a `503`, so telegram redelivers them. a `getUpdates` batch that comes back after the stop is not dispatched; telegram sends it again on the next start
 
 for a graceful SIGTERM handler:
 

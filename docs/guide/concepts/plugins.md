@@ -100,7 +100,7 @@ for soft deps (adapt-if-present), use `tg.has('session')` — it doesn't widen t
 | extend update classes with per-update helpers | yes — via hooks (e.g. `tg.useHook('onUpdate', ...)`) |
 | `declare module 'puregram'` augmentation | **no** — the `.extend` return type handles narrowing |
 | install order control | via `dependsOn` |
-| concurrent api calls while an async `install` runs | held until the install finishes (needs node 22.3+; on 22.0-22.2 they may race it) |
+| concurrent api calls while an async `install` runs | held until the install finishes |
 | async setup / teardown | `install` may be `async`; use `tg.useHook('onShutdown', ...)` for teardown |
 
 ## lifecycle hooks inside a plugin

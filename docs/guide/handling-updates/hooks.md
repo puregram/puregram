@@ -136,7 +136,7 @@ tg.useHook('onShutdown', async (_ctx, next) => {
 })
 ```
 
-lifecycle hooks don't support priority — they run in registration order
+lifecycle hooks don't support priority — they run in registration order. every hook runs, whether or not the one before it calls `next()`: calling it only matters when a hook wants to run code after the later hooks. during `shutdown()` a throwing `onShutdown` hook doesn't stop the others, and `shutdown()` rejects with its error once they're done
 
 ## dispatch hooks
 
