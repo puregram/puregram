@@ -66,6 +66,7 @@ export class TestEnv<TG extends Telegram = Telegram> {
 
     const intercept = new InterceptingHttpClient(async (method, params, init) => {
       const captured = (init !== undefined ? this.snapshots.get(init) : undefined) ?? params
+      const sent = asSent(captured, params)
 
       const record: ApiCallRecord = { method, params: captured, at: Date.now() }
       const resolved = await this.overrides.resolve(method, captured)
@@ -91,7 +92,7 @@ export class TestEnv<TG extends Telegram = Telegram> {
 
       if (resolved.kind === 'reply') {
         if (resolved.mutateWorld) {
-          this.adoptOverrideIdentity(runAutoStub(this.world, method, captured), resolved.value)
+          this.adoptOverrideIdentity(runAutoStub(this.world, method, sent), resolved.value)
         }
 
         record.result = resolved.value
@@ -100,7 +101,7 @@ export class TestEnv<TG extends Telegram = Telegram> {
         return { ok: true as const, result: resolved.value }
       }
 
-      const stubResult: unknown = runAutoStub(this.world, method, captured)
+      const stubResult: unknown = runAutoStub(this.world, method, sent)
 
       if (stubResult === STRICT_FALLBACK) {
         if (this.options.strictApi === true) {
@@ -405,4 +406,16 @@ export class TestEnv<TG extends Telegram = Telegram> {
     pending.length = 0
     pending.push(...remaining)
   }
+}
+
+function asSent (captured: Record<string, unknown>, wire: Record<string, unknown>) {
+  const sent: Record<string, unknown> = { ...captured }
+
+  for (const [key, value] of Object.entries(wire)) {
+    const original = captured[key]
+
+    sent[key] = typeof original === 'string' && JSON.stringify(value) === original ? original : value
+  }
+
+  return sent
 }

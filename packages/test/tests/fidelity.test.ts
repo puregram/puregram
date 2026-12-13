@@ -41,6 +41,39 @@ describe('concurrent requests', () => {
   })
 })
 
+describe('params rewritten by other plugins', () => {
+  it('stub the request as sent and record it as the handler wrote it', async () => {
+    const { tg, env, user } = setup()
+    const formatted = { plain: 'hi there' }
+
+    tg.useHook('onBeforeRequest', (ctx, next) => {
+      if (ctx.params?.text === formatted) {
+        ctx.params = { ...ctx.params, text: formatted.plain, entities: [{ type: 'bold', offset: 0, length: 2 }] }
+      }
+
+      return next()
+    })
+
+    await tg.api.sendMessage({ chat_id: user.pmChat.id, text: formatted as never })
+
+    const [call] = env.callsTo('sendMessage')
+
+    expect(call?.error).toBeUndefined()
+    expect(call?.params.text).toBe(formatted)
+    expect(user.pmChat.lastBotMessage?.text).toBe('hi there')
+  })
+
+  it('keep text that only looks like json as the string that was sent', async () => {
+    const { tg, user } = setup()
+
+    await tg.api.sendMessage({ chat_id: user.pmChat.id, text: '123' })
+    expect(user.pmChat.lastBotMessage?.text).toBe('123')
+
+    await tg.api.sendMessage({ chat_id: user.pmChat.id, text: 'null' })
+    expect(user.pmChat.lastBotMessage?.text).toBe('null')
+  })
+})
+
 describe('reply_markup', () => {
   it('builders are stored as wire json so clickByText works', async () => {
     const { tg, user } = setup()
