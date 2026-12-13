@@ -6,12 +6,12 @@ zero-deps webhook server using node's built-in `http` via puregram's bundled lis
 
 ```sh
 cp .env.example .env
-# fill in TOKEN and WEBHOOK_URL
+# fill in TOKEN, WEBHOOK_URL and WEBHOOK_SECRET
 yarn install
 yarn dev
 ```
 
-`tg.startWebhook` calls `setWebhook` on the telegram api, spins up a node `http` server, and returns a handle with a `stop()` method for graceful shutdown.
+`tg.startWebhook` calls `setWebhook` on the telegram api, spins up a node `http` server, and returns a handle with a `stop()` method for graceful shutdown. `WEBHOOK_SECRET` is required: the server refuses to start without it and rejects any request that doesn't carry it in `x-telegram-bot-api-secret-token`. SIGINT / SIGTERM trigger a single `telegram.shutdown()`.
 
 ## see also
 

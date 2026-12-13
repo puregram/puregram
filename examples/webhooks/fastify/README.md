@@ -11,12 +11,12 @@ a minimal puregram bot served via fastify.
 
 ```sh
 cp .env.example .env
-# fill in TOKEN and WEBHOOK_URL
+# fill in TOKEN, WEBHOOK_URL and WEBHOOK_SECRET
 yarn install
 yarn dev
 ```
 
-fastify binds its port first, then the bot calls `telegram.api.setWebhook(...)`, so telegram never gets a webhook url that nothing is listening on. if registration fails, the listener is closed and the error is rethrown. incoming `POST /webhook` requests go through puregram's `fastifyAdapter`.
+fastify binds its port first, then the bot calls `telegram.api.setWebhook(...)`, so telegram never gets a webhook url that nothing is listening on. if registration fails, the listener is closed and the error is rethrown. incoming `POST /webhook` requests go through puregram's `fastifyAdapter`. `WEBHOOK_SECRET` is required (the example exits without it) and is checked against `x-telegram-bot-api-secret-token` on every request. SIGINT / SIGTERM close the fastify server and run `telegram.shutdown()` once.
 
 ## how it works
 

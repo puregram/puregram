@@ -2,15 +2,20 @@ import Fastify from 'fastify'
 import { Telegram } from 'puregram'
 import { fastifyAdapter } from 'puregram/webhook'
 
+const secretToken = process.env.WEBHOOK_SECRET
+
+if (secretToken === undefined || secretToken === '') {
+  console.error('set WEBHOOK_SECRET= in .env (any random string, sent back by telegram in x-telegram-bot-api-secret-token)')
+  process.exit(1)
+}
+
 const telegram = Telegram.fromToken(process.env.TOKEN!)
 
 telegram.onMessage((message) => message.send('pong'))
 
 // fastifyAdapter wraps the framework-agnostic webhookHandler into a fastify route handler
 // fastify auto-parses json bodies, so no raw stream buffering happens here
-const handler = fastifyAdapter(telegram.webhookHandler({
-  ...(process.env.WEBHOOK_SECRET !== undefined && { secretToken: process.env.WEBHOOK_SECRET })
-}))
+const handler = fastifyAdapter(telegram.webhookHandler({ secretToken }))
 
 const app = Fastify()
 
@@ -21,10 +26,19 @@ await app.listen({ port: Number(process.env.PORT ?? 3000), host: '0.0.0.0' })
 try {
   await telegram.api.setWebhook({
     url: process.env.WEBHOOK_URL!,
-    ...(process.env.WEBHOOK_SECRET !== undefined && { secret_token: process.env.WEBHOOK_SECRET })
+    secret_token: secretToken
   })
 } catch (error) {
   await app.close()
 
   throw error
 }
+
+let shutdown: Promise<void> | undefined
+
+const handleSignal = () => {
+  shutdown ??= Promise.all([app.close(), telegram.shutdown()]).then(() => undefined)
+}
+
+process.once('SIGINT', handleSignal)
+process.once('SIGTERM', handleSignal)
