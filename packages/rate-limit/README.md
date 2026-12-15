@@ -246,7 +246,8 @@ telegram.onMessage(
 
 | option | type | description |
 |---|---|---|
-| `storage` | `KVStorage<RateLimitEntry>` | backing store. default: a fresh `MemoryStorage<RateLimitEntry>`. swap in `LruMemoryStorage` for bounded memory, redis/sqlite/etc for persistence across restarts |
+| `storage` | `KVStorage<RateLimitEntry>` | backing store. default: an `LruMemoryStorage<RateLimitEntry>` capped at `maxEntries`. swap in redis/sqlite/etc for persistence across restarts |
+| `maxEntries` | `number` | cap on the default in-memory store, ignored when `storage` is passed. default: `10_000` (`DEFAULT_MAX_ENTRIES`) |
 | `getStorageKey` | `(update) => string \| undefined` | how to derive the per-user key. default: `from.id ?? senderChat.id ?? chat.id` (`senderChat.id` first when `from` is the anonymous-admin, linked-channel or channel-bot service account). return `undefined` to leave that update unkeyable (passes through filters/middleware untouched) |
 | `onLimitExceeded` | `(update, retryAfter) => void \| Promise<void>` | plugin-level fallback callback. fires once per blocked update from filter/middleware paths |
 
@@ -277,17 +278,13 @@ rateLimit({
 
 ### bounded memory
 
-cap how many user counters live in memory at once — once the cap is hit, the least-recently-touched user gets evicted (so they regain their budget early, which is the right failure mode for spam-prevention):
+the default in-memory store holds at most `maxEntries` user counters, 10,000 unless you say otherwise — once the cap is hit, the least-recently-touched user gets evicted (so they regain their budget early, which is the right failure mode for spam-prevention):
 
 ```ts
-import { LruMemoryStorage, type RateLimitEntry } from '@puregram/rate-limit'
-
-rateLimit({
-  storage: new LruMemoryStorage<RateLimitEntry>({ max: 50_000 })
-})
+rateLimit({ maxEntries: 50_000 })
 ```
 
-the default memory storage keeps one entry per bucket and user until restart; cap it with `LruMemoryStorage`, and give a persistent backend a ttl (e.g. `ttlMs` on the redis storage) so expired windows are dropped
+give a persistent backend a ttl (e.g. `ttlMs` on the redis storage) so expired windows are dropped
 
 ### persistent backend
 

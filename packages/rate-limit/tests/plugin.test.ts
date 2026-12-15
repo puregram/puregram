@@ -1,8 +1,8 @@
-import { MemoryStorage } from '@puregram/storage'
+import { LruMemoryStorage, MemoryStorage } from '@puregram/storage'
 import { Telegram } from 'puregram'
 import { describe, expect, it } from 'vitest'
 
-import { rateLimit } from '../src/plugin'
+import { DEFAULT_MAX_ENTRIES, rateLimit } from '../src/plugin'
 import type { AnyUpdate, RateLimitEntry } from '../src/types'
 
 interface RlProbeUpdate {
@@ -43,12 +43,49 @@ describe('rateLimit() — install shape', () => {
     await t.shutdown()
   })
 
-  it('default storage is a fresh MemoryStorage', async () => {
+  it('default storage is an LruMemoryStorage capped at DEFAULT_MAX_ENTRIES', async () => {
     const t = new Telegram({ token: 'TEST', bot: STUB_BOT }).extend(rateLimit())
 
     await t.start()
 
-    expect(t.rateLimit.storage).toBeInstanceOf(MemoryStorage)
+    expect(t.rateLimit.storage).toBeInstanceOf(LruMemoryStorage)
+
+    for (let i = 0; i <= DEFAULT_MAX_ENTRIES; i++) {
+      await t.rateLimit.hit(`k${i}`, 5, 60)
+    }
+
+    expect((t.rateLimit.storage as LruMemoryStorage<RateLimitEntry>).size).toBe(DEFAULT_MAX_ENTRIES)
+    expect(await t.rateLimit.storage.has('k0')).toBe(false)
+
+    await t.shutdown()
+  })
+
+  it('maxEntries bounds the default storage', async () => {
+    const t = new Telegram({ token: 'TEST', bot: STUB_BOT }).extend(rateLimit({ maxEntries: 2 }))
+
+    await t.start()
+
+    await t.rateLimit.hit('a', 5, 60)
+    await t.rateLimit.hit('b', 5, 60)
+    await t.rateLimit.hit('c', 5, 60)
+
+    expect(await t.rateLimit.storage.has('a')).toBe(false)
+    expect(await t.rateLimit.storage.has('c')).toBe(true)
+
+    await t.shutdown()
+  })
+
+  it('maxEntries is ignored when a storage is passed', async () => {
+    const storage = new MemoryStorage<RateLimitEntry>()
+    const t = new Telegram({ token: 'TEST', bot: STUB_BOT }).extend(rateLimit({ storage, maxEntries: 1 }))
+
+    await t.start()
+
+    await t.rateLimit.hit('a', 5, 60)
+    await t.rateLimit.hit('b', 5, 60)
+
+    expect(t.rateLimit.storage).toBe(storage)
+    expect(await storage.has('a')).toBe(true)
 
     await t.shutdown()
   })

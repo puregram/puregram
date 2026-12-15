@@ -1,4 +1,4 @@
-import { type KVStorage, MemoryStorage } from '@puregram/storage'
+import { type KVStorage, LruMemoryStorage } from '@puregram/storage'
 import { createPlugin } from 'puregram/runtime'
 
 import { hit as coreHit, reset as coreReset } from './core'
@@ -27,6 +27,9 @@ export interface RateLimitExtension {
   onLimitExceeded: RateLimitCallback | undefined
 }
 
+/** keys the default in-process store holds before evicting the least recently hit one */
+export const DEFAULT_MAX_ENTRIES = 10_000
+
 const toRetryAfter = (outcome: RateLimitOutcome) =>
   outcome.allowed ? null : outcome.retryAfter
 
@@ -36,7 +39,8 @@ const toRetryAfter = (outcome: RateLimitOutcome) =>
  * `rateLimitMiddleware` shims or the imperative `tg.rateLimit.check(update, opts)`
  */
 export function rateLimit (options: RateLimitOptions = {}) {
-  const storage: KVStorage<RateLimitEntry> = options.storage ?? new MemoryStorage<RateLimitEntry>()
+  const storage: KVStorage<RateLimitEntry> = options.storage ??
+    new LruMemoryStorage<RateLimitEntry>({ max: options.maxEntries ?? DEFAULT_MAX_ENTRIES })
   const getStorageKey = options.getStorageKey ?? defaultGetStorageKey
   const onLimitExceeded = options.onLimitExceeded
 

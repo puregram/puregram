@@ -189,7 +189,8 @@ if (key !== undefined) {
 
 | option | type | default | description |
 |---|---|---|---|
-| `storage` | `KVStorage<RateLimitEntry>` | fresh `MemoryStorage<RateLimitEntry>` | backing store |
+| `storage` | `KVStorage<RateLimitEntry>` | `LruMemoryStorage<RateLimitEntry>` capped at `maxEntries` | backing store |
+| `maxEntries` | `number` | `10_000` (`DEFAULT_MAX_ENTRIES`) | cap on the default in-memory store. ignored when `storage` is passed |
 | `getStorageKey` | `(update) => string \| undefined` | `from.id ?? senderChat.id ?? chat.id` (`senderChat.id` first when `from` is the anonymous-admin, linked-channel or channel-bot service account) | derive the per-user key. return `undefined` to leave the update unkeyable (passes through filters/middleware untouched) |
 | `onLimitExceeded` | `(update, retryAfter) => void \| Promise<void>` | silent no-op | plugin-level fallback, fires once per blocked update from filter/middleware paths |
 
@@ -218,17 +219,13 @@ rateLimit({
 
 ### bounded memory
 
-cap how many user counters live in memory at once. when the cap is hit, the least-recently-touched user is evicted:
+the default in-memory store holds at most `maxEntries` user counters, 10,000 unless you say otherwise. when the cap is hit, the least-recently-touched user is evicted:
 
 ```ts
-import { LruMemoryStorage, type RateLimitEntry } from '@puregram/rate-limit'
-
-rateLimit({
-  storage: new LruMemoryStorage<RateLimitEntry>({ max: 50_000 })
-})
+rateLimit({ maxEntries: 50_000 })
 ```
 
-the default memory storage keeps one entry per bucket and user until restart; cap it with `LruMemoryStorage`, and give a persistent backend a ttl (e.g. `ttlMs` on the redis storage) so expired windows are dropped
+give a persistent backend a ttl (e.g. `ttlMs` on the redis storage) so expired windows are dropped
 
 hits are serialized per key within one process; enforcing a limit across processes sharing a backend needs an atomic backend operation, which `KVStorage` get/set cannot provide
 
@@ -249,6 +246,7 @@ interface RateLimitExtension {
 
 ```ts
 import {
+  DEFAULT_MAX_ENTRIES,
   rateLimit,
   rateLimitFilter,
   rateLimitMiddleware,

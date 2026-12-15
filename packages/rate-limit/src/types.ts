@@ -19,8 +19,13 @@ export type RateLimitCallback = (update: AnyUpdate, retryAfter: number) => void 
 
 /** plugin-level options. defaults flow through to per-call options when not overridden */
 export interface RateLimitOptions {
-  /** backing storage. default: fresh `MemoryStorage<RateLimitEntry>` */
+  /**
+   * backing storage. default: an `LruMemoryStorage<RateLimitEntry>` capped at `maxEntries`.
+   * fixed-window entries never expire on their own, so give a persistent storage its own ttl
+   */
   storage?: KVStorage<RateLimitEntry>
+  /** cap on the default in-process store, ignored when `storage` is passed. default: `10_000` */
+  maxEntries?: number
   /** how to derive the per-user storage key. default: from.id ?? senderChat.id ?? chat.id */
   getStorageKey?: (update: AnyUpdate) => string | undefined
   /** invoked once per blocked update unless overridden per call. default: silent no-op */
