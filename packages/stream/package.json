@@ -1,6 +1,6 @@
 {
   "name": "@puregram/stream",
-  "version": "3.3.2",
+  "version": "3.4.0",
   "description": "stream LLM output to telegram via sendMessageDraft + finalize sendMessage",
   "type": "module",
   "main": "./lib/index.js",
