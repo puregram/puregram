@@ -391,3 +391,22 @@ describe('string fields — lone surrogates', () => {
     expect(cd.unpack(cd.pack({ t: '😀' }))).toEqual({ t: '😀' })
   })
 })
+
+describe('hostile and malformed definitions', () => {
+  it('rejects repeating literal values', () => {
+    expect(() => defineCallbackData('x').literal('k', ['a', 'b', 'a'])).toThrow(RangeError)
+  })
+
+  it('unpacks an over-long varint to null instead of an unsafe integer', () => {
+    const cd = defineCallbackData('x').number('n')
+
+    expect(cd.unpack(cd.slug + '\u007F'.repeat(10) + '\u0001')).toBeNull()
+  })
+
+  it('still round-trips the safe-integer boundary', () => {
+    const cd = defineCallbackData('x').number('n')
+
+    expect(cd.unpack(cd.pack({ n: Number.MAX_SAFE_INTEGER }))).toEqual({ n: Number.MAX_SAFE_INTEGER })
+    expect(cd.unpack(cd.pack({ n: -Number.MAX_SAFE_INTEGER }))).toEqual({ n: -Number.MAX_SAFE_INTEGER })
+  })
+})

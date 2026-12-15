@@ -282,6 +282,10 @@ function makeCallbackData<
       throw new RangeError('literal field requires at least one value')
     }
 
+    if (new Set(values).size !== values.length) {
+      throw new RangeError(`literal field "${key}": values must be unique`)
+    }
+
     const spec: FieldSpec = {
       ...buildFieldSpec(key, 'literal', opts),
       values: [...values],

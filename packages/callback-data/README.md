@@ -129,7 +129,7 @@ Action.validate(data)
 // true
 ```
 
-`unpack` returns `null` on any malformed input — wrong slug, truncated body, invalid literal index. it never throws
+`unpack` returns `null` on any malformed input — wrong slug, truncated body, a number past the safe-integer range, invalid literal index. it never throws
 
 the payload is encoded, not signed or encrypted. treat unpacked values as user input: a button press only tells you what the button carried, so re-check permissions in the handler instead of trusting the payload
 

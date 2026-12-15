@@ -127,7 +127,7 @@ const data = Action.pack({ user_id: 1337, kind: 'ban', confirm: true })
 
 ### `schema.unpack(data)`
 
-parse a `callback_data` string. returns `null` on any malformed input — wrong slug, truncated body, invalid literal index. never throws:
+parse a `callback_data` string. returns `null` on any malformed input — wrong slug, truncated body, a number past the safe-integer range, invalid literal index. never throws:
 
 ```ts
 Action.unpack(data)
@@ -242,7 +242,7 @@ the payload is encoded, not signed or encrypted. treat unpacked values as user i
 |---|---|
 | `CallbackDataTooLong` | `pack()` produces a payload > 64 utf-8 bytes |
 | `CallbackDataInvalid` | `pack()` receives a value that fails field validation (missing required field, wrong type, non-safe integer, string > 127 code units, lone utf-16 surrogate); also thrown by `repack()` when the source doesn't match |
-| `RangeError` | `slugLength` is outside `[1, 22]`; or `literal` field receives an empty values array |
+| `RangeError` | `slugLength` is outside `[1, 22]`; or a `literal` field receives an empty or repeating values array |
 | `Error` (slug collision) | thrown by `callbackData([...])` plugin at install when two schemas hash to the same slug |
 
 ```ts
