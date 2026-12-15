@@ -1,4 +1,4 @@
-import { scenes } from '@puregram/scenes'
+import { scenes, StepScene } from '@puregram/scenes'
 import { session } from '@puregram/session'
 import { Telegram } from 'puregram'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -106,5 +106,61 @@ describe('@puregram/test/scenes', () => {
     expect(history[1]?.sceneId).toBe('profile')
     expect(history[1]?.step).toBe(1)
     expect(typeof history[0]?.enteredAt).toBe('number')
+  })
+
+  it('current(user) sees a scene the bot entered', async () => {
+    const wizard = new StepScene('wizard', [
+      (update) => {
+        if (!update.scene.step.firstTime) {
+          return update.scene.step.next()
+        }
+      },
+      () => {}
+    ])
+
+    const tg = new Telegram({ token: 'TEST', apiBaseUrl: 'http://unused/bot' })
+      .extend(session())
+      .extend(scenes({ scenes: [wizard] }))
+    const env = createTestEnv(tg)
+
+    cleanup = () => env.shutdown()
+
+    tg.onMessage(update => update.scene.enter('wizard'))
+
+    const alice = env.createUser()
+
+    await alice.sendMessage('/start')
+
+    expect(await env.scenes!.current(alice)).toMatchObject({ sceneId: 'wizard', step: 0 })
+
+    await alice.sendMessage('go on')
+
+    expect(await env.scenes!.current(alice)).toMatchObject({ sceneId: 'wizard', step: 1 })
+  })
+
+  it('the bot picks up a scene seeded with enter(user, sceneId)', async () => {
+    const hits: number[] = []
+    const wizard = new StepScene('wizard', [() => hits.push(0), () => hits.push(1)])
+
+    const tg = new Telegram({ token: 'TEST', apiBaseUrl: 'http://unused/bot' })
+      .extend(session())
+      .extend(scenes({ scenes: [wizard] }))
+    const env = createTestEnv(tg)
+
+    cleanup = () => env.shutdown()
+
+    let fellThrough = false
+
+    tg.onMessage(() => {
+      fellThrough = true
+    })
+
+    const alice = env.createUser()
+
+    await env.scenes!.enter(alice, 'wizard', { step: 1 })
+    await alice.sendMessage('hi')
+
+    expect(hits).toEqual([1])
+    expect(fellThrough).toBe(false)
   })
 })

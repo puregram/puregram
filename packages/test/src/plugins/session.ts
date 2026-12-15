@@ -4,6 +4,7 @@ import type { TestUser } from '../actors/user'
 import type { TestEnv } from '../env'
 
 import { registerPack } from './registry'
+import { sessionKeyOfUser } from './session-key'
 
 interface SessionExtensionRuntime {
   get: (key: string) => Promise<unknown>
@@ -31,10 +32,6 @@ interface KeyResolvable {
   senderChat?: { id?: number | string }
   chat?: { id?: number | string }
 }
-
-// mirrors `@puregram/session`'s default composite keyer: `user:<from.id>:chat:<chat.id>`
-// with undefined segments omitted. testuser→pm convention means user.id === pmChat.id
-const keyOf = (user: TestUser) => `user:${user.id}:chat:${user.id}`
 
 const isObject = (value: unknown): value is SessionData => (
   typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -108,7 +105,7 @@ registerPack({
     })
 
     const handle: SessionHandle = ((user: TestUser) => {
-      const key = keyOf(user)
+      const key = sessionKeyOfUser(user)
 
       if (!cache.has(key)) {
         cache.set(key, {})
@@ -152,7 +149,7 @@ registerPack({
     }) as SessionHandle
 
     handle.seed = async (user, data) => {
-      const key = keyOf(user)
+      const key = sessionKeyOfUser(user)
       const next = { ...data }
 
       cache.set(key, { ...next })
