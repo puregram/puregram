@@ -1,3 +1,5 @@
+import { setTimeout } from 'node:timers/promises'
+
 import type { LiveEnv } from './env'
 
 export class BotApiFailure extends Error {
@@ -22,13 +24,26 @@ export interface SentMessage {
 }
 
 export function botApi (env: LiveEnv) {
-  async function call<T = unknown> (method: string, params: Record<string, unknown> = {}) {
+  async function call<T = unknown> (method: string, params: Record<string, unknown> = {}, attempt = 0): Promise<T> {
     const response = await fetch(`https://api.telegram.org/bot${env.token}/${method}`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(params)
     })
-    const body = await response.json() as { ok: boolean, result?: T, error_code?: number, description?: string }
+    const body = await response.json() as {
+      ok: boolean
+      result?: T
+      error_code?: number
+      description?: string
+      parameters?: { retry_after?: number }
+    }
+    const retryAfter = body.parameters?.retry_after
+
+    if (!body.ok && body.error_code === 429 && retryAfter !== undefined && attempt < 5) {
+      await setTimeout((retryAfter + 0.5) * 1000)
+
+      return call<T>(method, params, attempt + 1)
+    }
 
     if (!body.ok) {
       throw new BotApiFailure(method, body.error_code ?? response.status, body.description ?? '')
