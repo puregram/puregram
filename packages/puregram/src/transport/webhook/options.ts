@@ -1,3 +1,6 @@
+/** what a webhook does when an update outlives `timeoutMilliseconds` */
+export type WebhookTimeoutPolicy = 'continue' | 'throw' | ((update: Record<string, unknown>) => void)
+
 export interface WebhookOptions {
   /** shared secret echoed in `x-telegram-bot-api-secret-token`. mismatched/missing requests get 401 when set */
   secretToken?: string
@@ -19,6 +22,15 @@ export interface WebhookOptions {
   timeoutMilliseconds?: number
 
   /**
+   * what happens when `timeoutMilliseconds` runs out. `'continue'` (default) answers 200 and lets
+   * dispatch run on. `'throw'` answers 500 so telegram redelivers the update and reports a
+   * `WebhookTimeout` to the error funnel. dispatch still runs on, so the redelivery is handled
+   * a second time unless `dedupeUpdates` is on. a function is called with the raw update, then 200
+   * goes out. only active with `webhookReply`
+   */
+  onTimeout?: WebhookTimeoutPolicy
+
+  /**
    * `nodeAdapter` body-size cap; requests over the limit return 413. default
    * 1MB (telegram updates are typically <100KB). other adapters use their
    * framework's own limits
@@ -30,6 +42,7 @@ export interface ResolvedWebhookOptions {
   secretToken: string | undefined
   webhookReply: boolean
   timeoutMilliseconds: number
+  onTimeout: WebhookTimeoutPolicy
   maxBodyBytes: number
 }
 
@@ -48,10 +61,17 @@ export function assertSecretToken (secretToken: string | undefined) {
 export function resolveWebhookOptions (input?: WebhookOptions) {
   assertSecretToken(input?.secretToken)
 
+  const onTimeout = input?.onTimeout ?? 'continue'
+
+  if (onTimeout !== 'continue' && onTimeout !== 'throw' && typeof onTimeout !== 'function') {
+    throw new TypeError('onTimeout must be \'continue\', \'throw\' or a function')
+  }
+
   return {
     secretToken: input?.secretToken,
     webhookReply: input?.webhookReply ?? true,
     timeoutMilliseconds: input?.timeoutMilliseconds ?? DEFAULT_TIMEOUT_MS,
+    onTimeout,
     maxBodyBytes: input?.maxBodyBytes ?? DEFAULT_MAX_BODY_BYTES
   }
 }

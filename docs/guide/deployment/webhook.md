@@ -58,6 +58,7 @@ omit `port` to skip the built-in listener and just register the webhook — usef
 | `dropPendingUpdates` | `boolean` | drop the queued backlog before subscribing |
 | `webhookReply` | `boolean` | webhook-reply optimization (default `true`) — see below |
 | `timeoutMilliseconds` | `number` | max wait before the 200 response. default `25000` |
+| `onTimeout` | `'continue' \| 'throw' \| (update) => void` | what happens when `timeoutMilliseconds` runs out — see below. default `'continue'` |
 | `maxBodyBytes` | `number` | body-size cap for the node adapter. default 1 MB |
 
 ## bring your own framework
@@ -156,7 +157,18 @@ tg.webhookHandler({ webhookReply: false })
 telegram sends each update as an https `POST` and treats a `2xx` response as delivered. for any other response it repeats the request and gives up after a reasonable number of attempts
 
 - **`webhookReply: false`** answers `200` as soon as the update is admitted, before the handler runs. a handler that throws or is cut off by a crash is not retried by telegram
-- **`webhookReply: true` (default)** answers `200` when the first reply-eligible api call is claimed, when the handler settles, when the handler calls `shutdown()`, or after `timeoutMilliseconds`, whichever comes first. a handler that throws before claiming still produces an empty `200`: the error goes to `tg.catch(...)`, never to telegram
+- **`webhookReply: true` (default)** answers `200` when the first reply-eligible api call is claimed, when the handler settles, when the handler calls `shutdown()`, or after `timeoutMilliseconds` (then `onTimeout` decides), whichever comes first. a handler that throws before claiming still produces an empty `200`: the error goes to `tg.catch(...)`, never to telegram
+- **`onTimeout`** decides the response when `timeoutMilliseconds` runs out first. `'continue'` (default) sends the empty `200`. `'throw'` sends `500`, so telegram delivers the update again, and reports a `WebhookTimeout` to `tg.catch(...)`. a function gets the raw update and the `200` still goes out. the handler keeps running in every case, so with `'throw'` the redelivery runs it a second time unless `dedupeUpdates` is on:
+
+```ts
+await tg.startWebhook({
+  url: 'https://bot.example/hook',
+  port: 8080,
+  timeoutMilliseconds: 10_000,
+  onTimeout: update => console.warn('slow update', update.update_id)
+})
+```
+
 - **only the client that owns the delivery can claim its reply.** an api call made through another `Telegram` instance inside the handler goes over http
 - **`shutdown()` answers `503`** to deliveries that arrive while it runs, so telegram sends them again later, and waits for every handler it already accepted. a handler that is still running when the process is killed is lost: its `200` is already out
 - **a delivery that arrives after `shutdown()` finished starts the bot again**, runs `onInit` hooks and dispatches. with your own server, close it before calling `shutdown()`, or call `deleteWebhook`, if you do not want that

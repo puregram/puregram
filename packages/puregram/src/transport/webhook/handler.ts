@@ -1,4 +1,5 @@
 import type { IncomingDispatch } from '../../core'
+import { WebhookTimeout } from '../../errors'
 
 import type { ResolvedWebhookOptions } from './options'
 import { ReplySlot, replyAls } from './reply'
@@ -33,6 +34,8 @@ export interface WebhookHandlerDeps {
 export type WebhookHandler = (req: ParsedRequest) => Promise<WebhookResponse>
 
 const EMPTY: WebhookResponse = { status: 200, body: '', contentType: 'text/plain' }
+
+type RaceOutcome = 'settled' | 'claimed' | 'timeout'
 
 export function createHandler (
   options: ResolvedWebhookOptions,
@@ -104,17 +107,24 @@ async function runWithReplySlot (
   })
   deps.trackInFlight(released)
 
-  const racers: Promise<unknown>[] = [released, slot.claimed]
+  const racers: Promise<RaceOutcome>[] = [
+    released.then(() => 'settled' as const),
+    slot.claimed.then(() => 'claimed' as const)
+  ]
   let timeoutHandle: ReturnType<typeof setTimeout> | undefined
 
   if (options.timeoutMilliseconds > 0) {
-    racers.push(new Promise<void>((resolve) => {
-      timeoutHandle = setTimeout(resolve, options.timeoutMilliseconds)
+    racers.push(new Promise<RaceOutcome>((resolve) => {
+      timeoutHandle = setTimeout(() => {
+        resolve('timeout')
+      }, options.timeoutMilliseconds)
     }))
   }
 
+  let outcome: RaceOutcome
+
   try {
-    await Promise.race(racers)
+    outcome = await Promise.race(racers)
   } finally {
     if (timeoutHandle !== undefined) {
       clearTimeout(timeoutHandle)
@@ -128,6 +138,30 @@ async function runWithReplySlot (
       status: 200,
       body: JSON.stringify({ method: slot.payload.method, ...slot.payload.params }),
       contentType: 'application/json'
+    }
+  }
+
+  return outcome === 'timeout' ? answerTimeout(raw, options, deps) : EMPTY
+}
+
+function answerTimeout (
+  raw: Record<string, unknown>,
+  options: ResolvedWebhookOptions,
+  deps: WebhookHandlerDeps
+) {
+  const policy = options.onTimeout
+
+  if (policy === 'throw') {
+    deps.reportError(new WebhookTimeout(options.timeoutMilliseconds), raw)
+
+    return { status: 500, body: '', contentType: 'text/plain' }
+  }
+
+  if (policy !== 'continue') {
+    try {
+      policy(raw)
+    } catch (error) {
+      deps.reportError(error as Error, raw)
     }
   }
 

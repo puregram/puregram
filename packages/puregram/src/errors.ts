@@ -50,3 +50,15 @@ export class ApiError extends TelegramError {
     }
   }
 }
+
+/** reported to the error funnel when a webhook update outlives `timeoutMilliseconds` under `onTimeout: 'throw'` */
+export class WebhookTimeout extends Error {
+  readonly timeoutMilliseconds: number
+
+  constructor (timeoutMilliseconds: number) {
+    super(`webhook update outlived ${timeoutMilliseconds}ms`)
+    this.timeoutMilliseconds = timeoutMilliseconds
+    this.name = this.constructor.name
+    Error.captureStackTrace?.(this, this.constructor)
+  }
+}

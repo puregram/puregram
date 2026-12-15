@@ -4,7 +4,7 @@ export { Telegram } from './telegram'
 export type { EphemeralScopeOptions } from './telegram'
 export type { AsyncContext, IncomingDispatch } from './core'
 export type { TelegramOptions } from './options'
-export { TelegramError, ApiError } from './errors'
+export { TelegramError, ApiError, WebhookTimeout } from './errors'
 export type { ApiResponseError } from './errors'
 export { MediaSource, MediaSourceType, type MediaInput } from './media-source'
 export { UpdatesFilter } from './updates-filter'
@@ -33,7 +33,8 @@ export type {
   ParsedRequest,
   WebhookHandler,
   WebhookOptions,
-  WebhookResponse
+  WebhookResponse,
+  WebhookTimeoutPolicy
 } from './transport/webhook'
 export type { DeleteWebhookOptions, SetWebhookOptions } from './transport/webhook/helpers'
 export type { StartWebhookOptions, StartWebhookResult } from './transport/webhook/listener'

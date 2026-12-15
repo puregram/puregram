@@ -44,6 +44,7 @@ export async function startWebhookListener (
     ...(options.secretToken !== undefined && { secretToken: options.secretToken }),
     ...(options.webhookReply !== undefined && { webhookReply: options.webhookReply }),
     ...(options.timeoutMilliseconds !== undefined && { timeoutMilliseconds: options.timeoutMilliseconds }),
+    ...(options.onTimeout !== undefined && { onTimeout: options.onTimeout }),
     ...(options.maxBodyBytes !== undefined && { maxBodyBytes: options.maxBodyBytes })
   })
 

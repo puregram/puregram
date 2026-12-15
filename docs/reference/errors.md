@@ -1,6 +1,6 @@
 ---
 title: errors
-description: the error classes puregram throws — TelegramError, ApiError, and the plugin install errors — with their fields and where each is raised
+description: the error classes puregram throws — TelegramError, ApiError, WebhookTimeout and the plugin install errors — with their fields and where each is raised
 ---
 
 # errors
@@ -39,6 +39,16 @@ class ApiError extends TelegramError {
 ```
 
 `parameters` carries the recoverable hints telegram sometimes returns — `retry_after` (flood-wait seconds) and `migrate_to_chat_id` (group upgraded to a supergroup)
+
+## `WebhookTimeout`
+
+reported to `tg.catch(...)` when a webhook update outlives `timeoutMilliseconds` and `onTimeout` is `'throw'`. the delivery is answered `500`, so telegram sends it again. extends the native `Error`
+
+```ts
+class WebhookTimeout extends Error {
+  readonly timeoutMilliseconds: number
+}
+```
 
 ## `ApiResponseError`
 

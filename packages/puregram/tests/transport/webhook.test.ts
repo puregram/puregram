@@ -2,6 +2,7 @@ import { Readable } from 'node:stream'
 
 import { describe, expect, it } from 'vitest'
 
+import { WebhookTimeout } from '../../src/errors'
 import { Telegram } from '../../src/telegram'
 
 const STUB_BOT = { id: 1, is_bot: true, first_name: 'stub', username: 'stubbot' } as any
@@ -428,6 +429,83 @@ describe('webhook reply (transparent)', () => {
 
     await tg.shutdown()
   })
+  it('onTimeout: throw answers 500 and reports a WebhookTimeout', async () => {
+    const tg = new Telegram({ token: 'X', bot: STUB_BOT })
+    const cb = tg.getWebhookCallback({ timeoutMilliseconds: 20, onTimeout: 'throw' })
+    const caught: unknown[] = []
+    const handler = Promise.withResolvers<void>()
+
+    tg.catch((error) => {
+      caught.push(error)
+    })
+    tg.onMessage(() => handler.promise)
+
+    const body = JSON.stringify({
+      update_id: 1,
+      message: { message_id: 1, date: 0, chat: { id: 99, type: 'private' }, text: 'x' }
+    })
+    const res = fakeRes()
+
+    await cb(fakeReq(body), res)
+
+    expect(res.statusCode).toBe(500)
+    expect(caught).toHaveLength(1)
+    expect(caught[0]).toBeInstanceOf(WebhookTimeout)
+    expect((caught[0] as WebhookTimeout).timeoutMilliseconds).toBe(20)
+
+    handler.resolve()
+    await tg.shutdown()
+  })
+
+  it('onTimeout as a function gets the raw update and 200 still goes out', async () => {
+    const tg = new Telegram({ token: 'X', bot: STUB_BOT })
+    const seen: Record<string, unknown>[] = []
+    const handler = Promise.withResolvers<void>()
+
+    tg.onMessage(() => handler.promise)
+
+    const response = await tg.webhookHandler({
+      timeoutMilliseconds: 20,
+      onTimeout: (update) => {
+        seen.push(update)
+      }
+    })({
+      method: 'POST',
+      headers: {},
+      body: { update_id: 7, message: { message_id: 1, date: 0, chat: { id: 5, type: 'private' }, text: 'x' } }
+    })
+
+    expect(response.status).toBe(200)
+    expect(seen.map(update => update.update_id)).toEqual([7])
+
+    handler.resolve()
+    await tg.shutdown()
+  })
+
+  it('onTimeout does not fire when the handler settles in time', async () => {
+    const tg = new Telegram({ token: 'X', bot: STUB_BOT })
+    const seen: unknown[] = []
+
+    tg.onMessage(() => {})
+
+    const response = await tg.webhookHandler({ timeoutMilliseconds: 1000, onTimeout: update => seen.push(update) })({
+      method: 'POST',
+      headers: {},
+      body: { update_id: 8, message: { message_id: 1, date: 0, chat: { id: 5, type: 'private' }, text: 'x' } }
+    })
+
+    expect(response.status).toBe(200)
+    expect(seen).toEqual([])
+
+    await tg.shutdown()
+  })
+
+  it('rejects an unknown onTimeout policy', () => {
+    const tg = new Telegram({ token: 'X', bot: STUB_BOT })
+
+    expect(() => tg.webhookHandler({ onTimeout: 'retry' as never })).toThrow(TypeError)
+  })
+
   it('sends a safe call over http once the response went out without it', async () => {
     const { client, calls } = recordingClient()
     const tg = new Telegram({ token: 'X', bot: STUB_BOT, httpClient: client })
