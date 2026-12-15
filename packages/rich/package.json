@@ -35,5 +35,14 @@
   "author": "starkow",
   "publishConfig": {
     "access": "public"
+  },
+  "homepage": "https://puregram.cool/docs",
+  "bugs": {
+    "url": "https://github.com/puregram/puregram/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/puregram/puregram",
+    "directory": "packages/rich"
   }
 }
