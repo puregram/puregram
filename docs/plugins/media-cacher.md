@@ -69,6 +69,7 @@ installs a `tg.extend(...)` plugin that hooks `onBeforeRequest` (before send) an
 | `sendAudio` | `audio` |
 | `sendDocument` | `document` |
 | `sendSticker` | `sticker` |
+| `sendVoice` | `voice` |
 
 `MediaSource.path(...)` and `MediaSource.url(...)` inputs trigger caching; with `keyStrategy: 'hash'`, so do `MediaSource.bytes(...)` / `.buffer(...)` / `.arrayBuffer(...)`. all other methods pass through untouched, and so do raw strings (a `file_id` or url) and requests without the media param are valid bot api input: they pass through untouched and uncached
 

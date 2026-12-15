@@ -99,6 +99,26 @@ describe('mediaCacher plugin', () => {
     expect(await env.storage.get('["sendAnimation","7","https://x/a.gif"]')).toBe('anim_id')
   })
 
+  it('caches voice uploads and reuses the file_id', async () => {
+    const first: RequestContext = {
+      method: 'sendVoice',
+      params: { chat_id: 9, voice: MediaSource.path('/tmp/v.ogg') }
+    }
+
+    await env.run('onBeforeRequest', first)
+    first.json = { ok: true, result: { voice: { file_id: 'voice_id' } } }
+    await env.run('onResponseIntercept', first)
+
+    const second: RequestContext = {
+      method: 'sendVoice',
+      params: { chat_id: 9, voice: MediaSource.path('/tmp/v.ogg') }
+    }
+
+    await env.run('onBeforeRequest', second)
+
+    expect(second.params!.voice).toMatchObject({ type: MediaSourceType.FileId, value: 'voice_id' })
+  })
+
   it('skips caching for non-Path/Url media (e.g. fileId, buffer)', async () => {
     const ctx: RequestContext = {
       method: 'sendPhoto',

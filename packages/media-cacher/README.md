@@ -65,6 +65,7 @@ $ npm i -S @puregram/media-cacher
 | `sendAudio` | `audio` | ✅ |
 | `sendDocument` | `document` | ✅ |
 | `sendSticker` | `sticker` | ✅ |
+| `sendVoice` | `voice` | ✅ |
 | every other api method | — | ❌ untouched |
 
 cache fires for `MediaSource.path(...)` and `MediaSource.url(...)` inputs. with `keyStrategy: 'hash'` it also fires for `MediaSource.bytes(...)` / `.buffer(...)` / `.arrayBuffer(...)`, keyed by content. streams and files are never cached; raw strings (a `file_id` or url) and requests without the media param are valid bot api input: they pass through untouched and uncached
@@ -264,7 +265,7 @@ repeat uploads of the same bytes then reuse the cached `file_id` across invocati
 
 ```ts
 import type {
-  AllowedMediaMethod,         // 'sendPhoto' | 'sendVideo' | … (the seven cached methods)
+  AllowedMediaMethod,         // 'sendPhoto' | 'sendVideo' | … (the eight cached methods)
   KeyStrategy,                 // 'sourceValue' | 'hash'
   KVStorage,                   // re-exported from @puregram/storage
   MediaCacherExtension,        // shape of telegram.mediaCacher
