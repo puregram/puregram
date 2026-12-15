@@ -1,6 +1,6 @@
 {
   "name": "@puregram/inline-message-id",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "description": "parse and serialize telegram inline_message_id strings",
   "type": "module",
   "main": "./lib/index.js",
