@@ -1,7 +1,7 @@
 {
   "name": "@puregram/utils",
   "version": "3.4.0",
-  "description": "small standalone utilities for puregram — slot-machine value decoder + telegram web app initData validation",
+  "description": "small standalone utilities for puregram — deep links, command parsing, peer ids, web app initData validation, slot-machine decoding",
   "type": "module",
   "sideEffects": false,
   "main": "./lib/index.js",
@@ -54,6 +54,8 @@
     "puregram",
     "utils",
     "web-app",
-    "casino"
+    "casino",
+    "deep-link",
+    "peer-id"
   ]
 }
