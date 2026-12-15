@@ -396,4 +396,47 @@ describe('enhanceStorage()', () => {
       expect(await base.get('legacy')).toEqual({ name: 'a' })
     })
   })
+
+  describe('values and entries', () => {
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    it('unwraps envelopes, migrates legacy data and skips expired entries', async () => {
+      vi.useFakeTimers()
+
+      const base = new MemoryStorage()
+
+      await base.set('fresh', { __v: 1, data: 'a' })
+      await base.set('legacy', 'b')
+      await base.set('stale', { __v: 1, __exp: Date.now() - 1, data: 'c' })
+
+      const s = enhanceStorage<string>(base, { migrations: { 1: data => `${String(data)}!` } })
+      const values: string[] = []
+      const entries: (readonly [string, string])[] = []
+
+      for await (const value of s.values!()) {
+        values.push(value)
+      }
+
+      for await (const entry of s.entries!()) {
+        entries.push(entry)
+      }
+
+      expect(values).toEqual(['a', 'b!'])
+      expect(entries).toEqual([['fresh', 'a'], ['legacy', 'b!']])
+    })
+
+    it('stays absent when the base has none', () => {
+      const s = enhanceStorage({
+        get: () => Promise.resolve(undefined),
+        set: () => Promise.resolve(),
+        delete: () => Promise.resolve(),
+        has: () => Promise.resolve(false)
+      })
+
+      expect(s.values).toBeUndefined()
+      expect(s.entries).toBeUndefined()
+    })
+  })
 })

@@ -49,7 +49,8 @@ const latestVersion = (migrations: Record<number, unknown>) => {
  * per-entry expiry encoded inline as `__exp`. envelope keys (`__v`, `__exp`,
  * `data`) are namespaced to minimise collision with user payloads.
  * `touch` is forwarded when the base is a {@link TtlStorage}, so sliding ttl survives the wrapper.
- * `keys` skips expired entries; it reads each entry (one `get` per key) and may be stale under concurrent writes
+ * `keys` skips expired entries; it reads each entry (one `get` per key) and may be stale under concurrent writes.
+ * `values` and `entries` are forwarded when the base has them: unwrapped, migrated in memory, expired entries skipped
  */
 export function enhanceStorage<V> (base: TtlStorage<unknown>, opts?: EnhanceStorageOptions): TtlStorage<V>
 export function enhanceStorage<V> (base: KVStorage<unknown>, opts?: EnhanceStorageOptions): KVStorage<V>
@@ -75,6 +76,18 @@ export function enhanceStorage<V> (base: KVStorage<unknown>, opts: EnhanceStorag
     }
 
     return current as V
+  }
+
+  const decode = async (raw: unknown) => {
+    if (!isEnvelope(raw)) {
+      return { value: await runMigrations(raw, 0) }
+    }
+
+    if (isExpired(raw)) {
+      return undefined
+    }
+
+    return { value: raw.__v < target ? await runMigrations(raw.data, raw.__v) : raw.data as V }
   }
 
   const unchanged = async (key: string, raw: unknown) => JSON.stringify(await base.get(key)) === JSON.stringify(raw)
@@ -185,6 +198,34 @@ export function enhanceStorage<V> (base: KVStorage<unknown>, opts: EnhanceStorag
 
         if (!isEnvelope(raw) || !isExpired(raw)) {
           yield key
+        }
+      }
+    }
+  }
+
+  const baseValues = base.values
+
+  if (baseValues !== undefined) {
+    enhanced.values = async function * () {
+      for await (const raw of baseValues.call(base)) {
+        const decoded = await decode(raw)
+
+        if (decoded !== undefined) {
+          yield decoded.value
+        }
+      }
+    }
+  }
+
+  const baseEntries = base.entries
+
+  if (baseEntries !== undefined) {
+    enhanced.entries = async function * () {
+      for await (const [key, raw] of baseEntries.call(base)) {
+        const decoded = await decode(raw)
+
+        if (decoded !== undefined) {
+          yield [key, decoded.value] as const
         }
       }
     }
