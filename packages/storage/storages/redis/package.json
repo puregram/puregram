@@ -1,6 +1,6 @@
 {
   "name": "@puregram/storage-redis",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "description": "redis-backed KVStorage adapter for puregram with native ttl",
   "type": "module",
   "main": "./lib/index.js",
